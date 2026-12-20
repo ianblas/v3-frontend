@@ -422,7 +422,7 @@
           ? pool
             ? feed +
               ' · ' +
-              (pool.stream ? 'Live' : 'Snapshot') +
+              (pool.reconnecting ? 'Reconnecting' : pool.stream ? 'Live' : 'Snapshot') +
               ' · ' +
               new Date(pool.at).toLocaleTimeString()
             : unavailable
@@ -437,7 +437,7 @@
             points={series[item.id] ?? []}
           />{/if}
         <small>
-          {item.id === 'pending' && !pool ? 'Blocks only' : item.label}{item.id === 'load'
+          {item.id === 'pending' && pool?.reconnecting ? 'Reconnecting' : item.id === 'pending' && !pool ? 'Blocks only' : item.label}{item.id === 'load'
             ? ' · ' + (block.limit ? Math.round((100 * block.used) / block.limit) + '%' : '—')
             : ''}
         </small>
@@ -524,7 +524,7 @@
           class={{ surfaceBadge: true, live: !!pool?.stream, warning: !pool }}
           title={pool ? feed + ' · ' + new Date(pool.at).toLocaleTimeString() : unavailable}
         >
-          {pool ? (pool.stream ? 'Live' : 'Snapshot') : 'Blocks only'}
+          {pool ? (pool.reconnecting ? 'Reconnecting' : pool.stream ? 'Live' : 'Snapshot') : 'Blocks only'}
         </span>
       </div>
     {/if}

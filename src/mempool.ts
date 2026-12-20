@@ -1,3 +1,4 @@
+import { poolContinuity } from './poolContinuity.mjs'
 import { poolSocket } from './processor'
 import { poolRequest } from './mods/feeds.mjs'
 import { remoteOptions, readBounded } from './mods/repository.mjs'
@@ -27,6 +28,7 @@ export type Pool = {
   at: number
   snapshotAt: number
   stream: boolean
+  reconnecting?: boolean
   coverageLimit?: number
   checking?: number
   streamOnly?: boolean
@@ -94,6 +96,7 @@ export function observePool(
       ? poolSocket(chain, stop.signal)
       : undefined
   let fetching = false
+  const display = poolContinuity(chain, send)
   function resume() {
     clearTimeout(timer)
     if (!document.hidden && !fetching) void poll()
@@ -124,11 +127,11 @@ export function observePool(
           previous.headId !== previousHead
         )
           await syncPoolHead(previous.headId)
-        if (!stop.signal.aborted) send(previous)
+        if (!stop.signal.aborted) display.accept(previous)
       }
     } catch {
       previous = null
-      if (!stop.signal.aborted) send(null)
+      if (!stop.signal.aborted) display.lost()
     }
     fetching = false
     if (!stop.signal.aborted && !document.hidden)
@@ -142,6 +145,7 @@ export function observePool(
   poll()
   return () => {
     document.removeEventListener('visibilitychange', resume)
+    display.clear()
     stop.abort()
     worker?.terminate()
     clearTimeout(timer)

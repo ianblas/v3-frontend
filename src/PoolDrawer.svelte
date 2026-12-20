@@ -159,7 +159,10 @@
       </button>{/if}
   </div>
   {#if slot < 0}<h3>{pool.ids.length.toLocaleString()} pending</h3>{/if}
-  {#if live && !latest}<div class="meta" role="status">
+  {#if live && latest?.reconnecting}<div class="meta" role="status">
+      Reconnecting · Last snapshot at {new Date(latest.at).toLocaleTimeString()}
+    </div>
+  {:else if live && !latest}<div class="meta" role="status">
       Pending feed unavailable · Showing the opening snapshot
     </div>
   {:else}<div class="meta">
