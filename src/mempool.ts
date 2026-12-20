@@ -1,4 +1,6 @@
 import { poolContinuity } from './poolContinuity.mjs'
+import { snapshotPath } from './snapshotCache.mjs'
+import { relayBase } from './relayBase.mjs'
 import { poolSocket } from './processor'
 import { poolRequest } from './mods/feeds.mjs'
 import { remoteOptions, readBounded } from './mods/repository.mjs'
@@ -95,6 +97,7 @@ export function observePool(
     chain === 'btc' || (chain === 'eth' && source?.id === 'publicnode' && !source.relay)
       ? poolSocket(chain, stop.signal)
       : undefined
+  let seed = snapshotPath(location.origin, relayBase, chain, source)
   let fetching = false
   const display = poolContinuity(chain, send)
   function resume() {
@@ -107,6 +110,27 @@ export function observePool(
     fetching = true
     let fast = false
     try {
+      const previousHead = previous?.headId
+      let seeded = false
+      if (seed) {
+        const url = seed
+        seed = undefined
+        try {
+          const cached = await fetch(url, {
+            credentials: 'omit',
+            signal: AbortSignal.any([stop.signal, AbortSignal.timeout(12000)]),
+          })
+          if (cached.ok && cached.headers.has('X-Snapshot-Cache')) {
+            previous = await process(cached)
+            seeded = true
+          }
+        } catch {
+          // Unavailable edge or invalid snapshot: request a full live packet.
+          previous = null
+        }
+        if (stop.signal.aborted) return
+      }
+      // Never display the cached seed until the relay has reconciled its cursor.
       const streamed = await socket?.(previous?.at ?? 0)
       fast = !!streamed && chain === 'eth'
       const response =
@@ -118,8 +142,9 @@ export function observePool(
       if (response.status === 304 && !previous) throw Error()
       if (response.status !== 304) {
         if (!response.ok) throw Error()
-        const previousHead = previous?.headId
         previous = await process(response)
+      }
+      if (previous && (seeded || response.status !== 304)) {
         if (
           chain === 'eth' &&
           !source?.relay &&

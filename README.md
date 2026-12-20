@@ -97,3 +97,7 @@ The street uses a top-down cutaway and layered paper scenery. [Current character
 ## Project attribution
 
 The [registry](AGENTS.md#relay-protocol) combines curated entries in `relay/contracts.json`, the [Uniswap default token list](https://github.com/Uniswap/default-token-list) and optional observed contracts. Curated names take precedence. Observed labels and metadata can be unverified. A direct destination, method selector or project logo cannot establish authenticity, nested calls or successful transfers. BTC storefronts group provider flags for Taproot, inscriptions and OP_RETURN. Litecoin Space shows pool and block activity without inferring a project of origin.
+
+### Beta snapshot cache
+
+The two Pages Functions routes in public/_routes.json serve the initial ETH and BTC inventories on txstreet-beta.pages.dev. The function caches successful public JSON locally at each Cloudflare edge for 5 seconds (ETH) or 15 seconds (BTC). The browser checks the seed cursor against the live relay before display. A failed seed falls back to the normal live subscription. Custom feeds, local builds and subsequent updates bypass the edge. Deploy from this checkout with Wrangler so it includes functions/ alongside dist. Check X-Snapshot-Cache for MISS then HIT within one edge location. Worker requests count toward the account quota even on hits.
