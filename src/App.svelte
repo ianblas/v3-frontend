@@ -11,7 +11,6 @@
   import type { Spotlight, StartSpotlight } from './spotlight'
   import PoolComparison from './PoolComparison.svelte'
   import RollupPrototype from './RollupStreet.svelte'
-  import { reading } from './mods/prompts.mjs'
   import ModLibrary from './mods/ModLibrary.svelte'
   import NetworkBoard from './mods/NetworkBoard.svelte'
   import { activeMods, running } from './mods/store'
@@ -116,26 +115,9 @@
     } catch {}
   })
 
-  let idea = $state('Give high-fee Bitcoin transactions a bright pink halo.')
   let raw = $state('{"chain":"btc","field":"fee","minimum":60,"color":"#ff287f","effect":"halo"}')
   let custom = $state.raw<ReturnType<typeof asFeature> | null>(null)
   let message = $state('')
-  let promptField = $state<HTMLTextAreaElement>()
-  const instructions =
-    reading(location.origin) +
-    ' Use the quick rule format for this request. ' +
-    'Create one visual rule for the TxStreet v3 street. Return just a JSON object, no code fences, with exactly these keys: chain (eth, btc, ltc or both), field (size or fee), minimum (integer 1 to 5 for size or 1 to 89 for fee in gwei or sat/vB), color (#RRGGBB), effect (halo, tint or grow). The effect applies when field >= minimum. If impossible, explain why instead. My idea: '
-  async function copyPrompt() {
-    try {
-      await navigator.clipboard.writeText(instructions + idea)
-      message = 'Copied. Paste into your own agent, then bring the JSON back here.'
-    } catch {
-      if (!promptField) return
-      promptField.hidden = false
-      promptField.select()
-      message = 'Copy the selected prompt manually.'
-    }
-  }
   function setRule(value: string, restore = false) {
     const rule = parseRule(value)
     custom = asFeature(rule)
@@ -1561,7 +1543,6 @@
           compact
           openTool={modHost.open}
           launch={modHost.launch}
-          quick={() => raise('studio')}
           openNetwork={(symbol) => raise('network:' + symbol)}
           openData={() => {
             settingsTab = 'Data'
@@ -1596,21 +1577,8 @@
   >
     <div class="studio">
       <div class="surfaceSheet">
-        <h4>Describe your idea</h4>
-        <textarea aria-label="Visual idea" bind:value={idea} rows="2"></textarea>
-        <button class="copy" disabled={!idea.trim()} onclick={copyPrompt}>
-          Copy prompt for my agent
-        </button>
-        <textarea
-          aria-label="Agent prompt"
-          bind:this={promptField}
-          hidden
-          readonly
-          value={instructions + idea}></textarea>
-        <p>
-          Paste the prompt into your own AI chat. Bring back its JSON to change colors, halos or
-          sizes. No account connection required.
-        </p>
+        <h4>Quick display filter</h4>
+        <p>Use a saved rule to highlight transactions by fee or size. For custom behavior, <a href="/mods?tab=create" target="_blank" rel="noreferrer">create a mod ↗</a>.</p>
       </div>
       <div class="surfaceSheet">
         <h4>Try the example or paste a rule</h4>

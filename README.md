@@ -10,11 +10,9 @@ The bundled registry and catalog are release snapshots from v3-registry and v3-m
 
 ## Mods
 
-Start with the [creator guide](AGENTS.md), [JSON Schema](public/creator/txstreet.schema.json) or [browser creator](http://127.0.0.1:5180/mods?tab=create). Run `npm run mods:new -- my-id visual` for a shareable JSON catalog. Replace `visual` with `tool` for a live explorer window or `layer` for a per-street effect. The experimental ranking example lives in [examples/builder-lab](examples/builder-lab) outside the default build.
+Open [Mods → Create](http://127.0.0.1:5180/mods?tab=create) and describe the behavior. Copy one TypeScript prompt for a local coding agent or open a chat. The [creator guide](AGENTS.md) covers the SDK, compatibility and review. Run `npm run mods:new -- my-id` to scaffold a street layer or add `tool` for an explorer window. Review generated code before adding it to the frontend. Use `npm run dev` and enable it under **Mods → Discover**.
 
-Open [the mod library](http://127.0.0.1:5180/mods) or use **Mods** in the header. The library and quick rule editor are available without an account. Install Destruction Mode to play on the live street. All start disabled. Use Blast in the header to enter Destruction Mode, tap or hold on the street, then use Repair, Reset or Escape. The artwork rebuilds independently of real transaction data.
-
-Use **Create** to copy an agent prompt, validate a file or remix an existing visual mod. **Add repo** accepts a GitHub repo or JSON URL. Installed snapshots, repo addresses, mod settings and switches are local to this browser and site under txstreet.mods.v1. Other tabs on the same origin update automatically. Clearing site data removes them. No code is installed from a URL. Use ?mods=off to suspend activation for one session. See [JSON](AGENTS.md#json-contract) and [TypeScript](AGENTS.md#code-contract) in the creator guide.
+Try Lightning Strike or Destruction Mode from the library. Both start disabled and leave real transactions intact. Browser preferences, repository addresses and installed records stay under txstreet.mods.v1. Code comes from the reviewed build. Existing JSON presets and catalog URLs still work. Use ?mods=off for safe mode.
 
 ### Release workflow
 

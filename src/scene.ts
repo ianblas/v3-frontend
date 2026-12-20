@@ -1239,6 +1239,14 @@ function streetLayer(
         canvas: app.canvas,
         matrix,
         damage: skin?.damage,
+        hideTransaction(id) {
+          if (!id) return
+          // Sprite visibility is recomputed from scratch on every frame.
+          for (const p of people) {
+            if (p?.id === id && p.body.visible) p.body.visible = false
+          }
+          if (hovered === id) hovered = ''
+        },
         capture(target) {
           const node = target.nodes?.[0]
           if (!node || node.destroyed || !node.visible || !node.renderable) return

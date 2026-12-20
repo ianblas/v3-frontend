@@ -69,6 +69,8 @@ test('the creator spec covers every versioned service and visual channel', () =>
 })
 test('mod starters generate usable files and refuse collisions and invalid paths', () => {
   const root = mkdtempSync(join(tmpdir(), 'txstreet-starter-'))
+  const defaultMod = createMod('storm', undefined, root)
+  assert.match(readFileSync(join(defaultMod, 'index.ts'), 'utf8'), /layer\(/)
   const path = createMod('my-friend', 'visual', root)
   const raw = readFileSync(join(path, 'txstreet.json'), 'utf8')
   assert.equal(parseCatalog(raw)[0].id, 'my-friend')
@@ -84,7 +86,7 @@ test('mod starters generate usable files and refuse collisions and invalid paths
 
 import { validateNeeds, changes } from '../src/mods/services.mjs'
 import { conflicts } from '../src/mods/manifest.mjs'
-import { codePrompt, promptFor } from '../src/mods/prompts.mjs'
+import { codePrompt, assistants, launchURL } from '../src/mods/prompts.mjs'
 import { fracture, kick, ricochet, launch } from '../extensions/destruction/physics.mjs'
 
 test('resource ownership and the renderer handshake are symmetric and code only', () => {
@@ -126,15 +128,20 @@ test('switching one feed reports transitive impact, resumption and optional fall
   assert.equal(changes([engine], [engine, policy]).warnings.length, 2)
   assert.equal(changes([engine, policy], [engine, policy]).warnings.length, 0)
 })
-test('creator prompts direct agents to the versioned published docs, including on remix', () => {
-  for (const text of [
-    codePrompt('repair', 'destruction', 'https://demo.example'),
-    promptFor('friend', sample, 'https://demo.example'),
-  ]) {
-    assert.deepEqual(text.match(/\S+\.md\b/g), ['https://demo.example/AGENTS.md'])
-    assert.ok(text.includes('https://demo.example/creator/txstreet.schema.json'))
+test('one TypeScript prompt includes the real SDK, timing and remix instructions', () => {
+  const guide = creatorGuide()
+  assert.ok(guide.includes('## Lightning Strike'))
+  assert.ok(guide.includes('export type SceneFrame'))
+  const prompt = codePrompt('Strike & vanish #1 🔥', 'lightning', 'https://demo.example')
+  assert.match(prompt, /extensions\/lightning\//)
+  assert.match(prompt, /TypeScript/)
+  assert.match(prompt, /frame.time/)
+  assert.ok(prompt.includes('https://demo.example/AGENTS.md'))
+  for (const assistant of assistants) {
+    const link = new URL(launchURL(assistant, prompt))
+    assert.equal(link.searchParams.get('q'), assistant.name === 'Gemini' ? null : prompt)
+    assert.equal(launchURL(assistant, 'a'.repeat(2500)), assistant.url)
   }
-  assert.match(codePrompt('repair', 'destruction', ''), /extensions\/destruction\//)
 })
 test('irregular fragments cover all the original painted area', () => {
   for (const [w, h, c, r] of [

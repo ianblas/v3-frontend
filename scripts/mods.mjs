@@ -47,7 +47,7 @@ try {
     cpSync(join(root, 'public/creator'), join(dest, 'creator'), { recursive: true })
     copyFileSync(join(root, 'public/llms.txt'), join(dest, 'llms.txt'))
     mkdirSync(join(dest, 'extensions'))
-    for (const file of ['destruction']) {
+    for (const file of ['destruction', 'lightning']) {
       cpSync(join(root, 'extensions', file), join(dest, 'extensions', file), { recursive: true })
     }
     mkdirSync(join(dest, 'src/mods'), { recursive: true })

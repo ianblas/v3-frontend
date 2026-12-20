@@ -7,7 +7,7 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 const starter = parseCatalog(readFileSync(join(root, 'public/creator/first-mod.json'), 'utf8'))[0]
 const catalog = parseCatalog(readFileSync(join(root, 'mods/txstreet.json'), 'utf8'))
 
-export function createMod(id, type = 'visual', directory = root) {
+export function createMod(id, type = 'layer', directory = root) {
   if (!['visual', 'tool', 'layer'].includes(type)) throw Error('Choose visual, tool or layer.')
   const name = id
     ?.split('-')
@@ -85,7 +85,7 @@ export default defineMod({
   return target
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [, , id, type = 'visual'] = process.argv
+  const [, , id, type = 'layer'] = process.argv
   try {
     if (!id || process.argv.length > 4)
       throw Error('Usage: npm run mods:new -- my-id [visual|tool|layer]')

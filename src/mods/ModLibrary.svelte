@@ -16,16 +16,14 @@
   import { changes } from './services.mjs'
   import { parseCatalog, collisions, slots, maxBytes } from './manifest.mjs'
   import { loadCatalog, catalogURL } from './repository.mjs'
-  import starterText from '../../public/creator/first-mod.json?raw'
   import { download } from './author'
-  import { codePrompt, promptFor } from './prompts.mjs'
+  import { assistants, codePrompt, launchURL } from './prompts.mjs'
   import Preview from './Preview.svelte'
   import { native, preferences } from './native'
   import ModSettings from './ModSettings.svelte'
   import type { Item, Mod } from './types'
   let {
     compact = false,
-    quick,
     openNetwork,
     openData,
     openTool,
@@ -34,7 +32,6 @@
     launch?: (id: string) => void
     openTool?: (id: string) => void
     compact?: boolean
-    quick?: () => void
     openNetwork?: (symbol: string) => void
     openData?: () => void
   } = $props()
@@ -56,14 +53,17 @@
   let error = $state(''),
     message = $state(''),
     raw = $state(''),
-    idea = $state('Give one in ten Bitcoin transactions a tiny floating spaceship.')
+    idea = $state('')
   let pending = $state.raw<Item>()
   let fallback = $state('')
   let picker = $state<HTMLInputElement>()
   let promptField = $state<HTMLTextAreaElement>()
   let review = $state<HTMLDivElement>()
   let controller: AbortController | undefined
-  const example = parseCatalog(starterText)[0] as Mod
+  const lightning =
+    'Every five seconds, strike one random visible person with lightning and make them disappear for four seconds.'
+  let importing = $state(false)
+  const prompt = $derived(codePrompt(idea, codeBase, location.origin))
   const previous = $derived($library.installed.find((x) => x.mod.id === pending?.mod.id))
   const clashes = $derived(pending ? collisions($library.installed, pending.mod) : [])
   const enabled = $derived($library.installed.filter((row) => row.enabled).map((row) => row.mod))
@@ -159,6 +159,7 @@
   function remix(m: Mod) {
     change('Create')
     codeBase = ''
+    importing = true
     raw = JSON.stringify(
       {
         ...m,
@@ -174,28 +175,28 @@
     drafts = []
     void tick().then(() => document.querySelector<HTMLTextAreaElement>('.mod-json')?.focus())
   }
-  function startExample() {
-    codeBase = ''
-    raw = JSON.stringify(example, null, 2)
-    read()
-  }
   async function codeRemix(m: Mod) {
     change('Create')
+    importing = false
     codeBase = m.id
     idea = ''
     await tick()
     ideaInput?.focus()
   }
-  async function copy(code = false) {
+  async function copy(assistant?: (typeof assistants)[number]) {
     reset()
-    const text = code
-      ? codePrompt(idea, codeBase, location.origin)
-      : promptFor(idea, example, location.origin)
+    const text = prompt
+    const url = assistant && launchURL(assistant, text)
+    const copied = navigator.clipboard?.writeText(text)
+    if (url) window.open(url, '_blank', 'noopener,noreferrer')
     try {
-      await navigator.clipboard.writeText(text)
-      message = code
-        ? 'Prompt copied. Paste it in your local Street Lab workspace.'
-        : 'Prompt copied. Paste it into your agent and bring back the JSON.'
+      if (!copied) throw Error()
+      await copied
+      message = !assistant
+        ? 'Prompt copied. Paste it in your coding agent.'
+        : url === assistant.url
+          ? 'Paste the copied prompt into ' + assistant.name + '.'
+          : 'Prompt copied as well. Paste it if the chat opens empty.'
     } catch {
       fallback = text
       await tick()
@@ -340,95 +341,113 @@
     </div>
   {/if}
   {#if tab === 'Create'}
-    <div class="box">
+    <div class="box creator">
       <div class="section">
-        <h3>1. Describe your mod</h3>
-        <div class="actions">
-          <a href="/AGENTS.md" target="_blank" rel="noreferrer">Creator guide ↗</a>
-          <a href="/creator/txstreet.schema.json" target="_blank" rel="noreferrer">JSON Schema ↗</a>
-        </div>
+        <h3>What should happen on the street?</h3>
+        <a href="/AGENTS.md" target="_blank" rel="noreferrer">Creator guide ↗</a>
       </div>
       {#if codeBase}<p>
-          Remixing <b>{codeBase}</b>. Describe what to change, then copy the code prompt into your
-          local agent. <button onclick={() => (codeBase = '')}>Clear source</button>
+          Remixing <b>{codeBase}</b>
+          <button class="quiet" onclick={() => (codeBase = '')}>Clear source</button>
         </p>{/if}
-      <details>
-        <summary>Building a full street, game or sorting algorithm?</summary>
-        <p>
-          Use a TypeScript mod. Open Street Lab in your agent and ask it to read AGENTS.md, then
-          create extensions/your-id/index.ts. Use npm run dev for a local preview.
-        </p>
-        <p>
-          Code mods run with the app’s permissions and require a trusted build. Personal JSON
-          repositories can supply styles, networks and feeds without installing code.
-        </p>
-      </details>
-      <p>Copy the idea and API instructions into Codex, Cursor, Claude Code or another agent.</p>
       <textarea
         aria-label="Mod idea"
-        rows="2"
+        rows="3"
         bind:this={ideaInput}
-        placeholder="What should happen on the street?"
-        bind:value={idea}></textarea>
-      <div class="actions">
-        {#if !codeBase}<button class="primary" disabled={!idea.trim()} onclick={() => copy()}>
-            Copy JSON prompt
-          </button>{/if}<button disabled={!idea.trim()} onclick={() => copy(true)}>
-          Copy code prompt
-        </button>
-        {#if !raw.trim() && !codeBase}<button onclick={startExample}>
-            Try {example.name}
-          </button>{/if}
-        {#if quick}<button onclick={quick}>Quick rule ↗</button>{/if}
+        bind:value={idea}
+        placeholder={lightning}
+        oninput={() => reset()}></textarea>
+      <div class="actions ideas">
+        <small>Try an idea</small>
+        {#each [['Lightning strike', lightning], ['Rush hour', 'Turn the street into rush hour as the live queue grows. Add traffic sounds with a mute switch.'], ['Fee tracker', 'Build a live fee comparison window for the two open streets.']] as choice}
+          <button
+            onclick={() => {
+              reset()
+              idea = choice[1]
+              ideaInput?.focus()
+            }}
+          >
+            {choice[0]}
+          </button>
+        {/each}
       </div>
-      {#if fallback}<textarea
-          rows="5"
-          aria-label="Agent prompt"
-          readonly
-          bind:this={promptField}
-          value={fallback}></textarea>{/if}
+      <div class="actions launchers">
+        <button class="primary" disabled={!idea.trim()} onclick={() => copy()}>
+          Copy agent prompt
+        </button>
+        {#each assistants as assistant}
+          <button disabled={!idea.trim()} onclick={() => copy(assistant)}>
+            {assistant.name} ↗
+          </button>
+        {/each}
+      </div>
+      <p>
+        Copy for Codex, Cursor or Claude Code. ChatGPT and Claude may receive your prompt in the URL
+        and submit it automatically. Gemini and long prompts use copy and paste. Leave out private
+        information.
+      </p>
+      {#if idea.trim()}<details open={!!fallback}>
+          <summary>{fallback ? 'Copy manually' : 'Preview prompt'}</summary>
+          <textarea
+            rows="7"
+            aria-label="Agent prompt"
+            readonly
+            bind:this={promptField}
+            value={prompt}></textarea>
+        </details>{/if}
     </div>
     <div class="box">
-      {#if codeBase}
-        <h3>2. Test in your local build</h3>
-        <p>
-          Run <code>npm run dev</code>. In Mods, enable the new entry and try it alongside the
-          original. Disable it and verify the street returns to normal.
-        </p>
-        <h3>3. Share your source</h3>
-        <p>
-          Share the extension folder, credits, test results and a preview for review. Code runs with
-          the app’s permissions and requires a trusted build.
-        </p>
-      {:else}
-        <h3>2. Test it here</h3>
-        <p>
-          Paste the JSON or open a file. Review the preview before installing it in this browser.
-        </p>
-        <textarea
-          class="mod-json"
-          rows="6"
-          bind:value={raw}
-          placeholder="Paste your JSON here"
-          oninput={() => {
-            reset()
-            drafts = []
-          }}
-          aria-label="Mod JSON"
-          spellcheck="false"></textarea>
-        <div class="actions">
-          <button class="primary" disabled={!raw.trim()} onclick={read}>Validate & preview</button>
-          <button onclick={() => picker?.click()}>Open JSON</button>
-        </div>
-        <input
-          type="file"
-          hidden
-          accept=".json,application/json"
-          bind:this={picker}
-          onchange={file}
-        />
-      {/if}
+      <h3>Run your mod</h3>
+      <p>
+        Open the frontend checkout in your agent. If you used a chat, review its TypeScript and save
+        it under <code>extensions/your-id/index.ts</code>. Run <code>npm run dev</code> and enable
+        it in <b>Mods → Discover</b>. Code runs with the app’s permissions.
+      </p>
+      <div class="actions">
+        {#if lookup('lightning')?.enabled}
+          <a class="cta" href="/v/eth-btc">Open street ↗</a>
+        {:else}
+          <button
+            onclick={() => {
+              const mod = official.find((m) => m.id === 'lightning')
+              if (mod) {
+                change('Discover')
+                void enable(mod, 'bundled')
+              }
+            }}
+          >
+            Try Lightning Strike
+          </button>
+        {/if}
+        <a href="/AGENTS.md" target="_blank" rel="noreferrer">Guide and example ↗</a>
+      </div>
     </div>
+    <details class="box" bind:open={importing}>
+      <summary>Import an existing JSON preset</summary>
+      <p>Load a saved preset or catalog. Executable code requires a reviewed frontend build.</p>
+      <textarea
+        class="mod-json"
+        rows="6"
+        bind:value={raw}
+        placeholder="Paste your JSON here"
+        oninput={() => {
+          reset()
+          drafts = []
+        }}
+        aria-label="Mod JSON"
+        spellcheck="false"></textarea>
+      <div class="actions">
+        <button class="primary" disabled={!raw.trim()} onclick={read}>Validate & preview</button>
+        <button onclick={() => picker?.click()}>Open JSON</button>
+      </div>
+      <input
+        type="file"
+        hidden
+        accept=".json,application/json"
+        bind:this={picker}
+        onchange={file}
+      />
+    </details>
   {/if}
   {#if error}<div role="alert" class="notice bad">{error}</div>{/if}
   {#if message}<div role="status" class="notice">{message}</div>{/if}
@@ -662,7 +681,7 @@
     <div class="box invite">
       <div>
         <h3>Have an idea for the street?</h3>
-        <p>Design a companion, add a coin or connect a new Ethereum feed.</p>
+        <p>Build a game, design a theme or add a live data feed.</p>
       </div>
       <button onclick={() => change('Create')}>Create a mod →</button>
     </div>
@@ -677,33 +696,12 @@
         <button onclick={() => change('Discover')}>Browse mods</button>
       </div>{/each}
   {:else}
-    {#if !codeBase}
+    {#if importing}
       {#if drafts.length}
         <div bind:this={result} class="draft">
           {#each drafts as mod}{@render card(mod, 'local')}{/each}
         </div>
       {/if}
-      <div class="box">
-        <h3>3. Share your work</h3>
-        <p>
-          Download txstreet.json and put it at the root of a public GitHub repository. Share
-          owner/repo with friends. They can load it from Add repo.
-        </p>
-        <p>
-          For official review, export the individual mod and submit the JSON, a preview and a link
-          to your project to the TxStreet maintainers. Nothing is uploaded from this page.
-        </p>
-        <details>
-          <summary>Network and backend instructions</summary>
-          <p>
-            A network opens a separate block view. Serve GET /blocks/symbol with an id, height and
-            rows containing id, size and fee. A provider plugs into the Ethereum mempool picker
-            using GET /pool/eth?source=your-id&amp;since=0 and street-lab/1 snapshots or deltas. Use
-            a public HTTPS relay with cross-origin access and no keys. Localhost is supported during
-            development.
-          </p>
-        </details>
-      </div>
     {/if}
   {/if}
 </div>
@@ -725,6 +723,26 @@
     text-decoration: underline;
   }
 
+  .creator textarea {
+    margin-top: 14px;
+    color: var(--ink);
+  }
+  .creator .ideas button {
+    padding: 5px 10px;
+    font-size: 12px;
+    border-radius: 20px;
+  }
+  .creator .launchers {
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid var(--rule);
+  }
+  .creator .launchers button {
+    flex: 1 0 auto;
+  }
+  .creator p {
+    font-size: 13px;
+  }
   .draft {
     display: grid;
     gap: 16px;
