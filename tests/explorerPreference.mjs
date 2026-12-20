@@ -3,8 +3,10 @@ import assert from 'node:assert/strict'
 import { get } from 'svelte/store'
 import { explorer, explorerLink, recordLink, chooseExplorer } from '../src/explorerPreference.mjs'
 
-test('external explorers are the default and switching preserves chain and hash', () => {
+test('TxStreet is the default and switching preserves chain and hash', () => {
   const id = 'ab'.repeat(32)
+  assert.equal(get(explorer)('eth', 'block', '0x' + id, 99), '/eth/block/0x' + id)
+  chooseExplorer(false)
   assert.equal(get(explorer)('eth', 'block', '0x' + id, 99), 'https://etherscan.io/block/99')
   for (const [chain, host] of [
     ['eth', 'etherscan.io'],
@@ -26,6 +28,22 @@ test('external explorers are the default and switching preserves chain and hash'
   assert.equal(get(explorer)('eth', 'address', account), '/eth/address/' + account)
   chooseExplorer(false)
   assert.equal(get(explorer)('eth', 'address', account), 'https://etherscan.io/address/' + account)
+})
+
+test('only an explicit external preference opts out after reload', async (t) => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'localStorage', original)
+    else delete globalThis.localStorage
+  })
+  for (const value of [null, 'txstreet', 'external', 'invalid']) {
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: { getItem: (key) => key === 'txstreet.explorer' ? value : null },
+    })
+    const { useTxStreet } = await import('../src/explorerPreference.mjs?case=' + value)
+    assert.equal(get(useTxStreet), value !== 'external')
+  }
 })
 
 test('record clicks only open an inspector for plain clicks on TxStreet paths', () => {

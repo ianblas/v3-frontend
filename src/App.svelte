@@ -1767,11 +1767,11 @@
         <div class="surfaceSheet">
           <h4>Block explorer</h4>
           <div class="sources" role="group" aria-label="Block explorer">
-            <button aria-pressed={!$useTxStreet} onclick={() => chooseExplorer(false)}>
-              Third-party
-            </button>
             <button aria-pressed={$useTxStreet} onclick={() => chooseExplorer(true)}>
               TxStreet
+            </button>
+            <button aria-pressed={!$useTxStreet} onclick={() => chooseExplorer(false)}>
+              Third-party
             </button>
           </div>
           <p>
