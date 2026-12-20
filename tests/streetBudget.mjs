@@ -49,26 +49,90 @@ test('rendering a subset keeps gas sizes relative to the complete pool', () => {
   assert.ok(seats.rows.get('a').streetScale < 0.8)
 })
 
-test('quiet ETH queue uses the relay clock and cap without changing forecasts or inventory', () => {
+test('ETH filters stale and distant bids without changing the full forecast', () => {
   const now = 1800000000
   const rows = [
-    { id: 'old', fee: 9, seen: now - 604800 },
-    { id: 'recent', fee: 9, seen: now - 604799 },
-    { id: 'cheap', fee: 12, cap: 4.99 },
-    { id: 'low-tip', fee: 0, cap: 5, priority: 0 },
+    { id: 'old', fee: 10, seen: now - 86400 },
+    { id: 'recent', fee: 10, seen: now - 899 },
+    { id: 'cheap', fee: 12, cap: 7.65, from: 'Alice', nonce: 0 },
+    { id: 'child', fee: 100, from: 'alice', nonce: 1 },
+    { id: 'low-tip', fee: 0, cap: 10, priority: 0 },
     { id: 'missing-age', fee: 10 },
-    { id: 'projected', fee: 1, seen: now - 800000 },
+    { id: 'queued', fee: 10, seen: now - 900 },
   ]
   const pool = { at: now * 1000, nextBaseFee: 10, rows, ids: rows.map((r) => r.id) }
-  const buses = [{ ids: ['projected'], count: 1 }]
+  const buses = [
+    { ids: ['low-tip', 'old'], count: 2 },
+    { ids: ['cheap', 'child'], count: 2 },
+  ]
   const street = streetInventory('eth', pool, buses, 9)
-  assert.deepEqual(street.pool.ids, ['recent', 'low-tip', 'missing-age', 'projected'])
-  assert.equal(seating(street.pool, street.buses, 'eth').outside, 3)
-  assert.deepEqual(street.buses, buses)
-  assert.equal(pool.rows.length, 6)
-  assert.equal(streetInventory('eth', pool, buses, 9, ['old', 'cheap']).pool, pool)
+  assert.deepEqual(street.pool.ids, ['recent', 'low-tip', 'missing-age'])
+  assert.deepEqual(street.buses, [{ ids: ['low-tip'], count: 2 }])
+  assert.equal(seating(street.pool, street.buses, 'eth').outside, 2)
+  assert.equal(pool.rows.length, 7)
+  assert.deepEqual(buses[1].ids, ['cheap', 'child'])
+  assert.deepEqual(streetInventory('eth', pool, buses, 9, ['queued', 'cheap']).buses[1].ids, [
+    'cheap',
+  ])
   assert.ok(
-    streetInventory('eth', { ...pool, nextBaseFee: 8 }, buses, 9).pool.ids.includes('cheap'),
+    streetInventory('eth', { ...pool, nextBaseFee: 8 }, buses, 9).pool.ids.includes('child'),
   )
   assert.equal(streetInventory('btc', pool, buses, 9).pool, pool)
+})
+
+test('ETH gives nearby gaps a minute and keeps consecutive forecasted rows and watches', () => {
+  const now = 1800000000
+  const rows = [1, 2, 3, 4, 5].map((nonce) => ({
+    id: String(nonce),
+    nonce,
+    accountNonce: 0,
+    fee: 10,
+    waitReason: 'nonce',
+    seen: now - (nonce === 2 ? 59 : nonce === 4 ? 1 : 60),
+  }))
+  const pool = { at: now * 1000, rows, ids: rows.map((r) => r.id) }
+  const buses = [{ count: 1, ids: ['1'] }]
+  assert.deepEqual(streetInventory('eth', pool, buses, 10, ['5']).pool.ids, ['1', '2', '5'])
+  assert.deepEqual(streetInventory('eth', { ...pool, at: pool.at + 1000 }, buses, 10).pool.ids, [
+    '1',
+  ])
+})
+
+test('persistent underbids disappear from distant buses and return when affordable', () => {
+  const at = 1800000000000
+  const rows = [119, 120].map((age) => ({
+    id: String(age),
+    seen: at / 1000 - age,
+    cap: 9,
+    fee: 20,
+  }))
+  const pool = { at, rows, ids: ['119', '120'] }
+  const buses = [
+    { ids: [], count: 0 },
+    { ids: pool.ids, count: 2 },
+  ]
+  const street = streetInventory('eth', pool, buses, 10)
+  assert.deepEqual(street.buses[1].ids, ['119'])
+  assert.equal(street.buses[0].count, 0)
+  assert.equal(streetInventory('eth', { ...pool, at: at + 1000 }, buses, 10).buses.length, 0)
+  assert.equal(streetInventory('eth', pool, buses, 9).pool, pool)
+  assert.equal(streetInventory('eth', pool, buses, 10, ['120']).pool, pool)
+})
+
+test('filtering does not leave a long strip of empty blocks or move a later bid up', () => {
+  const rows = [
+    { id: 'cheap', fee: 1 },
+    { id: 'later', fee: 10 },
+  ]
+  const pool = { rows, ids: rows.map((r) => r.id) }
+  const buses = [
+    { count: 1, ids: ['cheap'] },
+    { count: 0, ids: [] },
+    { count: 0, ids: [] },
+    { count: 1, ids: ['later'] },
+  ]
+  const street = streetInventory('eth', pool, buses, 10)
+  assert.equal(street.buses.length, 0)
+  assert.deepEqual(street.pool.ids, ['later'])
+  assert.equal(buses[3].ids[0], 'later')
 })

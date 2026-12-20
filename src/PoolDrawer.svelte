@@ -393,8 +393,8 @@
         </button>
       {/each}
       {#if backlog > 0}<p>Outside projected blocks <b>{backlog.toLocaleString()} tx</b></p>{/if}
-      {#if eth && backlog > 0}
-        <div class="meta">The street hides untracked waiting transactions first seen at least 7 days ago or capped below half the next base fee. They remain in this list.</div>
+      {#if eth && pool.rows.length > 0}
+        <div class="meta">The street hides very low fee caps, stale entries and long nonce gaps. This list and block forecasts include the full inventory.</div>
       {/if}
       {#if eth && pool.waiting && pool.nextBaseFee != null && (reasons.some((key) => pool.waiting?.[key]) || reason)}
         <div class="meta">

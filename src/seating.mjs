@@ -232,34 +232,69 @@ export function riderAt(spots, x, y, opaque) {
 // Take a prefix of the actual packing order (including nonce dependencies), then
 // fill spare sidewalk places by effective tip. Never slice a relay delta.
 export const streetCapacity = 3000
-// Use the relay clock (ms) and first-seen time (s). Missing timestamps
-// remain unknown. A tip can be tiny even when the cap covers the block.
-export function quietQueueRow(row, at, base) {
-  return (
-    (row.seen > 0 && at / 1000 - row.seen >= 7 * 86400) ||
-    (base > 0 && (row.cap ?? row.fee) < base / 2)
-  )
+// Two maximally falling base fees. Compare the cap, never the priority tip.
+// Only the display is pruned. Keep the original block counts and loads.
+function streetCandidates(pool, base, pins) {
+  const floor = base * (7 / 8) ** 2
+  const blocked = new Map()
+  const hidden = new Set()
+  const pinned = (r) => pins.has(r.id) || pins.has(r.from) || pins.has(r.to)
+  const now = pool.at / 1000
+  for (const r of pool.rows) {
+    const cap = r.cap ?? r.fee
+    const age = r.seen > 0 ? now - r.seen : 0
+    if (cap < floor || (cap < base && age >= 120) || age >= 86400 || r.waitReason === 'limit') {
+      if (!pinned(r)) hidden.add(r.id)
+      if (r.from && r.nonce != null) {
+        const key = r.from.toLowerCase()
+        blocked.set(key, Math.min(blocked.get(key) ?? Infinity, r.nonce))
+      }
+    }
+  }
+  // A high cap on a later nonce cannot rescue a hidden predecessor.
+  if (blocked.size) {
+    for (const r of pool.rows) {
+      if (r.from && r.nonce > blocked.get(r.from.toLowerCase()) && !pinned(r)) hidden.add(r.id)
+    }
+  }
+  return { hidden, pinned }
+}
+
+function quietQueueRow(row, at) {
+  const age = row.seen > 0 ? at / 1000 - row.seen : undefined
+  if (age >= 900) return true
+  // Forecasted sequences already have their dependencies satisfied. For
+  // unresolved senders allow a short grace period for out-of-order arrivals.
+  const blocked =
+    row.waitReason === 'nonce' || (row.waitReason === 'fee' && row.nonce > row.accountNonce)
+  return blocked && (age == null || age >= 60 || row.nonce - row.accountNonce > 3)
 }
 
 /** @param {string[]} [watch] */
 export function streetInventory(chain, pool, buses, base, watch = []) {
   if (chain !== 'eth') return { pool, buses }
   const nextBase = pool.nextBaseFee ?? buses[0]?.base ?? base
-  const pins = new Set(watch)
-  const pinned = (r) => pins.has(r.id) || pins.has(r.from) || pins.has(r.to)
+  const { hidden, pinned } = streetCandidates(pool, nextBase, new Set(watch))
   const selected = new Set()
   const fleet = []
+  let empty = 0
   for (const bus of buses) {
     const room = streetCapacity - selected.size
     if (!room) break
-    const ids = bus.ids.slice(0, room)
+    const visible = hidden.size ? bus.ids.filter((id) => !hidden.has(id)) : bus.ids
+    const ids = visible.slice(0, room)
+    // Filtering can leave a long run of ghost blocks. Keep short fee gaps
+    // at their real heights and let later riders wait on the sidewalk.
+    empty = ids.length ? 0 : empty + 1
+    if (hidden.size && empty > 2) break
     for (const id of ids) selected.add(id)
     // The sign and gauge still describe the whole block.
     fleet.push(ids.length === bus.count ? bus : { ...bus, ids })
   }
+  while (fleet.length && !fleet[fleet.length - 1].ids.length) fleet.pop()
   if (selected.size < streetCapacity) {
     const waiting = pool.rows.filter(
-      (r) => !selected.has(r.id) && (pinned(r) || !quietQueueRow(r, pool.at, nextBase)),
+      (r) => !selected.has(r.id) && !hidden.has(r.id) && (pinned(r) || !quietQueueRow(r, pool.at)),
     )
     if (selected.size + waiting.length === pool.rows.length && pool.rows.length <= streetCapacity)
       return { pool, buses }
