@@ -48,3 +48,27 @@ test('rendering a subset keeps gas sizes relative to the complete pool', () => {
   const seats = seating({ rows: [r], ids: ['a'] }, [], 'eth', population)
   assert.ok(seats.rows.get('a').streetScale < 0.8)
 })
+
+test('quiet ETH queue uses the relay clock and cap without changing forecasts or inventory', () => {
+  const now = 1800000000
+  const rows = [
+    { id: 'old', fee: 9, seen: now - 604800 },
+    { id: 'recent', fee: 9, seen: now - 604799 },
+    { id: 'cheap', fee: 12, cap: 4.99 },
+    { id: 'low-tip', fee: 0, cap: 5, priority: 0 },
+    { id: 'missing-age', fee: 10 },
+    { id: 'projected', fee: 1, seen: now - 800000 },
+  ]
+  const pool = { at: now * 1000, nextBaseFee: 10, rows, ids: rows.map((r) => r.id) }
+  const buses = [{ ids: ['projected'], count: 1 }]
+  const street = streetInventory('eth', pool, buses, 9)
+  assert.deepEqual(street.pool.ids, ['recent', 'low-tip', 'missing-age', 'projected'])
+  assert.equal(seating(street.pool, street.buses, 'eth').outside, 3)
+  assert.deepEqual(street.buses, buses)
+  assert.equal(pool.rows.length, 6)
+  assert.equal(streetInventory('eth', pool, buses, 9, ['old', 'cheap']).pool, pool)
+  assert.ok(
+    streetInventory('eth', { ...pool, nextBaseFee: 8 }, buses, 9).pool.ids.includes('cheap'),
+  )
+  assert.equal(streetInventory('btc', pool, buses, 9).pool, pool)
+})

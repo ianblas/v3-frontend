@@ -232,8 +232,21 @@ export function riderAt(spots, x, y, opaque) {
 // Take a prefix of the actual packing order (including nonce dependencies), then
 // fill spare sidewalk places by effective tip. Never slice a relay delta.
 export const streetCapacity = 3000
-export function streetInventory(chain, pool, buses, base) {
-  if (chain !== 'eth' || pool.rows.length <= streetCapacity) return { pool, buses }
+// Use the relay clock (ms) and first-seen time (s). Missing timestamps
+// remain unknown. A tip can be tiny even when the cap covers the block.
+export function quietQueueRow(row, at, base) {
+  return (
+    (row.seen > 0 && at / 1000 - row.seen >= 7 * 86400) ||
+    (base > 0 && (row.cap ?? row.fee) < base / 2)
+  )
+}
+
+/** @param {string[]} [watch] */
+export function streetInventory(chain, pool, buses, base, watch = []) {
+  if (chain !== 'eth') return { pool, buses }
+  const nextBase = pool.nextBaseFee ?? buses[0]?.base ?? base
+  const pins = new Set(watch)
+  const pinned = (r) => pins.has(r.id) || pins.has(r.from) || pins.has(r.to)
   const selected = new Set()
   const fleet = []
   for (const bus of buses) {
@@ -245,9 +258,15 @@ export function streetInventory(chain, pool, buses, base) {
     fleet.push(ids.length === bus.count ? bus : { ...bus, ids })
   }
   if (selected.size < streetCapacity) {
-    const waiting = pool.rows
-      .filter((r) => !selected.has(r.id))
-      .sort(byPriority(buses[0]?.base ?? pool.nextBaseFee ?? base, pool.policy))
+    const waiting = pool.rows.filter(
+      (r) => !selected.has(r.id) && (pinned(r) || !quietQueueRow(r, pool.at, nextBase)),
+    )
+    if (selected.size + waiting.length === pool.rows.length && pool.rows.length <= streetCapacity)
+      return { pool, buses }
+    if (selected.size + waiting.length > streetCapacity) {
+      const rank = byPriority(nextBase, pool.policy)
+      waiting.sort((a, b) => Number(pinned(b)) - Number(pinned(a)) || rank(a, b))
+    }
     for (const row of waiting) {
       if (selected.size === streetCapacity) break
       selected.add(row.id)

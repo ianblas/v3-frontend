@@ -610,6 +610,7 @@
       Chain,
       {
         inventory: Pool
+        pins: string[]
         pool: Pool
         projections: ReturnType<typeof forecast>
         backlog: number
@@ -630,12 +631,13 @@
       }
       const cached = forecasts[c],
         limit = options[c]
-      if (cached?.inventory === p && cached.block === b && cached.limit === limit) return cached
+      if (cached?.inventory === p && cached.pins === followed[c] && cached.block === b && cached.limit === limit) return cached
       const projections = $services.get('txstreet.forecast@1')(c, p, b, limit)
-      const { pool, buses } = $services.get('txstreet.inventory@1')(c, p, projections, b.baseFee)
+      const { pool, buses } = $services.get('txstreet.inventory@1')(c, p, projections, b.baseFee, followed[c])
       const backlog = Math.max(0, p.ids.length - projections.reduce((n, bus) => n + bus.count, 0))
       return (forecasts[c] = {
         inventory: p,
+        pins: followed[c],
         pool,
         projections,
         backlog,
