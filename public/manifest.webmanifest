@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "TxStreet Blockchain Visualizer",
+  "short_name": "TxStreet",
+  "description": "Explore Bitcoin, Ethereum and Litecoin transactions and blocks.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0d1423",
+  "theme_color": "#0d1423",
+  "icons": [
+    {"src":"/icons/icons-192.png","type":"image/png","sizes":"192x192"},
+    {"src":"/icons/icons-512.png","type":"image/png","sizes":"512x512"}
+  ],
+  "shortcuts": [
+    {"name":"Bitcoin","url":"/v/btc"},
+    {"name":"Ethereum","url":"/v/eth"},
+    {"name":"Litecoin","url":"/v/ltc"}
+  ]
+}

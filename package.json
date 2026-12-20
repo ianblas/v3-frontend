@@ -1,0 +1,31 @@
+{
+  "name": "txstreet-lab",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5180 --strictPort",
+    "check:mods": "node scripts/mods.mjs check",
+    "mods:new": "node scripts/new-mod.mjs",
+    "mods:promote": "node scripts/mods.mjs promote",
+    "mods:adopt": "node scripts/adopt-extension.mjs",
+    "mods:pack": "node scripts/mods.mjs pack",
+    "build": "npm run check:mods && svelte-check && vite build && node scripts/prerender.mjs",
+    "test": "node --test tests/*.mjs",
+    "check:relay": "node check-relay.mjs",
+    "probe:eth": "go -C ../v3-processor/peerprobe run .",
+    "local": "node scripts/local.mjs"
+  },
+  "dependencies": {
+    "pixi.js": "^8",
+    "svelte": "^5"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "latest",
+    "ajv": "^8.20.0",
+    "prettier": "^3.10.3",
+    "prettier-plugin-svelte": "^4.2.0",
+    "svelte-check": "latest",
+    "typescript": "^5",
+    "vite": "latest"
+  }
+}

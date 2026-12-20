@@ -1,0 +1,143 @@
+/* This renders before the app bundle or any live data has arrived. */
+body:has(#boarding) {
+  margin: 0;
+  overflow: hidden;
+  background: #0d1423;
+}
+#boarding {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483646;
+  display: grid;
+  place-items: center;
+  background: #0d1423;
+  color: #f5f8ff;
+  text-align: center;
+  padding: 20px;
+  overflow: auto;
+  font:
+    15px/1.45 system-ui,
+    sans-serif;
+  transition: opacity 0.26s ease-out;
+}
+#boarding.leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+#boarding .station {
+  width: min(100%, 360px);
+}
+#boarding .wordmark {
+  display: block;
+  margin: 0 auto 40px;
+}
+#boarding .ride {
+  width: 100%;
+  height: 110px;
+  position: relative;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, #000 20% 80%, transparent);
+  background: linear-gradient(transparent 82%, #263447 82% 84%, #131e30 84% 96%, transparent 96%);
+}
+#boarding .ride::after {
+  content: '';
+  position: absolute;
+  left: -40px;
+  right: 0;
+  bottom: 9px;
+  height: 2px;
+  background: repeating-linear-gradient(90deg, #7486a3 0 16px, transparent 16px 40px);
+  animation: drive 0.62s linear infinite;
+}
+#boarding .ride svg {
+  width: 100%;
+  position: absolute;
+  bottom: 19px;
+  left: 0;
+}
+#boarding .ride img {
+  position: relative;
+  display: block;
+  margin: 27px auto 0;
+  animation: ride 0.8s ease-in-out infinite alternate;
+}
+#boarding h2 {
+  letter-spacing: -0.025em;
+  font-size: 22px;
+  color: inherit;
+  margin: 21px 0 13px;
+  font-weight: 650;
+}
+#boarding .lanes {
+  margin: 0 auto;
+  width: min(100%, 304px);
+  font-size: 14px;
+}
+#boarding .lane {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 0;
+  text-align: left;
+}
+#boarding .lane + .lane {
+  border-top: 1px solid #2b374b;
+}
+#boarding .lane span {
+  margin-left: auto;
+  color: #b4c4d9;
+  text-align: right;
+}
+#boarding .lane[data-state='ready'] span {
+  color: #53e2c6;
+}
+#boarding .lane[data-state='limited'] span {
+  color: #ffd68a;
+}
+#boarding .help {
+  font-size: 14px;
+  margin-top: 20px;
+  color: #ced8eb;
+}
+#boarding a {
+  color: #53e2c6;
+  text-decoration: none;
+}
+#boarding a:hover {
+  text-decoration: underline;
+}
+#boarding .leave {
+  display: block;
+  margin-top: 22px;
+  font-size: 13px;
+  color: #acbccf;
+}
+@keyframes drive {
+  to {
+    transform: translateX(40px);
+  }
+}
+@keyframes ride {
+  to {
+    transform: translateY(2px) rotate(-1deg);
+  }
+}
+@media (max-width: 759px) {
+  #boarding .lane + .lane {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #boarding .ride img,
+  #boarding .ride::after {
+    animation: none;
+  }
+  #boarding {
+    transition: none;
+  }
+}
+@media (scripting: none) {
+  #boarding {
+    display: none;
+  }
+}

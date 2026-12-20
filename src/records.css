@@ -1,0 +1,628 @@
+/* Shared pages and floating inspectors use the same DOM and content order.
+   A window's own width, not the viewport, controls the condensed layout. */
+.record {
+  --shadow: none;
+  --space: 14px;
+  --gap: 10px;
+  color: var(--ink);
+  height: 100%;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 0 12px 14px;
+  font:
+    13px/1.5 system-ui,
+    sans-serif;
+  scrollbar-width: thin;
+  container: record / inline-size;
+  font-variant-numeric: tabular-nums;
+}
+.explorerPage .record {
+  --shadow: var(--card-shadow);
+  --space: clamp(15px, 1.7vw, 28px);
+  --gap: 16px;
+  height: auto;
+  overflow: visible;
+  padding: 0;
+  font-size: 14px;
+}
+.record .recordHeading,
+.record .recordTitle,
+.record .recordActions,
+.record .inline,
+.record .recordTabs,
+.record .recordBottom,
+.record .tableBar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-width: 0;
+}
+.record .recordHeading,
+.record .recordBottom,
+.record .tableBar {
+  justify-content: space-between;
+}
+.record .recordHeading {
+  padding: var(--gap) 0;
+  border-bottom: 1px solid var(--rule);
+  margin-bottom: var(--gap);
+}
+.record .recordTitle {
+  gap: 10px;
+}
+.record h1 {
+  font-size: 16px;
+  letter-spacing: -0.35px;
+  line-height: 1.35;
+  font-weight: 650;
+  margin: 0;
+}
+.explorerPage .record h1 {
+  font-size: 22px;
+}
+.explorerPage .record .recordHeading {
+  padding: 22px 0;
+  margin-bottom: 20px;
+}
+.record .subtitle {
+  font-size: 1.1em;
+  color: var(--muted);
+}
+.record h3,
+.record h4 {
+  font-size: 1.04em;
+  font-weight: 620;
+  color: var(--ink);
+  letter-spacing: normal;
+  text-transform: none;
+}
+.record .recordActions {
+  gap: 6px;
+}
+.record a:not(dialog a),
+.record button.textLink {
+  text-decoration: none;
+  color: var(--link);
+  font-weight: 500;
+}
+.record a:not(dialog a):hover,
+.record button.textLink:hover {
+  text-decoration: underline;
+}
+.record button:not(dialog button, .portrait, .compact, .copyValue, .textLink, .map button),
+.record .expandRecord,
+.record .tableBar select,
+.record .searchIn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 10px;
+  font: 550 12px/1.45 system-ui;
+  letter-spacing: 0;
+  color: var(--ink);
+  background: var(--subtle);
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+}
+.record button:not(dialog button, .portrait, .map button):hover,
+.record a.expandRecord:hover {
+  filter: none;
+  color: var(--link);
+  border-color: var(--link);
+}
+.record button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.record .recordTabs {
+  margin-bottom: var(--gap);
+  gap: 6px;
+}
+.record .recordTabs button:not(dialog button) {
+  padding: 7px 12px;
+  font-size: 13px;
+}
+.record .recordTabs button[aria-pressed='true']:not(dialog button),
+.record .sheet button[aria-pressed='true']:not(.map button) {
+  background: var(--active);
+  color: var(--on-active);
+  border-color: var(--active);
+}
+.record .recordTabs button:not([aria-pressed='true']) {
+  background: var(--paper);
+}
+.record .sheet {
+  display: block;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  box-shadow: var(--shadow);
+  border-radius: 12px;
+  min-width: 0;
+  padding: var(--space);
+  margin: 0 0 var(--gap);
+}
+.record .sheet .sheet {
+  box-shadow: none;
+}
+.record .dataSheet {
+  padding-block: 4px;
+}
+.record .dataRows {
+  margin: 0;
+  padding: calc(var(--space) * 0.74) 0;
+  display: grid;
+  grid-template-columns: minmax(126px, 24%) minmax(0, 1fr);
+  gap: calc(var(--space) * 0.72) 12px;
+  align-items: baseline;
+}
+.record .dataRows + .dataRows,
+.record .divider,
+.record .dataRows + details {
+  border-top: 1px solid var(--rule);
+}
+.record .dataRows dt {
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.record .dataRows dt::before {
+  content: '?';
+  font: 500 10px/13px system-ui;
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  text-align: center;
+  border: 1px solid currentColor;
+  opacity: 0.72;
+  border-radius: 50%;
+  flex: none;
+}
+.record .dataRows dt:not([title])::before {
+  display: none;
+}
+.record .dataRows dt[title] {
+  cursor: help;
+}
+.record .dataRows dd {
+  margin: 0;
+  min-width: 0;
+}
+.record code:not(dialog code),
+.record .hashText {
+  font: inherit;
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+.record .dataRows dd > .inline > span,
+.record .inline a {
+  min-width: 0;
+}
+.record button.copyValue,
+.record button.share.compact,
+.record button.textLink {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  line-height: inherit;
+}
+.record button.textLink {
+  color: var(--link);
+  text-align: left;
+}
+.record button.copyValue,
+.record button.share.compact {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  padding: 3px;
+  font-size: 12px;
+  margin: 0;
+}
+.record small:not(dialog small, .map small),
+.record .muted {
+  color: var(--muted);
+  font-size: 0.93em;
+}
+.record .pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  vertical-align: middle;
+  font: 550 12px/1.4 system-ui;
+  color: var(--ink);
+  background: var(--subtle);
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+.record .pill.ok {
+  color: var(--good);
+  background: var(--good-bg);
+}
+.record .pill.warn {
+  color: var(--warn);
+  background: var(--warn-bg);
+}
+.record .pill.failed {
+  color: var(--bad);
+  background: var(--bad-bg);
+}
+.record .inline button.micro:not(dialog button) {
+  padding: 2px 7px;
+  font-size: 11px;
+}
+.record .recordBottom {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: var(--gap);
+}
+.explorerPage .expandRecord {
+  display: none;
+}
+.record .sheet details {
+  padding: 12px 0;
+}
+.record .sheet summary {
+  color: var(--link);
+  cursor: pointer;
+  font-weight: 550;
+}
+.record .raw {
+  display: block;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+  max-height: 320px;
+  background: var(--subtle);
+  padding: 12px;
+  margin: 10px 0;
+  border-radius: 7px;
+  user-select: all;
+  font:
+    12px/1.6 ui-monospace,
+    monospace;
+}
+.record .tableBar {
+  margin-bottom: 12px;
+}
+.record .tableBar select,
+.record .searchIn {
+  background: var(--paper);
+  font-weight: 400;
+  color: var(--ink);
+  max-width: 100%;
+  padding: 8px 10px;
+}
+.record .searchIn {
+  width: min(320px, 100%);
+  font-size: 13px;
+}
+.record .searchIn::placeholder {
+  color: var(--muted);
+}
+.record .empty {
+  color: var(--muted);
+  padding: 16px 0;
+  text-align: center;
+}
+.record .scrollTable {
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.record table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+  font-size: 13px;
+  text-align: left;
+}
+.record th,
+.record td {
+  padding: 12px 10px;
+  border-bottom: 1px solid var(--rule);
+}
+.record th {
+  background: var(--subtle);
+  font-size: 12px;
+  font-weight: 600;
+}
+.record tr:last-child td {
+  border-bottom: 0;
+}
+.record tbody tr:hover {
+  background: color-mix(in srgb, var(--subtle) 68%, transparent);
+}
+.record :focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+.record .notice {
+  margin: 10px 0;
+  padding: 10px 14px;
+  border-radius: 8px;
+  color: var(--warn);
+  background: var(--warn-bg);
+}
+.record .cardLine {
+  padding: 12px 0;
+  border-top: 1px solid var(--rule);
+}
+.record .cardLine:first-child {
+  border: 0;
+}
+@container record (max-width:700px) {
+  .record .dataRows {
+    grid-template-columns: minmax(96px, 28%) minmax(0, 1fr);
+    gap: 10px;
+    padding: 13px 0;
+  }
+  .record .dataRows dt[title]::before {
+    display: none;
+  }
+  .record .recordTabs button:not(dialog button) {
+    padding: 5px 8px;
+    font-size: 12px;
+  }
+  .record .recordTitle {
+    gap: 6px;
+  }
+  .record .recordHeading {
+    gap: 10px;
+  }
+  .record .recordHeading h1 {
+    font-size: 17px;
+  }
+  .record .recordActions button:not(dialog button) {
+    padding: 5px 8px;
+  }
+  .record table,
+  .record tbody,
+  .record tr,
+  .record td {
+    display: block;
+    white-space: normal;
+  }
+  .record thead {
+    display: none;
+  }
+  .record tr {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .record tr:last-child {
+    border: 0;
+  }
+  .record td {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    text-align: right;
+    gap: 10px;
+    padding: 3px 0;
+    border: 0;
+  }
+  .record td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .record td:empty {
+    display: none;
+  }
+}
+@container record (max-width:455px) {
+  .record .dataRows {
+    grid-template-columns: 100%;
+    gap: 3px;
+  }
+  .record .dataRows dt {
+    font-size: 12px;
+    margin-top: 8px;
+  }
+  .record .dataRows dt:first-child {
+    margin-top: 0;
+  }
+  .record .recordHeading {
+    padding: 10px 0;
+  }
+
+  .record .recordTabs {
+    gap: 4px;
+  }
+}
+
+.record .tableBar select,
+.record .searchIn {
+  height: auto;
+  min-height: 35px;
+}
+.record .tableBar .inline {
+  flex: 1 1 340px;
+  justify-content: flex-end;
+}
+.record .tableBar .searchIn {
+  flex: 1 1 170px;
+  min-width: 120px;
+  max-width: 320px;
+}
+.record .inline .accountLink {
+  display: contents;
+}
+.record td .accountLink {
+  flex-wrap: nowrap;
+}
+.record .accountLink a {
+  min-width: 0;
+}
+.record .inline.accountActions {
+  gap: 5px;
+}
+.record .hashLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.record .hashLine code {
+  min-width: 0;
+}
+.record .hashLine button {
+  flex: none;
+}
+.record .recordActions button[aria-pressed='true'] {
+  background: var(--good-bg);
+  color: var(--good);
+}
+.record .sheet .dataRows + .flow + .dataRows {
+  border-top: 1px solid var(--rule);
+}
+.record progress::-webkit-progress-bar {
+  background: var(--subtle);
+}
+.record .searchIn:focus-visible {
+  box-shadow: none;
+}
+.record .recordHeading button[aria-label$=' block']:not(.share) {
+  font-size: 20px;
+  line-height: 16px;
+  height: 32px;
+  min-width: 32px;
+}
+.record .recordHeading h1 {
+  white-space: nowrap;
+}
+.record .addressLine .hashLine {
+  max-width: 100%;
+}
+.record .recordActions button.share {
+  background: var(--subtle);
+}
+.record .recordActions .expandRecord {
+  color: var(--link);
+}
+.record .dataRows .inline.accountActions .accountLink a {
+  white-space: normal;
+}
+@container record (max-width:700px) {
+  .record .recordHeading {
+    padding: 10px 0;
+    margin-bottom: 12px;
+  }
+  .record .recordTitle h1 {
+    font-size: 16px;
+  }
+  .record .recordTitle {
+    gap: 5px;
+  }
+  .record .recordHeading button.share {
+    width: 32px;
+    overflow: hidden;
+    font-size: 0;
+    padding: 6px;
+    gap: 0;
+  }
+  .record .recordHeading button.share svg {
+    flex: none;
+  }
+  .record .tableBar .inline {
+    justify-content: flex-start;
+  }
+  .record .tableBar .searchIn {
+    max-width: 100%;
+  }
+  .record .inline.accountActions .accountLink a {
+    width: 100%;
+  }
+  .record .dataRows .inline.accountActions {
+    gap: 4px;
+  }
+  .record .inline.accountActions button.compact {
+    margin-left: 0;
+  }
+  .record .recordTitle .subtitle {
+    font-size: 13px;
+  }
+  .record .dataRows dd {
+    line-height: 1.45;
+  }
+  .record .recordActions {
+    gap: 4px;
+  }
+  .record .recordHeading button[aria-label$=' block']:not(.share) {
+    height: 29px;
+    min-width: 29px;
+  }
+  .record td {
+    font-size: 12px;
+  }
+  .record .tableBar select {
+    font-size: 12px;
+  }
+}
+@container record (min-width:340px) and (max-width:455px) {
+  .record .dataRows:not(.parties) {
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 10px 7px;
+  }
+  .record .dataRows:not(.parties) dt {
+    margin: 0;
+  }
+  .record .dataRows:not(.parties) .wide {
+    grid-column: 1/-1;
+  }
+  .record .dataRows:not(.parties) .wide + dd {
+    grid-column: 1/-1;
+    margin-top: -6px;
+  }
+}
+@container record (max-width:380px) {
+  .record .recordHeading h1 {
+    font-size: 15px;
+  }
+  .record .recordActions .expandRecord {
+    padding: 6px;
+  }
+  .record .tableBar .inline {
+    flex-basis: 100%;
+  }
+}
+
+.record .recordTitle .chainName {
+  display: none;
+}
+.floating .record .recordTitle .chainName {
+  display: inline;
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 550;
+}
+@container record (max-width:500px) {
+  .record .accountActions a {
+    font-size: 12px;
+  }
+  .record .inline.accountActions {
+    gap: 3px;
+  }
+  .record .parties {
+    padding-block: 10px;
+  }
+  .record .parties .inline button.micro:not(dialog button) {
+    padding: 1px 6px;
+  }
+  .record .parties dt {
+    margin-top: 4px;
+  }
+  .record .addressLine code {
+    font-size: 12px;
+  }
+}
+@container record (max-width:360px) {
+  .floating .record .recordTitle .chainName {
+    display: none;
+  }
+}

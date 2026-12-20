@@ -1,0 +1,261 @@
+/* Shared by the live tools, compact windows, gallery and standalone pages. */
+:root {
+  color-scheme: dark;
+  --page: #101721;
+  --paper: #192330;
+  --rule: #2f3e50;
+  --edge: #41556a;
+  --subtle: #253446;
+  --ink: #eff5fb;
+  --muted: #afc0d1;
+  --link: #82c4ff;
+  --active: #226dab;
+  --on-active: #fff;
+  --primary: #4cdec3;
+  --on-primary: #072c2a;
+  --primary-hover: #72ebd4;
+  --selected: #233f58;
+  --good: #7de6be;
+  --good-bg: #15443e;
+  --warn: #ffcf86;
+  --warn-bg: #493620;
+  --bad: #ffa0ad;
+  --bad-bg: #4a2734;
+  --card-shadow: 0 2px 6px #09132112;
+  --menu-shadow: 0 10px 32px #040b1660, 0 2px 6px #040b161c;
+  --window-shadow: 0 14px 44px #040b1666, 0 2px 7px #040b1640;
+}
+
+:root[data-appearance='light'] {
+  color-scheme: light;
+  --on-primary: #fff;
+  --page: #f8f9fc;
+  --paper: #fff;
+  --rule: #e5e9ef;
+  --edge: #d5dfe9;
+  --subtle: #f3f6f9;
+  --ink: #202d3d;
+  --muted: #586b7e;
+  --link: #086db4;
+  --active: #086eb6;
+  --on-active: #fff;
+  --primary: #08796c;
+  --primary-hover: #04645a;
+  --selected: #e6f2fc;
+  --good: #087856;
+  --good-bg: #e5f7f0;
+  --warn: #915603;
+  --warn-bg: #fff3d7;
+  --bad: #bd3346;
+  --bad-bg: #ffedf0;
+  --card-shadow: 0 2px 6px #19324c06, 0 1px 2px #19324c05;
+  --menu-shadow: 0 8px 28px #152f4a24, 0 2px 5px #152f4a0c;
+  --window-shadow: 0 14px 44px #0a24374a, 0 2px 7px #0a243722;
+}
+
+/* Windows are siblings of the street, including during a theme change. */
+:is(.lab[data-theme='Matrix'], .lab[data-theme='Matrix'] ~ .floating, .gallery.green) {
+  --page: #04180e;
+  --paper: #082616;
+  --rule: #1a5635;
+  --edge: #27754b;
+  --subtle: #10432b;
+  --ink: #dbffea;
+  --muted: #a6d7b6;
+  --link: #6af9ad;
+  --active: #66ee99;
+  --on-active: #001c0d;
+  --primary: #5aff99;
+  --primary-hover: #87fdb6;
+  --selected: #125535;
+}
+
+:root[data-appearance='light']
+  :is(.lab[data-theme='Matrix'], .lab[data-theme='Matrix'] ~ .floating, .gallery.green) {
+  --page: #eff8f3;
+  --paper: #fbfffc;
+  --rule: #d4eade;
+  --edge: #a4ccb6;
+  --subtle: #e5f4ec;
+  --ink: #103722;
+  --muted: #416751;
+  --link: #096c3b;
+  --active: #116d41;
+  --on-active: #fff;
+  --primary: #09693b;
+  --primary-hover: #064c2b;
+  --selected: #cef3df;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+}
+body,
+.lab,
+.gallery,
+button,
+input,
+select,
+textarea {
+  color: var(--ink);
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
+}
+:is(button, input, textarea, select, summary, a):focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 1px;
+}
+
+/* Network icons are white cutouts. Keep their backing on every surface. */
+:where(img[src='/art/eth.png'], img[src='/art/btc.png'], img[src='/art/ltc.png']) {
+  border-radius: 50%;
+}
+img[src='/art/eth.png'] {
+  background: #6875ce;
+}
+img[src='/art/btc.png'] {
+  background: #ed8e16;
+}
+img[src='/art/ltc.png'] {
+  background: #3569a6;
+}
+
+/* Compact explorer surfaces share the same hierarchy in a menu or window. */
+.explorerMenu {
+  position: absolute;
+  top: calc(100% + 5px);
+  z-index: 8;
+  padding: 12px;
+  color: var(--ink);
+  background: var(--page);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  box-shadow: var(--menu-shadow);
+  font:
+    13px/1.5 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  max-height: calc(100dvh - 154px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.surfaceHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 1px 11px;
+  border-bottom: 1px solid var(--rule);
+  margin: 0 0 10px;
+  font-weight: 650;
+  font-size: 16px;
+  letter-spacing: -0.35px;
+  line-height: 1.35;
+}
+.surfaceHeading img {
+  width: 22px;
+}
+.surfaceHeading strong {
+  flex: 1;
+  font-weight: 650;
+}
+.surfaceSheet {
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 11px;
+  box-shadow: var(--card-shadow);
+  padding: 4px 12px;
+  min-width: 0;
+}
+.surfaceSheet + .surfaceSheet {
+  margin-top: 10px;
+}
+.surfaceBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font:
+    550 12px/1.4 system-ui,
+    sans-serif;
+  letter-spacing: normal;
+  color: var(--muted);
+  background: var(--subtle);
+  border-radius: 6px;
+  padding: 3px 7px;
+}
+.surfaceBadge.live {
+  background: var(--good-bg);
+  color: var(--good);
+}
+.surfaceBadge.warning {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.controlTabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+.controlTabs > button {
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 11px;
+  color: var(--ink);
+  font:
+    550 13px/1.4 system-ui,
+    sans-serif;
+  border-radius: 7px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+}
+.controlTabs > button:hover {
+  color: var(--link);
+  border-color: var(--link);
+}
+.controlTabs > button[aria-pressed='true'] {
+  border-color: var(--active);
+  background: var(--active);
+  color: var(--on-active);
+}
+.explorerMenu .sectionTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 0;
+  font-size: 13px;
+  font-weight: 625;
+  color: var(--ink);
+}
+.explorerMenu .sectionTitle small {
+  font-size: 12px;
+  font-weight: 450;
+  color: var(--muted);
+}
+.explorerMenu .dataRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  width: 100%;
+  border-radius: 0;
+  padding: 8px 0;
+  font-size: 13px;
+  font-weight: 500;
+  border-top: 1px solid var(--rule);
+  color: var(--ink);
+  background: transparent;
+}
+.explorerMenu .dataRow:hover {
+  background: var(--subtle);
+  color: var(--link);
+}

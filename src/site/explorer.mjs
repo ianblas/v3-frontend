@@ -1,0 +1,17 @@
+// The network and page survive a reload without creating any saved street windows.
+export function explorerRoute(hash) {
+  const [id, view = '', height, ...rest] = hash.slice(1).split('/')
+  if (id !== 'btc' && id !== 'ltc' && id !== 'eth')
+    return { chain: 'eth', page: 'overview', height: 0 }
+  const chain = id
+  const next = view === 'next' && !rest.length && /^[1-9]\d{0,14}$/.test(height ?? '')
+  const sections = ['stats', 'charts', 'mempool', ...(chain === 'eth' ? ['projects'] : [])]
+  const page = next || (height === undefined && sections.includes(view)) ? view : 'overview'
+  return { chain, page, height: next ? Number(height) : 0 }
+}
+
+export function addHead(history, block) {
+  const older = history.filter((old) => old.height < block.height)
+  if (older[0]?.height === block.height - 1 && older[0].id !== block.parent) return [block]
+  return [block, ...older].slice(0, 12)
+}

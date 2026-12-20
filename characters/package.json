@@ -1,0 +1,12 @@
+{
+  "name": "@txstreet/characters",
+  "version": "1.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./index.mjs",
+    "./edition2": "./edition2.mjs"
+  },
+  "files": [
+    "*.mjs"
+  ]
+}

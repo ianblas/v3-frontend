@@ -1,0 +1,851 @@
+<script lang="ts">
+  import { relayBase } from './relayBase.mjs'
+  import { onMount, tick } from 'svelte'
+  import type { Block } from './live'
+  import type { Pool } from './mempool'
+  import DataTransactions from './DataTransactions.svelte'
+  import { historySeries } from './processor'
+  import HistoryChart from './HistoryChart.svelte'
+  import StatChart from './StatChart.svelte'
+  import Charts from './Charts.svelte'
+  import {
+    transferLabel,
+    poolHistory,
+    pins,
+    median,
+    observedStats,
+    pendingRate,
+  } from './networkStats.mjs'
+  import { nextBase } from './projections.mjs'
+  import RecentBlocks, { cache } from './RecentBlocks.svelte'
+  import type { Chain } from './features'
+  import { quotes, type Quote } from './quotes'
+  import { blockAge } from './recentBlocks.mjs'
+  import { rate, unit } from './live'
+  let {
+    chain,
+    name,
+    block,
+    pool,
+    inspect = () => {},
+    recent,
+    explore,
+    pending,
+    backlog,
+    marketSupported,
+    processorHistory = true,
+    estimated,
+    register = () => () => {},
+    viewing,
+    inlinePage,
+    detach = () => {},
+    feed,
+    onFee,
+    unavailable,
+  }: {
+    chain: Chain
+    name: string
+    block: Block
+    pool: Pool | null
+    inspect?: (id: string, block?: Block) => void
+    recent: Block[]
+    explore: (b: Block) => void
+    pending: () => void
+    backlog?: number
+    processorHistory?: boolean
+    marketSupported: boolean
+    estimated?: boolean
+    register?: (panel: import('svelte').Snippet<[string, boolean]>) => () => void
+    viewing: boolean
+    inlinePage?: string
+    detach?: (section: string) => void
+    feed: string
+    onFee: (value?: string, estimate?: string, price?: number) => void
+    unavailable: string
+  } = $props()
+  let stats = $state<{
+    rate: number
+    at: number
+    halfHour: number
+    hour: number
+    queued?: number
+    vsize?: number
+  } | null>(null)
+  onMount(() => {
+    const stop = new AbortController()
+    async function refresh() {
+      try {
+        const res = await fetch(relayBase + '/stats/' + chain, {
+          signal: AbortSignal.any([stop.signal, AbortSignal.timeout(27000)]),
+        })
+        if (!res.ok) throw Error()
+        stats = await res.json()
+      } catch {
+        stats = null
+      }
+    }
+    refresh()
+    const timer = setInterval(refresh, 32000)
+    return () => {
+      stop.abort()
+      onFee()
+      clearInterval(timer)
+    }
+  })
+  onMount(() => (inlinePage ? undefined : register(content)))
+  let expanded = $state(false)
+  let root = $state<HTMLDivElement>(),
+    trigger = $state<HTMLButtonElement>()
+  async function toggle() {
+    expanded = !expanded
+    if (!expanded) return
+    tab = 'Stats'
+    await tick()
+    root?.querySelector<HTMLButtonElement>('.panel button')?.focus({ preventScroll: true })
+  }
+  function choose(action: () => void) {
+    expanded = false
+    if (root?.contains(document.activeElement)) trigger?.focus({ preventScroll: true })
+    action()
+  }
+  function outside(e: Event) {
+    if (expanded && !root?.contains(e.target as Node)) expanded = false
+  }
+  function keys(e: KeyboardEvent) {
+    if (!expanded || !root?.contains(e.target as Node)) return
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      expanded = false
+      trigger?.focus()
+    }
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return
+    if (!['ArrowUp', 'ArrowDown'].includes(e.key)) return
+    e.preventDefault()
+    const options = [...root.querySelectorAll<HTMLButtonElement>('.panel button')].filter(
+      (b) => b.offsetWidth > 0 && !b.disabled,
+    )
+    const i = options.indexOf(e.target as HTMLButtonElement)
+    if (i < 0) {
+      options[e.key === 'ArrowDown' ? 0 : options.length - 1]?.focus()
+      return
+    }
+    options[(i + (e.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length]?.focus()
+  }
+  const formatFee = (value: number) => rate(value) + ' ' + unit(chain)
+  let samples = $state.raw<{ minute: number; count: number }[]>([])
+  let sampledSource = $state('')
+  let lastSample = -1
+  $effect(() => {
+    if (!pool || !inlinePage) return
+    const key = 'txstreet.pool.v1.' + chain + '.' + (pool.source ?? chain)
+    const now = Date.now()
+    const minute = Math.floor(now / 60000)
+    if (minute === lastSample && sampledSource === key) return
+    const changed = sampledSource !== key
+    sampledSource = key
+    lastSample = minute
+    let raw = '[]'
+    try {
+      raw = localStorage.getItem(key) ?? '[]'
+    } catch {
+      if (!changed) raw = JSON.stringify(samples)
+    }
+    samples = poolHistory(raw, now, pool.ids.length)
+    try {
+      localStorage.setItem(key, JSON.stringify(samples))
+    } catch {}
+  })
+  let tab = $state('Stats')
+  let preferences = $state(pins(''))
+  let page = $state(0),
+    width = $state(0)
+  const key = () => 'txstreet.stats.v1.' + chain
+  onMount(() => {
+    try {
+      preferences = pins(localStorage.getItem(key()))
+    } catch {}
+  })
+  const eth = $derived(chain === 'eth')
+  const rates = $derived(block.rows.map((t) => t.fee).filter(Number.isFinite))
+  const history = $derived(observedStats(recent, cache[chain]))
+  const number = (v: number | null | undefined, suffix = '') =>
+    v == null ? '—' : v.toLocaleString(undefined, { maximumFractionDigits: 2 }) + suffix
+  let quote = $state<Quote>()
+  let now = $state(Date.now())
+  $effect(() => {
+    const wanted = preferences.bar
+    const statsOpen = viewing || (expanded && tab === 'Stats')
+    if (
+      !statsOpen &&
+      !wanted.includes('arrivals') &&
+      !wanted.includes('age') &&
+      !wanted.some((id) => id.startsWith('usd'))
+    )
+      return
+    now = Date.now()
+    const timer = setInterval(() => (now = Date.now()), 1000)
+    return () => {
+      clearInterval(timer)
+    }
+  })
+  const usd = new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    maximumFractionDigits: 4,
+    minimumFractionDigits: 2,
+  })
+  const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 })
+  const fresh = $derived(quote && now - Date.parse(quote.last_updated) < 900000 ? quote : undefined)
+  $effect(() => {
+    if (!marketSupported) {
+      quote = undefined
+      return
+    }
+    const unsubscribe = quotes.subscribe((data) => (quote = data[chain]))
+    const timer = setInterval(() => (now = Date.now()), 15000)
+    return () => {
+      unsubscribe()
+      clearInterval(timer)
+    }
+  })
+  $effect(() => {
+    const value = stats && now - stats.at < 90000 ? stats.rate : undefined
+    onFee(
+      value == null ? undefined : formatFee(value),
+      transferLabel(chain, value, fresh?.current_price),
+      fresh?.current_price,
+    )
+  })
+  const paid = $derived.by(() => {
+    const rows = eth ? block.rows : block.rows.slice(1)
+    if (!rows.length || rows.some((t) => t.paid == null)) return null
+    return median(rows.map((t) => Number(t.paid) / (eth ? 1e18 : 1e8)))
+  })
+  const medianRate = $derived(median(rates))
+  const highRate = $derived(rates.length ? rates.reduce((a, b) => Math.max(a, b)) : null)
+  const senders = $derived(eth ? new Set(block.rows.map((t) => t.from).filter(Boolean)).size : 0)
+  const metrics = $derived.by(() => {
+    const items: { id: string; label: string; value: string; group: string; n?: number | null }[] =
+      []
+    let group = 'Network'
+    function add(id: string, label: string, value: string, n?: number | null) {
+      items.push({ id, label, value, group, n })
+    }
+    const num = (id: string, label: string, n?: number | null, suffix = '') =>
+      add(id, label, number(n, suffix), n)
+    const fee = (id: string, label: string, n?: number | null) =>
+      add(id, label, n == null ? '—' : formatFee(n), n)
+    num('pending', pool?.coverageLimit ? 'Limited' : 'Pending', pool?.ids.length)
+    num('arrivals', 'New pending/s', pendingRate(pool?.observations, now))
+    add('outside', 'Backlog', (estimated && backlog != null ? '≈' : '') + number(backlog), backlog)
+    fee('fee', eth ? 'Gas price' : 'Fast fee', stats?.rate)
+    if (eth) {
+      fee('base', 'Base fee', block.baseFee)
+      fee(
+        'next',
+        'Next base fee',
+        block.baseFee != null && block.limit
+          ? nextBase(block.baseFee, block.used, block.limit)
+          : null,
+      )
+      num('queued', 'RPC queued', stats?.queued)
+    } else {
+      num('vsize', 'Pool vsize', stats?.vsize != null ? stats.vsize / 1e6 : null, ' MvB')
+      add(
+        'difficulty',
+        'Difficulty',
+        block.difficulty ? compact.format(block.difficulty) : '—',
+        block.difficulty,
+      )
+      fee('half', '30 min fee', stats?.halfHour || null)
+      fee('hour', '1 hour fee', stats?.hour || null)
+      const period = chain === 'btc' ? 210000 : 840000
+      num('halving', 'Halving in', period - (block.height % period), ' blocks')
+    }
+    group = 'Latest block'
+    add(
+      'age',
+      'Last block',
+      blockAge(block.timestamp, now),
+      Math.max(0, Math.floor(now / 1000) - block.timestamp),
+    )
+    num('bytes', 'Block size', block.bytes ? block.bytes / 1000 : null, ' kB')
+    add('height', 'Height', '#' + block.height.toLocaleString(), block.height)
+    num(
+      'load',
+      eth ? 'Gas used' : 'Weight',
+      block.limit ? (block.used / block.limit) * 100 : null,
+      '%',
+    )
+    num('used', eth ? 'Gas consumed' : 'Weight units', block.used)
+    num('limit', eth ? 'Gas limit' : 'Weight limit', block.limit)
+    num('tx', 'Transactions', block.rows.length)
+    fee('median', 'Median rate', medianRate)
+    fee('high', 'Highest rate', highRate)
+    if (eth) {
+      num(
+        'gasDiff',
+        'Gas vs target',
+        block.limit ? 100 * (block.used / Math.floor(block.limit / 2) - 1) : null,
+        '%',
+      )
+      num('target', 'Gas target', Math.floor(block.limit / 2))
+      num('senders', 'Senders', senders)
+      const covered = block.rows.filter((t) => t.used != null).length
+      add('receipts', 'Receipts', number(covered) + ' / ' + number(block.rows.length), covered)
+      const fields = {
+        operations: 'User op logs',
+        transfers: 'Transfer logs',
+        blobs: 'Blobs',
+        authorizations: 'Authorizations',
+      }
+      for (const field of Object.keys(fields) as (keyof typeof fields)[]) {
+        const total = block.rows.reduce((sum, t) => sum + (t[field] ?? 0), 0)
+        const partial =
+          (field === 'operations' || field === 'transfers') && covered < block.rows.length
+        num(field, fields[field], partial && !total ? null : total, partial ? '+' : '')
+      }
+    }
+    group = 'Recent · ' + history.count + ' linked block' + (history.count === 1 ? '' : 's')
+    num('tps', 'Confirmed TPS', history.tps)
+    num('interval', 'Median interval', history.interval, ' s')
+    num('typical', 'Median tx/block', history.tx)
+    num('usage', eth ? 'Median gas' : 'Median weight', history.used)
+    if (marketSupported) {
+      group = 'Market · USD'
+      const cost = fresh && paid != null ? paid * fresh.current_price : null
+      add('usdPrice', 'Price', fresh ? usd.format(fresh.current_price) : '—', fresh?.current_price)
+      add('usdFee', 'Median fee', cost == null ? '—' : usd.format(cost), cost)
+      add(
+        'usdCap',
+        'Market cap',
+        fresh?.market_cap ? '$' + compact.format(fresh.market_cap) : '—',
+        fresh?.market_cap,
+      )
+      add(
+        'usdVol',
+        '24h volume',
+        fresh?.total_volume ? '$' + compact.format(fresh.total_volume) : '—',
+        fresh?.total_volume,
+      )
+      add(
+        'usdSupply',
+        'Circulating',
+        fresh?.circulating_supply
+          ? compact.format(fresh.circulating_supply) + ' ' + chain.toUpperCase()
+          : '—',
+        fresh?.circulating_supply,
+      )
+    }
+    return items
+  })
+  function selected(ids: string[]) {
+    return ids.flatMap((id) => metrics.filter((m) => m.id === id))
+  }
+  const bar = $derived(selected(preferences.bar.filter((id) => id !== 'fee')))
+  const capacity = $derived(Math.max(1, Math.floor((width - 26) / (width < 265 ? 86 : 100))))
+  const pages = $derived(Math.ceil(bar.length / capacity))
+  const index = $derived(page % Math.max(1, pages))
+  const first = $derived(Math.max(0, Math.min(index * capacity, bar.length - capacity)))
+  function save(next: typeof preferences) {
+    preferences = next
+    try {
+      localStorage.setItem(key(), JSON.stringify(next))
+    } catch {}
+  }
+  function pin(id: string) {
+    const list = preferences.bar
+    const removing = list.includes(id)
+    save({ sign: [], bar: removing ? list.filter((v: string) => v !== id) : [...list, id] })
+    page = removing ? 0 : Math.max(0, pages - 1)
+  }
+  const metricKey = (label: string) =>
+    label === 'Transactions'
+      ? 'Block_transactions'
+      : label.replaceAll(' ', '_').replaceAll('/', '~')
+  let storedKeys = $state.raw<string[]>([])
+  type Point = { at: number; n: number; text: string }
+  let series = $state.raw<Record<string, Point[]>>({})
+  $effect(() => {
+    if (inlinePage) return
+    const source = feed
+    const chainID = chain
+    const stop = new AbortController()
+    const data: Record<string, Point[]> = {}
+    series = {}
+    if (processorHistory)
+      void historySeries(chainID, '15m', stop.signal)
+        .then((saved) => {
+          if (stop.signal.aborted) return
+          for (const [id, rows] of Object.entries(saved)) {
+            const live = data[id] ?? []
+            data[id] = [
+              ...rows.filter((r) => r.at < (live[0]?.at ?? Infinity) - 2000),
+              ...live,
+            ].slice(-180)
+          }
+          storedKeys = Object.keys(saved)
+          series = { ...data }
+        })
+        .catch(() => {})
+    storedKeys = []
+    function sample() {
+      if (feed !== source) return
+      const at = Date.now()
+      now = at
+      for (const id in data) data[id] = data[id].filter((p) => at - p.at < 900000)
+      for (const item of metrics) {
+        if (item.n == null || !Number.isFinite(item.n)) continue
+        data[item.id] = [...(data[item.id] ?? []).slice(-179), { at, n: item.n, text: item.value }]
+      }
+      series = { ...data }
+    }
+    const first = setTimeout(sample, 0)
+    const timer = setInterval(sample, 5000)
+    return () => {
+      stop.abort()
+      clearTimeout(first)
+      clearInterval(timer)
+    }
+  })
+</script>
+
+<svelte:window onpointerdown={outside} onfocusin={outside} onkeydowncapture={keys} />
+{#if inlinePage}
+  {#if inlinePage === 'Stats' || inlinePage === 'Charts'}{@render content(inlinePage, true)}{/if}
+{:else}
+  <div class="readings" bind:clientWidth={width}>
+    {#each bar.slice(first, first + capacity) as item (item.id)}
+      <button
+        class={{ reading: true, inventory: item.id === 'pending', meter: item.id === 'load' }}
+        title={item.id === 'pending'
+          ? pool
+            ? feed +
+              ' · ' +
+              (pool.stream ? 'Live' : 'Snapshot') +
+              ' · ' +
+              new Date(pool.at).toLocaleTimeString()
+            : unavailable
+          : item.label + ' · ' + item.value}
+        disabled={item.id === 'pending' && !pool}
+        onclick={item.id === 'pending' ? pending : () => detach(metricKey(item.label))}
+      >
+        {#if item.n != null}<StatChart
+            mini
+            label={item.label}
+            value={item.value}
+            points={series[item.id] ?? []}
+          />{/if}
+        <small>
+          {item.id === 'pending' && !pool ? 'Blocks only' : item.label}{item.id === 'load'
+            ? ' · ' + (block.limit ? Math.round((100 * block.used) / block.limit) + '%' : '—')
+            : ''}
+        </small>
+        <b>{item.id === 'load' ? number(block.rows.length, ' tx') : item.value}</b>
+        {#if item.id === 'load' && block.limit > 0}<progress
+            aria-label={item.label}
+            max={block.limit}
+            value={block.used}
+          ></progress>{/if}
+      </button>
+    {/each}
+    {#if pages > 1}<button
+        class="more"
+        aria-label={'Next pinned stats, page ' + (index + 1) + ' of ' + pages}
+        onclick={() => (page = (index + 1) % pages)}
+      >
+        ›
+      </button>{/if}
+  </div>
+  <div class="tools" bind:this={root}>
+    <button
+      class="toggle"
+      bind:this={trigger}
+      aria-label={name + ' data'}
+      title={name + ' recent blocks and activity'}
+      aria-expanded={expanded}
+      onclick={toggle}
+    >
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 20 20"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        aria-hidden="true"
+      >
+        <rect x="2" y="2" width="6" height="6" rx="1" /><rect
+          x="12"
+          y="2"
+          width="6"
+          height="6"
+          rx="1"
+        /><rect x="2" y="12" width="6" height="6" rx="1" /><rect
+          x="12"
+          y="12"
+          width="6"
+          height="6"
+          rx="1"
+        />
+      </svg>
+      <span>Data</span>
+      <svg
+        width="12"
+        height="12"
+        viewBox="0 0 12 12"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        aria-hidden="true"
+      >
+        <path d="M1 4l5 5 5-5" />
+      </svg>
+    </button>
+    {#if expanded}
+      {@render content(tab, false)}
+    {/if}
+  </div>
+{/if}
+
+{#snippet content(section: string, floating: boolean)}
+  {const chart = $derived(
+    !['Stats', 'Overview', 'Charts', 'Blocks', 'Transactions'].includes(section),
+  )}
+  <div
+    class={{ panel: true, explorerMenu: true, detached: floating }}
+    role="group"
+    aria-label={name + (inlinePage ? ' data' : ' street tools')}
+  >
+    {#if !chart}<div class="surfaceHeading">
+        <img src={'/art/' + chain + '.png'} alt="" />
+        <strong>{name} data</strong>
+        <span
+          class={{ surfaceBadge: true, live: !!pool?.stream, warning: !pool }}
+          title={pool ? feed + ' · ' + new Date(pool.at).toLocaleTimeString() : unavailable}
+        >
+          {pool ? (pool.stream ? 'Live' : 'Snapshot') : 'Blocks only'}
+        </span>
+      </div>
+    {/if}
+    {#if !floating}<div class="tabs controlTabs">
+        {#each ['Stats', 'Blocks', 'Transactions'] as label}
+          <button
+            aria-pressed={section === label}
+            onclick={() => {
+              tab = label
+              root?.querySelector('.panel')?.scrollTo(0, 0)
+            }}
+          >
+            {label}
+          </button>
+        {/each}
+        <button
+          class="detach"
+          title="Open in window"
+          aria-label={'Open ' + section + ' in window'}
+          onclick={() => choose(() => detach(section))}
+        >
+          ↗
+        </button>
+      </div>{/if}
+    {#if section === 'Blocks' || (inlinePage && section === 'Charts')}
+      <div class="surfaceSheet" hidden={section !== 'Blocks'}>
+        <RecentBlocks
+          chart={section === 'Charts'}
+          {chain}
+          {recent}
+          openBlock={(b) => choose(() => explore(b))}
+        />
+      </div>
+    {:else if section === 'Transactions'}
+      <DataTransactions {chain} {pool} {block} inspect={(id, b) => choose(() => inspect(id, b))} />
+    {/if}
+    {#if inlinePage && section === 'Charts'}
+      <Charts {chain} {recent} {samples} {feed} open={(b) => choose(() => explore(b))} />
+    {:else if chart}
+      {const entry = $derived(metrics.find((m) => metricKey(m.label) === section))}
+      <div class="singleStat surfaceSheet">
+        {#if entry}<HistoryChart
+            {chain}
+            metric={entry.id}
+            stored={storedKeys.includes(entry.id)}
+            label={entry.label}
+            value={entry.value}
+            points={series[entry.id] ?? []}
+          />{:else}Unavailable{/if}
+      </div>
+    {:else if ['Stats', 'Overview', 'Charts'].includes(section)}
+      <div class="surfaceSheet">
+        {#if !inlinePage}<div class="hint">
+            <span>Pin to header or open a live chart.</span><button
+              onclick={() => {
+                save(pins(''))
+                page = 0
+              }}
+            >
+              Reset
+            </button>
+          </div>{/if}
+        {#each metrics as item, i (item.id)}
+          {#if item.group !== metrics[i - 1]?.group}<h3 class="sectionTitle">
+              {item.group}
+            </h3>{/if}
+          <div class="metric">
+            <span>{item.label}</span><b>{item.value}</b>
+            {#if !inlinePage}
+              {#if item.id === 'fee'}
+                <small title="Shown under the coin name">On coin</small>
+              {:else}
+                <button
+                  aria-label={'Pin ' + item.label + ' to header'}
+                  title={preferences.bar.includes(item.id) ? 'Unpin from header' : 'Pin to header'}
+                  aria-pressed={preferences.bar.includes(item.id)}
+                  onclick={() => pin(item.id)}
+                >
+                  <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill={preferences.bar.includes(item.id) ? 'currentColor' : 'none'}
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linejoin="round"
+                    stroke-linecap="round"
+                    aria-hidden="true"
+                  >
+                    <path d="m14 3 7 7-3 1-4 4v4l-9-9h4l4-4zM9.5 14.5 3 21" />
+                  </svg>
+                </button>
+              {/if}
+              <button
+                aria-label={'Open ' + item.label + ' chart'}
+                title="Open live chart"
+                onclick={() => choose(() => detach(metricKey(item.label)))}
+              >
+                <svg
+                  width="15"
+                  height="14"
+                  viewBox="0 0 16 14"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  aria-hidden="true"
+                >
+                  <path d="M1 11L6 5L9 8L15 1M1 13H15" />
+                </svg>
+              </button>
+            {/if}
+          </div>
+        {/each}
+      </div>
+      {#if marketSupported}<p>
+          <a href="https://www.coingecko.com/" target="_blank" rel="noreferrer">CoinGecko</a> · {fresh
+            ? new Date(fresh.last_updated).toLocaleTimeString()
+            : 'Quotes unavailable'} · Median fee uses the latest block and current price.
+        </p>{/if}
+      <p>
+        New pending/s counts new IDs seen on this feed over up to 60 seconds. Confirmed TPS uses
+        linked blocks.
+      </p>
+      {#if history.count < 2}<p>Waiting for linked blocks to measure throughput and time.</p>{/if}
+    {/if}
+  </div>
+{/snippet}
+
+<style>
+  .panel.detached {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    box-shadow: none;
+    border: 0;
+    border-radius: 0;
+    overflow: auto;
+    z-index: auto;
+  }
+  .panel.detached .surfaceHeading {
+    margin-bottom: 10px;
+  }
+  .panel .tabs button {
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+  .panel .detach {
+    margin-left: auto;
+    color: var(--link);
+    font-size: 17px;
+    padding: 4px 9px;
+  }
+  .singleStat {
+    height: 100%;
+    padding: 10px 12px;
+    color: var(--muted);
+  }
+  .panel .metric button {
+    display: inline-grid;
+    place-items: center;
+    color: var(--muted);
+    height: 28px;
+  }
+  .panel .metric button[aria-pressed='true'] {
+    color: var(--link);
+    background: var(--selected);
+    border-color: var(--link);
+  }
+  .reading {
+    position: relative;
+    isolation: isolate;
+  }
+  .panel a {
+    color: var(--link);
+  }
+  .readings {
+    display: flex;
+    justify-content: flex-end;
+    align-items: stretch;
+    flex: 1;
+    min-width: 0;
+  }
+  :global(.reverse) .readings {
+    flex-direction: row-reverse;
+  }
+  .readings button {
+    border-radius: 0;
+    background: transparent;
+    font-size: 13px;
+    font-weight: 450;
+    min-width: 0;
+    padding: 4px clamp(6px, 1.6cqw, 18px);
+  }
+  .reading {
+    display: grid;
+    align-content: center;
+    gap: 2px;
+    text-align: left;
+    white-space: nowrap;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .reading b {
+    font-weight: 600;
+  }
+  .reading :is(b, small) {
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+  .readings button:hover,
+  .toggle:hover {
+    background: var(--selected);
+  }
+  .readings .more {
+    padding: 0;
+    width: 26px;
+    flex: none;
+    font-size: 23px;
+    color: var(--link);
+  }
+  .tools {
+    position: relative;
+    flex: none;
+  }
+  .toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 550;
+    height: 100%;
+    padding: 5px clamp(7px, 2cqw, 20px);
+    border-radius: 0;
+    background: transparent;
+    color: var(--ink);
+  }
+  .toggle svg:last-child {
+    color: var(--muted);
+  }
+  .toggle[aria-expanded='true'] {
+    box-shadow: inset 0 -2px var(--link);
+    background: var(--selected);
+  }
+  .toggle[aria-expanded='true'] svg:last-child {
+    transform: rotate(180deg);
+  }
+  .panel {
+    right: 6px;
+    width: min(400px, calc(100cqw - 12px));
+  }
+  :global(.reverse) .panel {
+    left: 6px;
+    right: auto;
+  }
+  .panel .tabs {
+    position: sticky;
+    top: -12px;
+    padding: 8px 0;
+    margin: -8px 0 2px;
+    z-index: 1;
+    background: var(--page);
+  }
+  .hint,
+  .metric,
+  p {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.5;
+    padding: 8px 0;
+  }
+  .hint,
+  .metric {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .hint {
+    gap: 10px;
+    justify-content: space-between;
+  }
+  .metric {
+    border-top: 1px solid var(--rule);
+  }
+  .metric b {
+    color: var(--ink);
+    font-weight: 550;
+    padding-right: 5px;
+    margin-left: auto;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+  .panel :is(.metric, .hint) button {
+    padding: 4px 7px;
+    font-size: 12px;
+    font-weight: 550;
+    border-radius: 6px;
+    border: 1px solid var(--rule);
+  }
+  @container (max-width:670px) {
+    .toggle {
+      font-size: 14px;
+      padding-inline: 9px;
+      gap: 6px;
+    }
+    .readings button {
+      font-size: 13px;
+    }
+  }
+  @container (max-width:535px) {
+    .toggle {
+      font-size: 14px;
+      gap: 4px;
+      padding-inline: 6px;
+    }
+    .toggle svg:first-child {
+      display: none;
+    }
+    .readings .reading {
+      font-size: 12px;
+      padding-inline: 5px;
+    }
+  }
+</style>
