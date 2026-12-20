@@ -54,7 +54,7 @@ test('ETH filters stale and distant bids without changing the full forecast', ()
   const rows = [
     { id: 'old', fee: 10, seen: now - 86400 },
     { id: 'recent', fee: 10, seen: now - 899 },
-    { id: 'cheap', fee: 12, cap: 7.65, from: 'Alice', nonce: 0 },
+    { id: 'cheap', fee: 12, cap: 6.69, from: 'Alice', nonce: 0 },
     { id: 'child', fee: 100, from: 'alice', nonce: 1 },
     { id: 'low-tip', fee: 0, cap: 10, priority: 0 },
     { id: 'missing-age', fee: 10 },
@@ -80,15 +80,15 @@ test('ETH filters stale and distant bids without changing the full forecast', ()
   assert.equal(streetInventory('btc', pool, buses, 9).pool, pool)
 })
 
-test('ETH gives nearby gaps a minute and keeps consecutive forecasted rows and watches', () => {
+test('ETH gives nearby gaps six minutes and keeps consecutive forecasted rows and watches', () => {
   const now = 1800000000
-  const rows = [1, 2, 3, 4, 5].map((nonce) => ({
+  const rows = [1, 2, 3, 7, 5].map((nonce) => ({
     id: String(nonce),
     nonce,
     accountNonce: 0,
     fee: 10,
     waitReason: 'nonce',
-    seen: now - (nonce === 2 ? 59 : nonce === 4 ? 1 : 60),
+    seen: now - (nonce === 2 ? 359 : nonce === 7 ? 1 : 360),
   }))
   const pool = { at: now * 1000, rows, ids: rows.map((r) => r.id) }
   const buses = [{ count: 1, ids: ['1'] }]
@@ -100,23 +100,23 @@ test('ETH gives nearby gaps a minute and keeps consecutive forecasted rows and w
 
 test('persistent underbids disappear from distant buses and return when affordable', () => {
   const at = 1800000000000
-  const rows = [119, 120].map((age) => ({
+  const rows = [299, 300].map((age) => ({
     id: String(age),
     seen: at / 1000 - age,
     cap: 9,
     fee: 20,
   }))
-  const pool = { at, rows, ids: ['119', '120'] }
+  const pool = { at, rows, ids: ['299', '300'] }
   const buses = [
     { ids: [], count: 0 },
     { ids: pool.ids, count: 2 },
   ]
   const street = streetInventory('eth', pool, buses, 10)
-  assert.deepEqual(street.buses[1].ids, ['119'])
+  assert.deepEqual(street.buses[1].ids, ['299'])
   assert.equal(street.buses[0].count, 0)
   assert.equal(streetInventory('eth', { ...pool, at: at + 1000 }, buses, 10).buses.length, 0)
   assert.equal(streetInventory('eth', pool, buses, 9).pool, pool)
-  assert.equal(streetInventory('eth', pool, buses, 10, ['120']).pool, pool)
+  assert.equal(streetInventory('eth', pool, buses, 10, ['300']).pool, pool)
 })
 
 test('filtering does not leave a long strip of empty blocks or move a later bid up', () => {
@@ -135,4 +135,21 @@ test('filtering does not leave a long strip of empty blocks or move a later bid 
   assert.equal(street.buses.length, 0)
   assert.deepEqual(street.pool.ids, ['later'])
   assert.equal(buses[3].ids[0], 'later')
+})
+
+test('ETH caps only blocked sidewalk traffic and leaves real data intact', () => {
+  const rows = Array.from({ length: 420 }, (_, i) => ({
+    id: String(i),
+    fee: 10,
+    seen: 100,
+    waitReason: 'nonce',
+    nonce: (i % 6) + 1,
+    accountNonce: 0,
+  }))
+  rows.push({ id: 'ready', fee: 12, seen: 100 })
+  const pool = { at: 300000, rows, ids: rows.map((r) => r.id) }
+  const street = streetInventory('eth', pool, [], 10, ['419'])
+  assert.equal(street.pool.ids.length, 402)
+  for (const id of ['ready', '419', '0']) assert.ok(street.pool.ids.includes(id))
+  assert.equal(pool.ids.length, 421)
 })

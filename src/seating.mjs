@@ -232,10 +232,10 @@ export function riderAt(spots, x, y, opaque) {
 // Take a prefix of the actual packing order (including nonce dependencies), then
 // fill spare sidewalk places by effective tip. Never slice a relay delta.
 export const streetCapacity = 3000
-// Two maximally falling base fees. Compare the cap, never the priority tip.
+// Three maximally falling base fees. Compare the cap, never the priority tip.
 // Only the display is pruned. Keep the original block counts and loads.
 function streetCandidates(pool, base, pins) {
-  const floor = base * (7 / 8) ** 2
+  const floor = base * (7 / 8) ** 3
   const blocked = new Map()
   const hidden = new Set()
   const pinned = (r) => pins.has(r.id) || pins.has(r.from) || pins.has(r.to)
@@ -243,7 +243,7 @@ function streetCandidates(pool, base, pins) {
   for (const r of pool.rows) {
     const cap = r.cap ?? r.fee
     const age = r.seen > 0 ? now - r.seen : 0
-    if (cap < floor || (cap < base && age >= 120) || age >= 86400 || r.waitReason === 'limit') {
+    if (cap < floor || (cap < base && age >= 300) || age >= 86400 || r.waitReason === 'limit') {
       if (!pinned(r)) hidden.add(r.id)
       if (r.from && r.nonce != null) {
         const key = r.from.toLowerCase()
@@ -260,14 +260,28 @@ function streetCandidates(pool, base, pins) {
   return { hidden, pinned }
 }
 
-function quietQueueRow(row, at) {
-  const age = row.seen > 0 ? at / 1000 - row.seen : undefined
-  if (age >= 900) return true
-  // Forecasted sequences already have their dependencies satisfied. For
-  // unresolved senders allow a short grace period for out-of-order arrivals.
-  const blocked =
-    row.waitReason === 'nonce' || (row.waitReason === 'fee' && row.nonce > row.accountNonce)
-  return blocked && (age == null || age >= 60 || row.nonce - row.accountNonce > 3)
+// Keep the nearest unresolved nonces visible across short feed delays.
+// Limit only these blocked rows, never the ready queue or block forecasts.
+function streetQueue(pool, selected, hidden, pinned) {
+  const waiting = []
+  const blocked = []
+  const distance = (row) => row.nonce - row.accountNonce
+  for (const row of pool.rows) {
+    if (selected.has(row.id) || hidden.has(row.id)) continue
+    if (pinned(row)) {
+      waiting.push(row)
+      continue
+    }
+    const age = row.seen > 0 ? pool.at / 1000 - row.seen : undefined
+    if (row.waitReason === 'nonce' || (row.waitReason === 'fee' && distance(row) > 0)) {
+      if (age < 360 && distance(row) <= 6) blocked.push(row)
+    } else if (age == null || age < 900) waiting.push(row)
+  }
+  if (blocked.length > 400) {
+    blocked.sort((a, b) => distance(a) - distance(b) || b.seen - a.seen)
+    blocked.length = 400
+  }
+  return waiting.concat(blocked)
 }
 
 /** @param {string[]} [watch] */
@@ -293,9 +307,7 @@ export function streetInventory(chain, pool, buses, base, watch = []) {
   }
   while (fleet.length && !fleet[fleet.length - 1].ids.length) fleet.pop()
   if (selected.size < streetCapacity) {
-    const waiting = pool.rows.filter(
-      (r) => !selected.has(r.id) && !hidden.has(r.id) && (pinned(r) || !quietQueueRow(r, pool.at)),
-    )
+    const waiting = streetQueue(pool, selected, hidden, pinned)
     if (selected.size + waiting.length === pool.rows.length && pool.rows.length <= streetCapacity)
       return { pool, buses }
     if (selected.size + waiting.length > streetCapacity) {
