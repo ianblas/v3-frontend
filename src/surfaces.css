@@ -168,8 +168,25 @@ img[src='/art/ltc.png'] {
   border: 1px solid var(--rule);
   border-radius: 11px;
   box-shadow: var(--card-shadow);
-  padding: 4px 12px;
+  --row-inset: 12px;
+  padding: 4px var(--row-inset);
   min-width: 0;
+}
+/* Put the gutter inside the interactive box so the pointer, highlight and
+   keyboard focus ring all cover exactly the same row. */
+:is(.surfaceSheet, .panel) :is(button, a, div).edgeRow {
+  width: calc(100% + 2 * var(--row-inset, 0px));
+  margin-inline: calc(-1 * var(--row-inset, 0px));
+  padding-inline: var(--row-inset, 0px);
+  outline-offset: -3px;
+}
+.surfaceSheet > .edgeRow:first-child {
+  border-start-start-radius: 9px;
+  border-start-end-radius: 9px;
+}
+.surfaceSheet > .edgeRow:last-child {
+  border-end-start-radius: 9px;
+  border-end-end-radius: 9px;
 }
 .surfaceSheet + .surfaceSheet {
   margin-top: 10px;

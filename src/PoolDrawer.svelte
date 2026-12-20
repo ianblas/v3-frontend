@@ -375,7 +375,7 @@
         </div>
       {/if}
       {#each buses as projected, i}
-        <button class="txid" onclick={() => inspect('bus:' + i)}>
+        <button class="txid edgeRow" onclick={() => inspect('bus:' + i)}>
           <span>
             Block #{(block.height + i + 1).toLocaleString()}<small>
               {projected.load > 0 && projected.load < 0.01
@@ -452,7 +452,7 @@
         .slice(0, limit)
         .map((key) => ({ key, row: data.get(key) })) as { key, row } (key)}
         <button
-          class="txid"
+          class="txid edgeRow"
           onclick={() => inspect(key)}
           onpointerenter={() => trace(key)}
           onpointerleave={() => trace('')}

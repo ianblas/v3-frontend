@@ -70,7 +70,7 @@
       <b>{found.length} addresses</b><b>{pool ? 'Pending' : 'Latest block'}</b>
     </div>
     {#each found.slice(0, limit) as c (c.id)}
-      <button onclick={() => inspect(c.id)} title={c.id}>
+      <button class="edgeRow" onclick={() => inspect(c.id)} title={c.id}>
         <ProjectLogo address={c.id} /><span>
           {c.follow ? '★ ' : ''}{c.name}<small>{c.category} · {short(c.id)}</small>
         </span><b>
@@ -78,7 +78,7 @@
         </b>
       </button>
     {:else}<p>No matching addresses in this registry.</p>{/each}
-    {#if found.length > limit}<button onclick={() => (limit += 80)}>Show more</button>{/if}
+    {#if found.length > limit}<button class="edgeRow" onclick={() => (limit += 80)}>Show more</button>{/if}
   </div>
 </div>
 

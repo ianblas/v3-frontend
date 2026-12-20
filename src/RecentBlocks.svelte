@@ -93,9 +93,9 @@
     {/snippet}
     {const title = $derived(new Date(b.timestamp * 1000).toLocaleString())}
     {#if blockHref}
-      <a class="block" {title} href={blockHref(b)}>{@render row()}</a>
+      <a class="block edgeRow" {title} href={blockHref(b)}>{@render row()}</a>
     {:else}
-      <button class="block" {title} onclick={() => openBlock(b)}>{@render row()}</button>
+      <button class="block edgeRow" {title} onclick={() => openBlock(b)}>{@render row()}</button>
     {/if}
   {/each}
   {#if missing}

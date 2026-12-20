@@ -80,7 +80,7 @@
     {#if showRecent}
       <p>Direct calls in {history.length} observed {history.length === 1 ? 'block' : 'blocks'}</p>
       {#each included.slice(0, limit) as { block, tx } (tx.id)}
-        <button class="row" onclick={() => confirmed(block, tx.id)}>
+        <button class="row edgeRow" onclick={() => confirmed(block, tx.id)}>
           <span>{describe(tx, $registry)}<small>{short(tx.id)}</small></span><span>
             #{block.height.toLocaleString()}<small>{tx.execution || 'Included'}</small>
           </span>
@@ -89,7 +89,7 @@
     {:else if pool}
       <p>Direct calls · {new Date(pool.at).toLocaleTimeString()} · Reported gas price</p>
       {#each waiting.slice(0, limit) as tx (tx.id)}
-        <button class="row" onclick={() => pending(tx.id)}>
+        <button class="row edgeRow" onclick={() => pending(tx.id)}>
           <span>{describe(tx, $registry)}<small>{short(tx.id)}</small></span>{rate(tx.fee)} gwei
         </button>
       {:else}<p>No pending calls to {contract.name} right now.</p>{/each}

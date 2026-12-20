@@ -42,10 +42,10 @@
   </div>
   {#if chain === 'ltc'}
     <div class="surfaceSheet">
-      <button class="row" disabled={!pool} onclick={() => pending('')}>
+      <button class="row edgeRow" disabled={!pool} onclick={() => pending('')}>
         Explore mempool <b>{pool?.ids.length.toLocaleString() ?? 'Unavailable'} →</b>
       </button>
-      {#each history as block}<button class="row" onclick={() => confirmed(block, '')}>
+      {#each history as block}<button class="row edgeRow" onclick={() => confirmed(block, '')}>
           #{block.height.toLocaleString()} <b>{block.rows.length} transactions →</b>
         </button>{/each}
     </div>
@@ -62,7 +62,7 @@
       {#if showRecent}
         <p>Matches from {history.length} observed blocks.</p>
         {#each included.slice(0, limit) as { block, tx }}<button
-            class="row"
+            class="row edgeRow"
             onclick={() => confirmed(block, tx.id)}
           >
             {short(tx.id)} <b>#{block.height.toLocaleString()}</b>
@@ -73,7 +73,7 @@
           Activity uses pending transactions with known details. Each match has one category, with
           inscriptions first, then OP_RETURN, then Taproot.
         </p>
-        {#each waiting.slice(0, limit) as tx}<button class="row" onclick={() => pending(tx.id)}>
+        {#each waiting.slice(0, limit) as tx}<button class="row edgeRow" onclick={() => pending(tx.id)}>
             {short(tx.id)} <b>{rate(tx.fee)} {unit(chain)}</b>
           </button>
         {:else}<p>

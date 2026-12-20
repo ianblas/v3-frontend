@@ -337,7 +337,7 @@
                   <small>Estimated</small>
                 </div>
                 {#each forecasts.slice(0, 4) as next, i}
-                  <a class="future" href={base + '/next/' + (head.height + i + 1)}>
+                  <a class="future edgeRow" href={base + '/next/' + (head.height + i + 1)}>
                     <b>#{number(head.height + i + 1)}</b><span>{number(next.count)} tx</span>
                     <progress value={next.load} max="1" aria-label="Estimated capacity"></progress>
                   </a>
@@ -629,7 +629,8 @@
     align-items: start;
   }
   .panel {
-    padding: 18px;
+    --row-inset: 18px;
+    padding: var(--row-inset);
     min-width: 0;
     overflow: hidden;
   }
@@ -786,7 +787,9 @@
     .transactions {
       grid-row: 2;
     }
-    .panel,
+    .panel {
+      --row-inset: 12px;
+    }
     .summary a {
       padding: 12px;
     }

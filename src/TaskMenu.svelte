@@ -79,7 +79,7 @@
         <div class="surfaceSheet">
           <h4>{group}</h4>
           {#each matches.filter((v) => v.group === group) as item (item.key)}
-            <div class="entry">
+            <div class="entry edgeRow">
               <button class="choose" title={item.id || item.name} onclick={() => select(item.key)}>
                 {#if item.chain}<img
                     src={'/art/' + item.chain + '.png'}
@@ -163,7 +163,11 @@
   .entry {
     border-top: 1px solid var(--rule);
   }
-  .entry:hover {
+  .entry.edgeRow {
+    padding-inline: 0;
+  }
+  .entry:hover,
+  .entry:focus-within {
     background: var(--selected);
     border-radius: 9px;
   }

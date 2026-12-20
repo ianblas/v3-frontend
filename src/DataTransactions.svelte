@@ -126,14 +126,14 @@
   >
     {#if idsOnly}
       {#each ids.slice(0, limit) as id (id)}
-        <button class="tx" title={id} onclick={() => inspect(id)}>
+        <button class="tx edgeRow" title={id} onclick={() => inspect(id)}>
           <b>{id.slice(0, 12)}…{id.slice(-6)}</b><span>Details ↗</span>
         </button>
       {:else}<p>No matching transactions.</p>{/each}
     {:else}
       {#each matches.slice(0, limit) as t (t.id)}
         <button
-          class="tx"
+          class="tx edgeRow"
           title={t.id}
           onclick={() => inspect(t.id, snapshot.pending ? undefined : snapshot.block)}
         >

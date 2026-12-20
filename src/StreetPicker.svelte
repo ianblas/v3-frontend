@@ -292,14 +292,16 @@
     width: min(270px, calc(100cqw - 12px));
   }
   .menu .surfaceSheet {
-    padding: 2px 10px;
+    padding: 0;
+    overflow: hidden;
   }
   .menu button {
     width: 100%;
     font-size: 13px;
     font-weight: 550;
     text-align: left;
-    padding: 10px 0;
+    padding: 10px;
+    outline-offset: -3px;
     background: transparent;
     border-radius: 0;
     color: var(--ink);
@@ -320,7 +322,7 @@
   }
   .menu button:hover,
   .menu button:focus-visible {
-    background: var(--subtle);
+    background: var(--selected);
     color: var(--link);
   }
   .menu [aria-checked='true'] {
