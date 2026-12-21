@@ -13,7 +13,7 @@ export async function onRequestGet(
     return new Response(null, { status: 404 })
 
   // A fixed URL per chain, independent of cookies, credentials or client headers.
-  const key = new Request(betaOrigin + '/snapshot/' + chain)
+  const key = new Request(betaOrigin + '/snapshot/' + chain + '?relay=' + new URL(betaRelay).hostname)
   let response = await cache.match(key)
   const hit = !!response
   if (!hit) {

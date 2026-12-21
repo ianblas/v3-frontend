@@ -47,7 +47,7 @@ test('edge stores only successful full snapshots, independently per chain', asyn
     assert.equal(hit.headers.get('X-Snapshot-Cache'), 'HIT')
     assert.deepEqual(await hit.json(), await miss.json())
     assert.equal(
-      store.get(betaOrigin + '/snapshot/' + chain).headers.get('Cache-Control'),
+      store.get(betaOrigin + '/snapshot/' + chain + '?relay=server001.txstreet.com').headers.get('Cache-Control'),
       'public, max-age=' + (chain === 'eth' ? 5 : 15),
     )
   }
