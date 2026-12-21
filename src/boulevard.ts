@@ -161,7 +161,9 @@ export function district(
     const { x, y } = layout.door(i)
     group.position.set(x, y - 90 * facadeScale)
     group.scale.y = facadeScale
-    group.zIndex = layout.depth(i)
+    const normalDepth = layout.depth(i)
+    const hoverDepth = layout.depth(i, true)
+    group.zIndex = normalDepth
     depth.addChild(group)
     fronts.push(group)
     const shop = facade(v, theme, mirrored, layout.roofShift, skin)
@@ -213,8 +215,10 @@ export function district(
     group.on('pointertap', () => pick('house:' + v.id))
     group.on('pointerover', () => {
       hover = i
+      group.zIndex = hoverDepth
     })
     group.on('pointerout', () => {
+      group.zIndex = normalDepth
       if (hover === i) hover = -1
     })
     return (
@@ -231,7 +235,7 @@ export function district(
       if (!group.visible) return
       showActivity(shopLevel(chain, item), leadAge, time, motion)
       if (active && !halo) {
-        // Tuck the outline behind any closer facade at the shared seam.
+        // The outline follows the facade without intercepting the pointer.
         halo = picture(
           depth,
           shop.outline(),
@@ -240,10 +244,10 @@ export function district(
           121 * unit,
           109 * facadeScale,
         )
-        halo.zIndex = group.zIndex + 0.1
         halo.eventMode = 'none'
         halo.visible = group.renderable
       }
+      if (halo && active) halo.zIndex = group.zIndex + 0.1
     }
   })
   // Recycle landscaping as the camera moves. A long backlog must not

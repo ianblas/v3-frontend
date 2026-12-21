@@ -38,7 +38,7 @@ export function marketLayout(left = -112, chain = 'eth') {
     rowY,
     // Columns run from the outside edge toward the road on either street.
     // Keep the whole row just behind even its highest staggered doorway.
-    depth: (i) => rowY(i) - 7 + (i % columns) / columns,
+    depth: (i, hovered = false) => rowY(i) - 7 + (hovered ? 0.8 : (i % columns) / columns),
     roofShift: 4,
     height: (count) => top + Math.ceil(count / columns) * pitch + 8,
     door: (i) => ({

@@ -133,6 +133,10 @@ test('neighboring shops stagger independently while the aisle stays level across
       for (let i = capacity - 1; i >= 0; i--) {
         const door = layout.door(i)
         assert.deepEqual(door, rebuilt.door(i))
+        const inner = i - (i % layout.columns) + layout.columns - 1
+        assert.ok(layout.depth(i, true) > layout.depth(inner) + 0.1)
+        assert.ok(layout.depth(i, true) + 0.1 < layout.rowY(i) - 6)
+        assert.equal(layout.depth(i, false), rebuilt.depth(i))
         assert.ok(layout.depth(i) < door.y)
         if (i) assert.ok(layout.depth(i) > layout.depth(i - 1) + 0.1)
         assert.ok(Math.abs(door.y - layout.rowY(i)) <= 6)
