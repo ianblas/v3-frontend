@@ -32,7 +32,7 @@ export function sidewalk(seed) {
     const middle = DOOR_Y + 18 + i * 5.35
     for (let j = 0; j < 48; j++) {
       const y = Math.max(DOOR_Y - 4, middle + rand() * 80 - 40)
-      const edge = 152 + Math.max(0, 50 - (y - DOOR_Y) * 0.67) + Math.sin(y / 33) * 9
+      const edge = marketExitX + 14 + Math.max(0, 50 - (y - DOOR_Y) * 0.67) + Math.sin(y / 33) * 9
       const x = mix(edge, queueEdge, rand())
       let roomSquared = 35 * 35
       for (let k = Math.max(0, i - 23); k < i; k++) {
@@ -59,8 +59,8 @@ export function pathBetween(start, end, seed, fromHouse = false) {
   const dx = end.x - start.x,
     dy = end.y - start.y
   const bend = (rand() - 0.5) * Math.min(104, Math.hypot(dx, dy) * 0.64)
-  const bound = (x) => Math.max(141, Math.min(queueEdge + 4, x))
-  const ax = fromHouse ? 150 : bound(start.x + 0.16 * dx + bend)
+  const bound = (x) => Math.max(marketExitX + 3, Math.min(queueEdge + 4, x))
+  const ax = fromHouse ? marketExitX + 12 : bound(start.x + 0.16 * dx + bend)
   const ay = fromHouse ? start.y : start.y + 0.36 * dy
   const bx = bound(end.x - 0.27 * dx - bend * 0.53)
   const by = end.y - 0.18 * dy

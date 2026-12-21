@@ -1,4 +1,4 @@
-import { marketEdge } from './streetLayout.mjs'
+import { marketEdge, marketLotEnd } from './streetLayout.mjs'
 import { logoFor } from './projectLogos.mjs'
 import { addresses, venues, doorway, projectAddress, uniqueCalls } from './venues.mjs'
 import { identity } from './crowd.mjs'
@@ -12,7 +12,11 @@ export const top = 69
 export function marketLayout(left = -112, chain = 'eth') {
   const columns = left <= -222 ? 3 : 2
   const edge = Math.max(left, 122 - columns * 118 - 30)
-  const step = Math.min(128, (marketEdge - edge) / columns)
+  const step = Math.min(128, (marketLotEnd - edge) / columns)
+  // The sign spans 99 of 112 texture units. Pack by its physical width,
+  // keeping the full texture scale for the artwork, doors and logo overlays.
+  const frontage = (step * 99) / 112
+  const first = edge + step / 2
   const rowY = (i) => top + Math.floor(i / columns) * pitch + 90 * facadeScale
   // Anchor variation to the lot so changes in occupants never move a door.
   // Only compute offsets for lots actually drawn, not during camera updates.
@@ -34,28 +38,12 @@ export function marketLayout(left = -112, chain = 'eth') {
     roofShift: (i) => 6 - (4 * (i % columns)) / (columns - 1),
     height: (count) => top + Math.ceil(count / columns) * pitch + 8,
     door: (i) => ({
-      x: edge + step * ((i % columns) + 0.5),
+      x: first + frontage * (i % columns),
       y: rowY(i) + Math.round(offset(i) * 1.4),
       aisleY: rowY(i) + 17,
     }),
   }
 }
-// Recess a short party wall behind both facades. Its ends tuck under the
-// outer posts even on market stalls, whose fronts are narrower than shops.
-export function partyWalls(layout, count) {
-  const walls = []
-  const unit = layout.width / layout.columns / 112
-  for (let i = 0; i + 1 < count; i++) {
-    if ((i + 1) % layout.columns === 0) continue
-    const a = layout.door(i)
-    const b = layout.door(i + 1)
-    const base = Math.min(a.y, b.y) - 2
-    const top = Math.max(a.y, b.y) - 57 * facadeScale
-    walls.push({ i, x: a.x + 37 * unit, width: 29 * unit, base, top })
-  }
-  return walls
-}
-
 // Keep the entire project strip stable, including gaps and aisles.
 // Distances from the outside edge are identical in either orientation.
 export function overMarket(layout, count, view, camera, distance, y) {
@@ -64,7 +52,7 @@ export function overMarket(layout, count, view, camera, distance, y) {
   return (
     count > 0 &&
     x >= layout.edge &&
-    x <= layout.edge + layout.width &&
+    x <= Math.min(marketEdge, layout.edge + layout.width) &&
     worldY >= view.top &&
     worldY <= layout.height(count)
   )

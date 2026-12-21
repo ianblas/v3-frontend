@@ -74,6 +74,10 @@ test('the widened sidewalk is used, with room for the door and no shrink before 
   assert.ok(curbX + 17 < busCenter - 63)
   for (const seed of [257, 647]) {
     const queue = sidewalk(seed)
+    assert.ok(
+      queue.some((p) => p.x < 143),
+      'waiting area uses the former shop gaps',
+    )
     assert.ok(queue.filter((p) => p.x > 300).length >= 12)
     assert.ok(queue.every((p) => p.x <= queueEdge && p.x > marketEdge))
     const start = queue[0]

@@ -1,3 +1,4 @@
+import { marketEdge } from '../src/streetLayout.mjs'
 import { marketLayout } from '../src/market.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -125,14 +126,14 @@ test('a moving block or a change of rank never cuts across a storefront', () => 
   const trip = approachBus(rows[0], 'eth', 2, 100, 0, 800, null, door)
   const at = (t) => approachPose(trip, trip.duration * t, STOP + PITCH, true)
   const inside = at(0.1)
-  assert.ok(inside.x > door.x + 10 && inside.x < 130)
+  assert.ok(inside.x > door.x + 10 && inside.x < marketEdge)
   assert.equal(inside.y, door.aisleY)
   const rerouted = approachBus(rows[0], 'eth', 0, 100, 0, 800, inside, null)
   const continued = approachPose(rerouted, 0, STOP, true)
   for (const k of ['x', 'y', 'scale', 'alpha']) assert.equal(continued[k], inside[k])
   const confirmed = boardingPlan(inside, trip.seed, 100, rows[0])
   for (const path of [rerouted.path, confirmed.marketPath]) {
-    assert.ok(path.points.every((p) => p.x >= 130 || Math.abs(p.y - door.aisleY) < 1e-8))
+    assert.ok(path.points.every((p) => p.x >= marketEdge || Math.abs(p.y - door.aisleY) < 1e-8))
   }
 })
 

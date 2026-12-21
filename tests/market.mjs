@@ -1,3 +1,4 @@
+import { marketEdge } from '../src/streetLayout.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -48,8 +49,10 @@ test('market doors open into a shared aisle across narrow and wide streets', () 
       for (const route of [path, fromMarket(door, { x: 220, y: 1000 }, i, false)]) {
         const turn = route.points.find((p) => p.x >= door.x + 7)
         assert.equal(turn.y, door.aisleY)
-        assert.ok(route.points.some((p) => p.x >= 130 && p.y === door.aisleY))
-        assert.ok(route.points.every((p) => p.x < door.x + 7 || p.x >= 130 || p.y === door.aisleY))
+        assert.ok(route.points.some((p) => p.x >= marketEdge && p.y === door.aisleY))
+        assert.ok(
+          route.points.every((p) => p.x < door.x + 7 || p.x >= marketEdge || p.y === door.aisleY),
+        )
       }
       assert.equal(walking(path, 0, i, true).alpha, 0)
       assert.ok(Math.abs(walking(path, 1, i, true).x - 370) < 1e-8)
@@ -180,19 +183,21 @@ test('replayed calls do not inflate panes and replacement snapshots retire the p
   }
 })
 
-import { partyWalls } from '../src/market.mjs'
-test('city blocks join adjacent occupied lots without crossing aisles or filling empty lots', () => {
-  for (const left of [-112, -320]) {
+test('neighboring signs meet without resizing shops or spanning the next row', () => {
+  for (const left of [-112, -190, -222, -320]) {
     const layout = marketLayout(left)
-    for (let n = 0; n <= capacity; n++) {
-      const walls = partyWalls(layout, n)
-      assert.equal(walls.length, n - Math.ceil(n / layout.columns))
-      for (const { i, x, width, top, base } of walls) {
-        const a = layout.door(i),
-          b = layout.door(i + 1)
-        assert.ok(i + 1 < n && a.aisleY === b.aisleY)
-        assert.ok(a.x < x && x + width < b.x)
-        assert.ok(top < base && base < Math.min(a.y, b.y))
+    const unit = layout.width / layout.columns / 112
+    const last = layout.door(layout.columns - 1)
+    assert.ok(last.x + 48 * unit <= marketEdge)
+    for (let i = 1; i < capacity; i++) {
+      const a = layout.door(i - 1),
+        b = layout.door(i)
+      if (i % layout.columns) {
+        assert.equal(a.aisleY, b.aisleY)
+        assert.ok(Math.abs(a.x + 45 * unit - (b.x - 54 * unit)) < 1e-8)
+      } else {
+        assert.equal(b.x, layout.door(0).x)
+        assert.ok(b.y > a.aisleY)
       }
     }
   }

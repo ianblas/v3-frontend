@@ -123,8 +123,9 @@ function paint(shop: Shop, theme: Theme, mirrored: boolean, shift: number, skin?
   const wood = streetHex(matrix ? '#2e9056' : '#935a3f')
   const sign = signOffset(shop.id)
   const stall = kind === 1 || kind === 3
-  const left = stall ? 7 : 3,
-    edge = 99
+  // The wall runs just under the next sign to avoid subpixel seams.
+  const left = 2,
+    edge = 102
   const y = frontY(16 + sign)
   const depth = kind === 4 ? 23 : kind === 5 ? 19 : kind === 2 ? 21 : 22
   const rear = y - depth
@@ -244,7 +245,7 @@ function paint(shop: Shop, theme: Theme, mirrored: boolean, shift: number, skin?
     poly(side, 96, 39, 96 + shift, 20, 96 + shift, 69, 96, 89)
     box(14, 46, 77, 38, side)
     box(39, 49, 33, 40, ink)
-    for (const x of [6, 96]) box(x, 38, 5, 50, wood)
+    for (const x of [2, 96]) box(x, 38, 6, 51, wood)
     const counterShift = shift / 2
     for (const x of [6, 72]) {
       const y = x === 6 ? 77 : 73

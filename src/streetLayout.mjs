@@ -1,6 +1,8 @@
 // Horizontal street coordinates before mirroring. Door, aisle and movement
 // all use the same units, regardless of device pixel ratio.
-export const marketEdge = 130
+// Keep the artwork at full scale and give the recovered margins to the queue.
+export const marketLotEnd = 130
+export const marketEdge = marketLotEnd - 18
 export const marketExitX = marketEdge + 8
 export const busCenter = 419
 export const laneEdge = 496
