@@ -115,57 +115,13 @@ document.addEventListener('keydown', (e) => {
   }
 })
 
-// The illustrated poster is the complete fallback. Fetch the reel only when visible.
-const preview = document.querySelector<HTMLVideoElement>('.scene video')
+const canvas = document.querySelector<HTMLCanvasElement>('.scene canvas')
 const playback = document.querySelector<HTMLButtonElement>('.playback')
-if (preview && playback && preview.canPlayType('video/mp4')) {
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
-  let enabled = !reduced.matches && !connection?.saveData
-  let visible = false
-  playback.hidden = false
-  const playing = (on: boolean) => {
-    playback.classList.toggle('playing', on)
-    playback.setAttribute('aria-label', (on ? 'Pause' : 'Play') + ' street preview')
-  }
-  const updatePreview = () => {
-    if (!enabled || !visible || document.hidden) {
-      preview.pause()
-      playing(false)
-      return
-    }
-    if (!preview.src) preview.src = preview.dataset.src!
-    preview.muted = true
-    void preview.play().catch((error) => {
-      if (error.name !== 'AbortError') {
-        enabled = false
-        playing(false)
-      }
+if (canvas && playback) {
+  void import('./drive')
+    .then(({ mountDrive }) => mountDrive(canvas, playback))
+    .catch(() => {
+      /* Keep the static street and working launcher. */
     })
-  }
-  preview.onplaying = () => {
-    preview.classList.add('ready')
-    playing(true)
-  }
-  preview.onpause = () => playing(false)
-  preview.onerror = () => {
-    preview.classList.remove('ready')
-    playback.hidden = true
-    enabled = false
-  }
-  playback.onclick = () => {
-    enabled = preview.paused
-    updatePreview()
-  }
-  reduced.onchange = () => {
-    enabled = !reduced.matches && !connection?.saveData
-    if (reduced.matches) preview.classList.remove('ready')
-    updatePreview()
-  }
-  document.addEventListener('visibilitychange', updatePreview)
-  new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting
-    updatePreview()
-  }).observe(preview)
 }
 export {}

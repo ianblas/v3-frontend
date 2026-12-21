@@ -11,7 +11,9 @@ export function render(template, path) {
   const title = escape(meta.title)
   const desc = escape(meta.description)
   const image = origin + '/site/street.jpg'
-  const alt = escape('A TxStreet bus picking up passengers in a mountain town')
+  const alt = escape(
+    'A yellow TxStreet bus full of transaction characters driving past Ethereum and Bitcoin shops',
+  )
   const schema =
     meta.index && meta.canonical === meta.url
       ? {

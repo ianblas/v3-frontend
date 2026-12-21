@@ -137,15 +137,13 @@ test('the street and explorer discard conflicting parent history and cap recent 
   const fork = { height: 21, id: '21', parent: '20b' }
   assert.deepEqual(addHead(history, fork), [fork])
 })
-test('only the launcher offers optional silent playback and a static fallback', () => {
+test('the launcher keeps a static fallback and loads animation only on the homepage', () => {
   const home = html('/')
-  const video = home.match(/<video[^>]+>/)[0]
-  assert(video.includes('muted loop playsinline'))
-  assert(video.includes('preload="none"'))
-  assert(video.includes('data-src="/site/street.mp4"'))
-  assert(!video.includes(' src='))
-  assert(home.includes('Play street preview') && home.includes('/site/street.webp'))
-  assert(!html('/explorer').includes('/site/street.mp4'))
+  assert(home.includes('<canvas hidden>'))
+  assert(home.includes('Play street preview') && home.includes('/site/boulevard.webp'))
+  assert(!home.includes('<video'))
+  assert(!html('/explorer').includes('/site/boulevard.webp'))
+  assert(!html('/explorer').includes('<canvas'))
 })
 
 test('missing pages offer recovery and custom street and record paths keep the router', () => {
