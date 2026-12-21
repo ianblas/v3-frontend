@@ -14,6 +14,7 @@ import { streetSignal } from './streetSignal'
 import { pavement } from './streetPaint.mjs'
 import { depot } from './depot'
 import { entryDistance, bayPitch, depotLimit, handoff, historyProgress } from './depotLayout.mjs'
+import { applyWalkPose } from './walkPose.mjs'
 import { gaits } from './passengerV3.mjs'
 import { focusColor, filterColor, followColor, isFollowed } from './highlights.mjs'
 import { borderScale } from './outlines'
@@ -1134,7 +1135,7 @@ function streetLayer(
         p.body.visible = false
         continue
       }
-      const { x, y, frame, flip, lift } = position
+      const { x, y, frame, flip } = position
       p.body.visible = true
       p.body.alpha = position.alpha * (spotlighted ? 1 : fade)
       p.body.zIndex = y
@@ -1202,28 +1203,17 @@ function streetLayer(
       p.person.texture = glyph.texture
       p.person.scale.x = (diameter / glyph.texture.width) * (flip ? -1 : 1)
       // Change the stride, never the transaction's fee-driven speed or route.
-      const gait = gaits[glyph.gait]
-      const step = position.swing * gait[0]
-      for (const { foot, sign } of p.feet) {
+      applyWalkPose(position, gaits[glyph.gait], diameter, p.person, p.feet)
+      for (const { foot } of p.feet) {
         foot.visible = !blend
-        const stride = step * sign
-        const side = frame >= 6
-        const reach = side ? 3 + 8 * step : 7
         foot.tint = glyph.shoe
-        foot.width = diameter * 0.2
-        foot.height = diameter * 0.105
-        foot.x = ((sign * reach * diameter) / 64) * (flip ? -1 : 1)
-        foot.y = ((27 - 3.2 * Math.max(0, stride)) * diameter) / 64
-        foot.rotation = side ? stride * 0.24 : 0
         if (p.border.visible && !blend)
           p.halo
             .ellipse(foot.x, foot.y, foot.width / 2 + 2.4, foot.height / 2 + 2.4)
             .fill(p.border.tint)
       }
       p.person.tint = matrix ? (entry.seed % 2 ? 0xbaffdf : 0xffffff) : (style.tint ?? 0xffffff)
-      p.person.rotation = position.lean * gait[1]
       p.person.scale.y = Math.abs(p.person.scale.x) * position.stretch
-      p.person.y = -lift * gait[2] - (position.stretch - 1) * 14
       if (p.border.visible) {
         p.border.scale.copyFrom(p.person.scale)
         p.border.rotation = p.person.rotation

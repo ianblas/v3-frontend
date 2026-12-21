@@ -1,6 +1,9 @@
 import { painter } from '../arcadeArt'
 import { paintShop, type Shop } from '../shopArt'
-import { paintPassenger } from '../passengerV3.mjs'
+import { identity } from '../crowd.mjs'
+import { applyWalkPose } from '../walkPose.mjs'
+import { route, sidewalkPose } from './sidewalk.mjs'
+import { paintPassenger, gaits, traits } from '../passengerV3.mjs'
 import { venues } from '../venues.mjs'
 import { officialOrigin } from '../snapshotCache.mjs'
 import { coach, randomTicket, sheet } from './bus'
@@ -60,23 +63,26 @@ function storefront(s: Shop) {
   return canvas
 }
 
-function walker(index: number) {
+function walker(side: number, index: number) {
   const ticket = randomTicket()
-  const direction = index % 2 === 0 ? 1 : -1
-  const pose = index % 3 === 0 ? (direction > 0 ? 3 : 0) : 6
-  const frames = [0, 1, 2].map((step) => {
-    const g = sheet(64, 64, 2)
-    paintPassenger(g, ticket, pose + step)
-    return g.canvas
-  })
+  const path = route(side, index, identity(ticket))
+  const look = traits(ticket)
+  const { frame } = sidewalkPose(path, 0, false).pose
+  // Like walkingSheet in the visualizer, cache just the facing direction
+  // without shoes. The two feet and the body move continuously.
+  const sprite = sheet(64, 64, 1.5)
+  const shoe = paintPassenger(sprite, ticket, frame, false, false, look)
   return {
-    frames,
-    direction,
-    pose,
-    phase: Math.random() * 6,
-    offset: Math.random() * 40,
-    pace: 1.75 + Math.random() * 0.5,
+    path,
+    sprite: sprite.canvas,
+    shoe: '#' + shoe.toString(16).padStart(6, '0'),
+    gait: gaits[look.gait],
     size: 70 + Math.random() * 15,
+    body: { y: 0, rotation: 0 },
+    feet: [-1, 1].map((sign) => ({
+      sign,
+      foot: { width: 0, height: 0, x: 0, y: 0, rotation: 0 },
+    })),
   }
 }
 function streetscape(canvas: HTMLCanvasElement) {
@@ -86,14 +92,17 @@ function streetscape(canvas: HTMLCanvasElement) {
   const trunk = painter(tree, 44)
   trunk.rect(46, 44, 8, 60, '#796e63')
   trunk.leaves(50, 44, 43)
-  const people = Array.from({ length: 10 }, (_, i) => walker(i))
-  const x = 1175,
+  const people = [
+    ...Array.from({ length: 10 }, (_, i) => walker(-1, i)),
+    ...Array.from({ length: 7 }, (_, i) => walker(1, i)),
+  ]
+  const x = 1118,
     h = 650
   const { rect, oval, poly } = painter(ctx, 44)
   let shops: Shop[] = fallback
   // Each lot picks up new rankings only when it passes out of view.
   const lots = new Map<number, HTMLCanvasElement>()
-  function draw(seconds: number) {
+  function draw(seconds: number, motion: boolean) {
     const t = seconds * 0.096
     const scale = canvas.height / 880
     const w = canvas.width / scale
@@ -175,18 +184,38 @@ function streetscape(canvas: HTMLCanvasElement) {
       }
       ctx.restore()
     }
-    for (const p of peopleByDepth(seconds)) {
-      const { person, y, xx, step, beat } = p
+    const diameter = 43
+    const walkers = people
+      .map((person) => ({
+        person,
+        ...sidewalkPose(person.path, seconds, motion),
+      }))
+      .sort((a, b) => b.z - a.z)
+    for (const { person, x: dx, y, z, pose, alpha } of walkers) {
+      const size = person.size / z
+      const xx = x + dx
+      if (xx + size / 2 < left || xx - size / 2 > left + w || h + y - size > 944) continue
+      const { body, feet } = person
+      applyWalkPose(pose, person.gait, diameter, body, feet)
       ctx.save()
-      ctx.translate(xx, y)
-      const k = person.size / (64 * p.z)
-      ctx.scale(k, k)
-      ctx.globalAlpha = Math.max(0, Math.min(1, (900 - xx) / 130))
-      oval(1, -1, 20, 3, '#25374938')
-      ctx.translate(0, -1.8 * Math.abs(Math.sin(beat)))
-      ctx.rotate(0.027 * Math.sin(beat))
-      if (person.pose === 6 && person.direction === 1) ctx.scale(-1, 1)
-      ctx.drawImage(person.frames[step], -32, -63, 64, 64)
+      ctx.globalAlpha = alpha
+      ctx.translate(xx, h + y)
+      ctx.scale(size / diameter, size / diameter)
+      ctx.translate(0, (-diameter * 27) / 64)
+      oval(3, 18, (25 * 17) / 36, (7 * 8) / 18, '#3520173b')
+      for (const { foot } of feet)
+        oval(
+          foot.x,
+          foot.y,
+          (foot.width * 17) / 36,
+          (foot.height * 8) / 18,
+          person.shoe,
+          foot.rotation,
+        )
+      ctx.translate(0, body.y)
+      ctx.rotate(body.rotation)
+      ctx.scale(pose.flip ? -1 : 1, pose.stretch)
+      ctx.drawImage(person.sprite, -diameter / 2, -diameter / 2, diameter, diameter)
       ctx.restore()
     }
     // Recede toward the vanishing point with the wheels, body and shadow together.
@@ -202,21 +231,6 @@ function streetscape(canvas: HTMLCanvasElement) {
     ctx.translate(x, 833 + Math.sin(seconds * 4.1) * 2 + Math.sin(seconds * 6.9))
     ctx.rotate(Math.sin(seconds * 2.9) * 0.002)
     ctx.drawImage(bus, -350, -784, 700, 800)
-  }
-  function peopleByDepth(seconds: number) {
-    return people
-      .map((person, i) => {
-        const { offset, phase, pace, direction } = person
-        const walk = (s: number) => Math.floor(s / 10) * 8.3 + Math.max(0, (s % 10) - 1.7)
-        const travel = walk(seconds + offset) - walk(offset)
-        const z = 0.44 + ((0.25 + i * 0.294 + seconds * 0.096 + direction * travel * 0.027) % 2.94)
-        const lateral = (direction > 0 ? 825 : 679) + Math.sin(phase + seconds * 0.75) * 12
-        const beat = (travel * pace + phase) * Math.PI
-        const step =
-          (seconds + offset) % 10 < 1.7 ? 0 : [0, 1, 0, 2][Math.floor((beat * 2) / Math.PI) % 4]
-        return { person, z, xx: x - lateral / z, y: h + 232 / z, step, beat }
-      })
-      .sort((a, b) => b.z - a.z)
   }
   return {
     draw,
@@ -242,13 +256,13 @@ export function mountDrive(canvas: HTMLCanvasElement) {
     const density = Math.min(devicePixelRatio, 2, 2280 / host.clientWidth)
     canvas.width = Math.round(host.clientWidth * density)
     canvas.height = Math.round(host.clientHeight * density)
-    scene.draw(elapsed)
+    scene.draw(elapsed, !reduced.matches && !saveData)
   }
   function tick(now: number) {
-    if (now - last >= 32) {
+    if (now - last >= 1000 / 60 - 1) {
       elapsed += Math.min(now - last, 80) / 1000
       last = now
-      scene.draw(elapsed)
+      scene.draw(elapsed, true)
       if (now >= refreshAt && officialOrigin(location.origin)) {
         refreshAt = now + 300000
         void popular()
@@ -268,7 +282,10 @@ export function mountDrive(canvas: HTMLCanvasElement) {
   resize()
   canvas.hidden = false
   host.querySelector('img')!.hidden = true
-  reduced.onchange = sync
+  reduced.onchange = () => {
+    scene.draw(elapsed, !reduced.matches && !saveData)
+    sync()
+  }
   document.addEventListener('visibilitychange', sync)
   new ResizeObserver(resize).observe(host)
   new IntersectionObserver(([entry]) => {
