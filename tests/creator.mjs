@@ -130,10 +130,10 @@ test('switching one feed reports transitive impact, resumption and optional fall
 })
 test('one TypeScript prompt includes the real SDK, timing and remix instructions', () => {
   const guide = creatorGuide()
-  assert.ok(guide.includes('## Lightning Strike'))
+  assert.ok(guide.includes('## Street effect implementation'))
   assert.ok(guide.includes('export type SceneFrame'))
-  const prompt = codePrompt('Strike & vanish #1 🔥', 'lightning', 'https://demo.example')
-  assert.match(prompt, /extensions\/lightning\//)
+  const prompt = codePrompt('Paint & play #1 🔥', 'destruction', 'https://demo.example')
+  assert.match(prompt, /extensions\/destruction\//)
   assert.match(prompt, /TypeScript/)
   assert.match(prompt, /frame.time/)
   assert.ok(prompt.includes('https://demo.example/AGENTS.md'))

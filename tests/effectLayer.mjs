@@ -6,31 +6,34 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-test('Lightning Strike shares one timer across panes and releases its victim on time', async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), 'txstreet-lightning-'))
+test('Street effects share one timer across panes and release temporary visibility changes', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'txstreet-effect-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   await build({
     configFile: false,
     logLevel: 'silent',
     build: {
       outDir: dir,
-      lib: { entry: 'extensions/lightning/index.ts', formats: ['es'], fileName: () => 'storm.mjs' },
+      lib: { entry: 'src/mods/effectLayer.ts', formats: ['es'], fileName: () => 'layer.mjs' },
     },
   })
-  const { default: mod } = await import(pathToFileURL(join(dir, 'storm.mjs')))
+  const { effectLayer } = await import(pathToFileURL(join(dir, 'layer.mjs')))
+  const layer = effectLayer(
+    'street("marker","Marker",8,"transaction",fx=>{fx.path("#00ffff",1,2,-5,0,0,5,5,0);fx.hide(1)})',
+  )
   const hidden = []
-  let bolts = 0,
+  let segments = 0,
     reads = 0
   const ink = new Proxy(
     {},
     {
       get: (_, key) => () => {
-        if (key === 'poly') bolts++
+        if (key === 'lineTo') segments++
         return ink
       },
     },
   )
-  const mount = () => mod.hooks.layer({}, 'eth', {}, () => ink)
+  const mount = () => layer({}, 'eth', {}, () => ink)
   const a = mount(),
     b = mount()
   const frame = {
@@ -59,24 +62,24 @@ test('Lightning Strike shares one timer across panes and releases its victim on 
     return [...hidden]
   }
   update(0)
-  assert.deepEqual(update(4.99), [])
+  assert.deepEqual(update(7.99), [])
   assert.equal(reads, 0)
-  assert.deepEqual(update(5), ['alive'])
-  assert.ok(bolts > 0)
-  assert.deepEqual(update(6), ['alive'])
+  assert.deepEqual(update(8), ['alive'])
+  assert.ok(segments > 0)
+  assert.deepEqual(update(8.5), ['alive'])
   assert.equal(reads, 1)
   assert.deepEqual(update(9), [])
   frame.motion = false
-  bolts = 0
-  assert.deepEqual(update(10), ['alive'])
-  assert.equal(bolts, 0)
+  segments = 0
+  assert.deepEqual(update(16), ['alive'])
+  assert.equal(segments, 0)
   a.dispose()
   b.dispose()
   const fresh = mount()
   hidden.length = 0
   fresh.update({ ...frame, time: 100 })
   assert.deepEqual(hidden, [])
-  fresh.update({ ...frame, time: 105, targets: () => [] })
+  fresh.update({ ...frame, time: 108, targets: () => [] })
   assert.deepEqual(hidden, [])
   fresh.dispose()
 })

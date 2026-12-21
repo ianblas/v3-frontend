@@ -17,7 +17,7 @@
   import { parseCatalog, pastedMod, collisions, slots, maxBytes } from './manifest.mjs'
   import { loadCatalog, catalogURL } from './repository.mjs'
   import { download } from './author'
-  import { lightningExample } from './effects.mjs'
+  import { sampleEffect } from './effects.mjs'
   import { assistants, codePrompt, chatPrompt, repairPrompt, launchURL } from './prompts.mjs'
   import Preview from './Preview.svelte'
   import { native, preferences } from './native'
@@ -61,8 +61,6 @@
   let promptField = $state<HTMLTextAreaElement>()
   let review = $state<HTMLDivElement>()
   let controller: AbortController | undefined
-  const lightning =
-    'Every five seconds, strike one random visible person with lightning and make them disappear for four seconds.'
   let importing = $state(false)
   let advanced = $state(false)
   let answer = $state('')
@@ -410,11 +408,13 @@
         rows="3"
         bind:this={ideaInput}
         bind:value={idea}
-        placeholder={advanced ? 'Add a window comparing live fees across both streets.' : lightning}
+        placeholder={advanced
+          ? 'Add a window comparing live fees across both streets.'
+          : 'Describe a timed effect for a visible street object.'}
         oninput={() => reset()}></textarea>
       <div class="actions ideas">
         <small>Try an idea</small>
-        {#each advanced ? [['Rush hour', 'Turn the street into rush hour as the live queue grows. Add traffic sounds with a mute switch.'], ['Fee tracker', 'Build a live fee comparison window for the two open streets.']] : [['Lightning strike', lightning], ['Shop fireworks', 'Every 8 seconds send gold sparks and two delayed mint rings from a random shop.'], ['Bus radar', 'Every 3 seconds pulse two blue rings around a random bus.']] as choice}
+        {#each advanced ? [['Rush hour', 'Turn the street into rush hour as the live queue grows. Add traffic sounds with a mute switch.'], ['Fee tracker', 'Build a live fee comparison window for the two open streets.']] : [['Shop fireworks', 'Every 8 seconds send gold sparks and two delayed mint rings from a random shop.'], ['Bus radar', 'Every 3 seconds pulse two blue rings around a random bus.']] as choice}
           <button
             onclick={() => {
               reset()
@@ -458,10 +458,10 @@
             class="quiet"
             onclick={() => {
               reset()
-              answer = lightningExample
+              answer = sampleEffect
             }}
           >
-            Load Lightning Vanish
+            Load example
           </button>
         </div>
         <p>
@@ -474,7 +474,7 @@
           rows="7"
           spellcheck="false"
           bind:value={answer}
-          placeholder={lightningExample}
+          placeholder={sampleEffect}
           oninput={() => reset()}></textarea>
         <div class="actions">
           <button class="primary" disabled={!answer.trim()} onclick={reviewAnswer}>

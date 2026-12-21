@@ -9,11 +9,7 @@ export function creatorGuide() {
   const source = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
   return [
     guide,
-    '## Lightning Strike',
-    'extensions/lightning/index.ts',
-    '```ts',
-    source('extensions/lightning/index.ts'),
-    '```',
+    '## Street effect implementation',
     'src/mods/effects.mjs',
     '```js',
     source('src/mods/effects.mjs'),

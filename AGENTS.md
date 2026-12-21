@@ -13,10 +13,10 @@ In the frontend checkout work inside Street Lab. Leave the original repositories
 
 ## Make your first mod
 
-The public [frontend](https://github.com/txstreet/v3-frontend) contains the renderer, [SDK](https://raw.githubusercontent.com/txstreet/v3-frontend/main/src/mods/sdk.ts), [working extension](https://github.com/txstreet/v3-frontend/tree/main/extensions/lightning) and tests. The [mods repository](https://github.com/txstreet/v3-mods) is a portable catalog. Use the frontend to build full extensions.
+The public [frontend](https://github.com/txstreet/v3-frontend) contains the renderer, [SDK](https://raw.githubusercontent.com/txstreet/v3-frontend/main/src/mods/sdk.ts), [working extension](https://github.com/txstreet/v3-frontend/tree/main/extensions/destruction) and tests. The [mods repository](https://github.com/txstreet/v3-mods) is a portable catalog. Use the frontend to build full extensions.
 
 1. In **Mods → Create → Street effect**, describe the outcome and choose a chat or copy the prompt. No checkout is needed for this path.
-2. Paste the final code block or a response with that block last. Click **Review effect** and **Confirm & enable**. Try **Load Lightning Vanish** to see a complete example. Invalid replies have a repair prompt.
+2. Paste the final code block or a response with that block last. Click **Review effect** and **Confirm & enable**. Try **Load example** to see a complete example. Invalid replies have a repair prompt.
 3. Open the street. Check **Installed** to edit, disable, remove or export. The app stores the validated instructions on this device. Use `/mods?mods=off` for safe mode.
 
 ## Give this to your AI agent
@@ -24,17 +24,15 @@ The public [frontend](https://github.com/txstreet/v3-frontend) contains the rend
 For a pasteable street animation, return one final fenced block like this one. Do not include setup commands, arbitrary JavaScript or imports. If the idea requires a full extension, explain which hook is needed instead.
 
 ```js
-street("lightning-vanish", "Lightning Vanish", 5, "transaction", fx => {
-  fx.bolt("#85eaff", 0.24);
-  fx.ring("#b5faff", 0.7, 38);
-  fx.burst("#ffcc60", 0.7, 14);
-  fx.hide(4);
+street("bus-radar", "Bus Radar", 8, "block", fx => {
+  fx.ring("#51d6cc", 1, 80);
 });
 ```
 
 The [parser](https://github.com/txstreet/v3-frontend/blob/main/src/mods/effects.mjs) reads literal calls. The [renderer](https://github.com/txstreet/v3-frontend/blob/main/src/mods/effectLayer.ts) chooses one visible object across both streets at the interval, retrying when empty. Use a unique lowercase id, display name, interval of 1–3600 seconds, target (`transaction`, `block`, `shop`, `signal` or `scenery`) and an `fx` callback. Drawings are anchored to the impact position. The scene handles cleanup and reduced motion.
 
-- `fx.bolt(color, seconds)`, `fx.ring(color, seconds, radius)` and `fx.burst(color, seconds, count)` draw lightning, an expanding circle and sparks. Use "#RRGGBB", radius 1–160 and integer count 1–32.
+- `fx.path(color, seconds, width, x1, y1, x2, y2, ...)` draws a fading polyline with 2–32 coordinate pairs, offsets from −1200 to 1200 and width 0.5–24. The origin is the selected object. Positive x goes right in street coordinates and positive y goes down.
+- `fx.ring(color, seconds, radius)` and `fx.burst(color, seconds, count)` draw an expanding circle and sparks. Use "#RRGGBB", radius 1–160 and integer count 1–32.
 - `fx.dot(color, seconds, x1, y1, x2, y2, radius)` moves a dot. `fx.line(color, seconds, x1, y1, x2, y2, width)` traces a segment. Offsets range from −400 to 400 pixels relative to the target, width and dot radius from 0.5 to 24.
 - `fx.hide(seconds)` temporarily hides only a transaction sprite. Calls start together unless `fx.at(seconds)` sets an absolute start offset for following calls (0–10). Durations are 0.05–10 seconds. Finish within the interval. Limit each block to 8192 characters, 24 effects and 64 sparks total. No variables, loops or arbitrary functions.
 
@@ -42,9 +40,9 @@ The [parser](https://github.com/txstreet/v3-frontend/blob/main/src/mods/effects.
 
 Select **Full extension** for custom data, UI, rendering or game logic. In v3-frontend with Node 22+, run `npm ci`, then `npm run mods:new -- my-effect` for a layer or add `tool` for a window. Review code before putting it in the watched tree. Use `npm run dev` and enable the mod under Discover. Run the sibling [processor](https://github.com/txstreet/v3-processor) for live data. Test disable, switching and compatibility. Run `npm test` and `npm run build`. Submit the extension folder with credits, preview and actual checks. Never evaluate raw pasted JavaScript or TypeScript in the page.
 
-> Build my idea as a working TypeScript extension using defineMod. Read the code contract and compatibility sections here, src/mods/sdk.ts and the closest example. Implement every action, timer and visual consequence. For a timed strike, select a visible target at the deadline, draw the impact, temporarily hide that sprite, then restore it. A permanent accessory does not satisfy that request. Preserve ledger data. If you cannot access the checkout, return complete files with paths and test instructions. Report what you could verify.
+> Build my idea as a working TypeScript extension using defineMod. Read the code contract and compatibility sections here, src/mods/sdk.ts and the closest example. Implement every action, timer and visual consequence. Preserve ledger data. If you cannot access the checkout, return complete files with paths and test instructions. Report what you could verify.
 
-For layers, see `extensions/lightning/index.ts`. Use `frame.time` in seconds. A layer runs once per pane, so share a clock when an effect should fire only once across split streets. Call `frame.hideTransaction?.(id)` on each frame while a sprite should be hidden. Pass the raw ID after removing the `tx:` prefix. Visibility resets each frame and the transaction remains in the data. Custom scenes without this optional capability can still show the impact.
+For layers, see `extensions/destruction/scene.ts`. Use `frame.time` in seconds. A layer runs once per pane, so share a clock when an effect should fire only once across split streets. Call `frame.hideTransaction?.(id)` on each frame while a sprite should be hidden. Pass the raw ID after removing the `tx:` prefix. Visibility resets each frame and the transaction remains in the data. Custom scenes without this optional capability can still show the impact.
 
 Existing [JSON presets](public/creator/first-mod.json) and repositories remain compatible under **Import an existing JSON preset**. Use the JSON contract below only for preset maintenance or explicit catalog requests.
 
@@ -332,7 +330,7 @@ You can share your own catalog without a review. For inclusion in the official c
 
 Use Node 22 or newer in the standalone repository. `node check.mjs` validates the catalog and order. To import a submitted JSON file run `node check.mjs ./submission.json --dry-run`, then repeat without --dry-run. For a catalog, pass the id after the filename. Add --feature to move a mod to the top. Replacing an existing entry requires a higher version and --update. Check the diff and submit it for review. These commands never publish.
 
-The packaged repository includes the reviewed source for Lightning Strike and Destruction Mode. The Builder Lab ranking example stays in examples/ until copied to extensions/. Copy a reviewed folder into a Street Lab checkout to build it. The SDK files here document the contract, and depend on the full frontend for compilation. Use a separate pull request per extension. The JSON catalog is independently usable by any compatible frontend.
+The packaged repository includes the reviewed source for Destruction Mode. The Builder Lab ranking example stays in examples/ until copied to extensions/. Copy a reviewed folder into a Street Lab checkout to build it. The SDK files here document the contract, and depend on the full frontend for compilation. Use a separate pull request per extension. The JSON catalog is independently usable by any compatible frontend.
 
 ### From a fork to a featured mod
 

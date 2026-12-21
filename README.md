@@ -14,7 +14,7 @@ Open [Mods → Create](https://txstreet-beta.pages.dev/mods?tab=create) and desc
 
 Choose Full extension for a local coding agent. The [creator guide](AGENTS.md) covers the SDK, compatibility and review. Run `npm run mods:new -- my-id` to scaffold a street layer or add `tool` for an explorer window. Review generated code before adding it to the frontend. Use `npm run dev` and enable it under **Mods → Discover**.
 
-Try Lightning Strike or Destruction Mode from the library. Both start disabled and leave real transactions intact. Browser preferences, repository addresses and installed records stay under txstreet.mods.v1. Code comes from the reviewed build. Existing JSON presets and catalog URLs still work. Use ?mods=off for safe mode.
+Try Destruction Mode from the library. It starts disabled and leaves real transactions intact. Browser preferences, repository addresses and installed records stay under txstreet.mods.v1. Code comes from the reviewed build. Existing JSON presets and catalog URLs still work. Use ?mods=off for safe mode.
 
 ### Release workflow
 
