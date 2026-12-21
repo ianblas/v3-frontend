@@ -23,12 +23,12 @@ export function rankShops(block, chain, registry) {
 export async function onRequestGet({ request, waitUntil }, cache = caches.default, read = fetch) {
   const url = new URL(request.url)
   if (!officialOrigin(url.origin) || url.search) return new Response(null, { status: 404 })
-  const key = new Request(url.href)
+  const key = new Request(url.href + '?relay=' + new URL(betaRelay).hostname)
   const cached = await cache.match(key)
   if (cached) return cached
   async function get(path) {
     const res = await read(betaRelay + path, {
-      redirect: 'error',
+      redirect: 'manual',
       signal: AbortSignal.timeout(5000),
     })
     if (!res.ok) throw Error('Street feed unavailable')

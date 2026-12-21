@@ -50,8 +50,9 @@ test('edge shares only storefront details and isolates failed chains', async () 
     ['/registry/1/reviewed', registry],
   ])
   let calls = 0
-  const read = async (url) => {
+  const read = async (url, options) => {
     calls++
+    assert.equal(options.redirect, 'manual')
     assert.equal(new URL(url).origin, betaRelay)
     return Response.json(responses.get(new URL(url).pathname))
   }
