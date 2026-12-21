@@ -9,15 +9,6 @@ export function creatorGuide() {
   const source = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
   return [
     guide,
-    '## Street effect implementation',
-    'src/mods/effects.mjs',
-    '```js',
-    source('src/mods/effects.mjs'),
-    '```',
-    'src/mods/effectLayer.ts',
-    '```ts',
-    source('src/mods/effectLayer.ts'),
-    '```',
     '## SDK reference',
     'src/mods/sdk.ts',
     '```ts',

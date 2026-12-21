@@ -38,6 +38,7 @@ const publicPages = {
 }
 export default defineConfig({
   plugins: [svelte(), publicPages],
+  worker: { format: 'es' },
   server: {
     watch: { ignored: ["**/relay/data/**"] },
     proxy: {

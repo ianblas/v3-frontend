@@ -10,9 +10,11 @@ The bundled registry and catalog are release snapshots from v3-registry and v3-m
 
 ## Mods
 
-Open [Mods → Create](https://txstreet-beta.pages.dev/mods?tab=create) and describe the behavior. For a timed animation, paste your chat’s final `street(...)` block, review it and enable it. Use Installed to edit or export for a [community repository](https://github.com/txstreet/v3-mods).
+Open [Mods → Create](https://txstreet-beta.pages.dev/mods?tab=create) and describe the experience you want. Give the generated prompt to your coding agent. The agent chooses the hooks and settings for one TypeScript extension.
 
-Choose Full extension for a local coding agent. The [creator guide](AGENTS.md) covers the SDK, compatibility and review. Run `npm run mods:new -- my-id` to scaffold a street layer or add `tool` for an explorer window. Review generated code before adding it to the frontend. Use `npm run dev` and enable it under **Mods → Discover**.
+Paste the whole response in **Agent reply**. For a self-contained scene layer, **Review extension** runs sample frames in an isolated interpreter. Check the source and choose **Confirm & enable**. Manage saved extensions under **Installed**. Other hooks, external imports and custom interfaces require a reviewed frontend build.
+
+Read the [creator guide](AGENTS.md) for the SDK and compatibility requirements. Review changes before starting the app. Run `npm run dev` and enable the extension under **Mods → Discover**. Share the extension folder, credits and tests in the [mods repository](https://github.com/txstreet/v3-mods).
 
 Try Destruction Mode from the library. It starts disabled and leaves real transactions intact. Browser preferences, repository addresses and installed records stay under txstreet.mods.v1. Code comes from the reviewed build. Existing JSON presets and catalog URLs still work. Use ?mods=off for safe mode.
 

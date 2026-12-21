@@ -1,3 +1,4 @@
+import { restoreBrowserMod } from './browser/contract.mjs'
 import { validate, collisions, maxEntries } from './manifest.mjs'
 import { catalogURL } from './repository.mjs'
 
@@ -22,8 +23,9 @@ export function restore(raw, official) {
           const builtin = official.find((m) => m.id === row.mod.id)
           if (library.installed.some((x) => x.mod.id === row.mod.id)) continue
           if (origin === 'bundled' && !builtin) continue
-          if (origin !== 'bundled' && origin !== 'local') catalogURL(origin)
-          const mod = builtin || validate(row.mod)
+          if (origin !== 'bundled' && origin !== 'local' && origin !== 'paste') catalogURL(origin)
+          const mod =
+            builtin || (origin === 'paste' ? restoreBrowserMod(row.mod) : validate(row.mod))
           // A promoted mod can keep its enabled state only if its payload matches.
           // Changed network permissions need a fresh decision, even for a release.
           const unchanged = !builtin || JSON.stringify(builtin) === JSON.stringify(row.mod)

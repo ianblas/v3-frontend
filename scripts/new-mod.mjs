@@ -4,39 +4,40 @@ import { fileURLToPath } from 'node:url'
 import { validate, parseCatalog } from '../src/mods/manifest.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
-const starter = parseCatalog(readFileSync(join(root, 'public/creator/first-mod.json'), 'utf8'))[0]
 const catalog = parseCatalog(readFileSync(join(root, 'mods/txstreet.json'), 'utf8'))
 
 export function createMod(id, type = 'layer', directory = root) {
-  if (!['visual', 'tool', 'layer'].includes(type)) throw Error('Choose visual, tool or layer.')
+  if (!['tool', 'layer'].includes(type)) throw Error('Unknown TypeScript starter.')
   const name = id
     ?.split('-')
     .filter(Boolean)
     .map((s) => s.charAt(0).toUpperCase() + s.slice(1))
     .join(' ')
-  const { visual, ...manifest } = validate({ ...starter, id, name })
-  const code = type !== 'visual'
-  const ext = join(directory, 'extensions', id)
-  const target = code ? ext : join(directory, id)
+  const tool = type === 'tool'
+  const manifest = validate(
+    {
+      api: 1,
+      id,
+      name,
+      author: 'Local creator',
+      version: '1.0.0',
+      description: tool
+        ? 'Open the latest block on either visible street.'
+        : 'A little beacon above each visible block.',
+    },
+    true,
+  )
+  const target = join(directory, 'extensions', id)
   if (
     catalog.some((m) => m.id === id) ||
-    existsSync(ext) ||
+    existsSync(target) ||
     existsSync(join(directory, id, 'txstreet.json'))
   )
     throw Error('That mod ID is taken. Choose a new ID.')
-  if (existsSync(target)) throw Error('Directory already exists. Choose another ID.')
-  if (code) mkdirSync(join(directory, 'extensions'), { recursive: true })
+  mkdirSync(join(directory, 'extensions'), { recursive: true })
   mkdirSync(target)
   const write = (file, text) =>
     writeFileSync(join(target, file), text.trim() + '\n', { flag: 'wx' })
-  if (!code) {
-    write('txstreet.json', JSON.stringify({ mods: [{ ...manifest, visual }] }, null, 2))
-    return target
-  }
-  const tool = type === 'tool'
-  manifest.description = tool
-    ? 'Open the latest block on either visible street.'
-    : 'A little beacon above each visible block.'
   const hooks = tool
     ? 'tool: View'
     : `
@@ -87,15 +88,9 @@ export default defineMod({
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [, , id, type = 'layer'] = process.argv
   try {
-    if (!id || process.argv.length > 4)
-      throw Error('Usage: npm run mods:new -- my-id [visual|tool|layer]')
+    if (!id || process.argv.length > 4) throw Error('Usage: npm run mods:new -- my-id [tool|layer]')
     console.log('Created', createMod(id, type))
-    console.log(
-      type === 'visual'
-        ? 'Run npm run check:mods -- ' + id + '/txstreet.json and open the file in Mods → Create.'
-        : 'Run npm run dev, then enable your mod in Mods → Discover. ' +
-            (type === 'tool' ? 'Choose Open tool.' : 'Look above each block.'),
-    )
+    console.log('Run npm run dev, then enable your mod in Mods → Discover.')
   } catch (e) {
     console.error(e.message)
     process.exitCode = 1

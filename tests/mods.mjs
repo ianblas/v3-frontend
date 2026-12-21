@@ -332,3 +332,10 @@ test('debris contacts the ground and comes to rest across supported frame rates'
   }
   assert.ok(Math.abs(simulate(15) - simulate(60)) < 5)
 })
+
+test('retired effect records cannot activate or displace other installed mods', () => {
+  const stale = { ...buddy, id: 'retired', effect: 'obsolete' }
+  assert.throws(() => parseCatalog(JSON.stringify(stale)))
+  const saved = JSON.stringify({ installed: [item(stale), item(ring)] })
+  assert.deepEqual(restore(saved, []).installed, [item(ring)])
+})

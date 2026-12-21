@@ -40,6 +40,7 @@ test('published JSON Schema and importer agree on examples and malformed mods', 
   for (const patch of [
     { api: 2 },
     { script: 'code' },
+    { effect: 'obsolete' },
     { visual: { chains: ['eth'] } },
     { provider: { ...provider, pollMs: 999 } },
     { network: { ...network, symbol: 'btc' } },
@@ -71,12 +72,8 @@ test('mod starters generate usable files and refuse collisions and invalid paths
   const root = mkdtempSync(join(tmpdir(), 'txstreet-starter-'))
   const defaultMod = createMod('storm', undefined, root)
   assert.match(readFileSync(join(defaultMod, 'index.ts'), 'utf8'), /layer\(/)
-  const path = createMod('my-friend', 'visual', root)
-  const raw = readFileSync(join(path, 'txstreet.json'), 'utf8')
-  assert.equal(parseCatalog(raw)[0].id, 'my-friend')
-  assert.ok(check(JSON.parse(raw)))
-  for (const id of ['my-friend', '../oops', 'BAD'])
-    assert.throws(() => createMod(id, 'visual', root))
+  assert.throws(() => createMod('my-friend', 'visual', root))
+  for (const id of ['storm', '../oops', 'BAD']) assert.throws(() => createMod(id, 'layer', root))
   for (const type of ['tool', 'layer']) {
     const folder = createMod('new-' + type, type, root)
     assert.match(readFileSync(join(folder, 'index.ts'), 'utf8'), /defineMod/)
@@ -128,14 +125,27 @@ test('switching one feed reports transitive impact, resumption and optional fall
   assert.equal(changes([engine], [engine, policy]).warnings.length, 2)
   assert.equal(changes([engine, policy], [engine, policy]).warnings.length, 0)
 })
-test('one TypeScript prompt includes the real SDK, timing and remix instructions', () => {
+test('one TypeScript prompt delegates implementation choices and supports remixes', () => {
   const guide = creatorGuide()
-  assert.ok(guide.includes('## Street effect implementation'))
+  assert.doesNotMatch(guide, /street effect implementation|fx\.path|Paste the final code block/i)
   assert.ok(guide.includes('export type SceneFrame'))
   const prompt = codePrompt('Paint & play #1 🔥', 'destruction', 'https://demo.example')
   assert.match(prompt, /extensions\/destruction\//)
   assert.match(prompt, /TypeScript/)
-  assert.match(prompt, /frame.time/)
+  assert.match(prompt, /Infer the required hooks/)
+  assert.match(prompt, /one fenced TypeScript block/)
+  const idea = 'Let me track my wallet from both open chains'
+  const fresh = codePrompt(idea, '', 'https://demo.example')
+  assert.ok(fresh.includes(idea))
+  assert.doesNotMatch(codePrompt(idea, '', 'http://127.0.0.1:5180'), /127\.0\.0\.1/)
+  assert.match(fresh, /hooks.layer/)
+  assert.match(guide, /Browser installation/)
+  assert.match(fresh, /v3-frontend/)
+  assert.match(fresh, /src\/mods\/sdk.ts/)
+  assert.match(fresh, /defineMod/)
+  assert.doesNotMatch(fresh, /Remix|fx\.|street\(|Paste the reply/i)
+  for (const assistant of assistants.filter((a) => a.query))
+    assert.equal(new URL(launchURL(assistant, fresh)).searchParams.get('q'), fresh)
   assert.ok(prompt.includes('https://demo.example/AGENTS.md'))
   for (const assistant of assistants) {
     const link = new URL(launchURL(assistant, prompt))

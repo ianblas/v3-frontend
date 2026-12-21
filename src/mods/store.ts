@@ -1,4 +1,4 @@
-import { effectLayer } from './effectLayer'
+import { browserExtension } from './browser/host'
 import { resolveMods } from './services.mjs'
 import { native, packaged, preferences } from './native'
 import type { Running, Preferences } from './sdk'
@@ -50,26 +50,34 @@ export const suspended = derived(resolution, (r) => r.missing as Map<string, str
 export const activeMods = derived([state, resolution], ([s, result]) =>
   safeMode || s.paused ? [] : (result.ready as Mod[]),
 )
-// Keep a stable layer across unrelated settings changes and across both panes.
-const layers = new WeakMap<Mod, Running>()
-function localLayer(m: Mod): Running {
-  let layer = layers.get(m)
-  if (!layer) {
-    layer = { manifest: m, hooks: { layer: effectLayer(m.effect!) }, prefs: {} }
-    layers.set(m, layer)
-  }
-  return layer
+const local = new WeakMap<Mod, ReturnType<typeof browserExtension>>()
+function implementation(mod: Mod) {
+  if (!mod.source) return native.get(mod.id)
+  if (!local.has(mod))
+    local.set(
+      mod,
+      browserExtension(mod, (reason) => {
+        queueMicrotask(() => {
+          const item = get(state).installed.find((x) => x.mod.id === mod.id)
+          if (item?.enabled && item.mod.source === mod.source) {
+            disable(mod.id)
+            warning.set(mod.name + ' disabled. ' + reason)
+          }
+        })
+      }),
+    )
+  return local.get(mod)
 }
 export const running = derived([activeMods, state], ([mods, s]) =>
   mods.flatMap((m) => {
-    if (m.effect) return [localLayer(m)]
-    const code = native.get(m.id)
+    const code = implementation(m)
     return code ? [{ ...code, prefs: preferences(code, s.settings[m.id]) } as Running] : []
   }),
 )
 export function configure(id: string, key: string, value: string | boolean) {
   const s = get(state),
-    mod = native.get(id)
+    entry = s.installed.find((x) => x.mod.id === id),
+    mod = entry && implementation(entry.mod)
   if (!mod) return
   commit({
     ...s,

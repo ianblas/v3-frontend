@@ -4,7 +4,10 @@ import type { Layer, Running, SceneFrame } from './sdk'
 // The scene owns each root and guarantees cleanup on disable, theme change,
 // chain switch, renderer teardown, or a failed callback.
 export function layers(scene: Container, chain: Chain) {
-  const roots = new Map<string, { key: string; root: Container; layer?: Layer }>()
+  const roots = new Map<
+    string,
+    { key: string; factory: Running['hooks']['layer']; root: Container; layer?: Layer }
+  >()
   function remove(id: string) {
     const instance = roots.get(id)
     if (!instance) return
@@ -16,11 +19,11 @@ export function layers(scene: Container, chain: Chain) {
     instance.root.destroy({ children: true })
     roots.delete(id)
   }
-  const identity = (mod: Running) => JSON.stringify([mod.prefs, mod.manifest.effect])
   function sync(mods: Running[]) {
     for (const [id, old] of roots) {
       const mod = mods.find((m) => m.manifest.id === id)
-      if (!mod || old.key !== identity(mod)) remove(id)
+      if (!mod || old.factory !== mod.hooks.layer || old.key !== JSON.stringify(mod.prefs))
+        remove(id)
     }
     for (const mod of mods) {
       const id = mod.manifest.id
@@ -30,7 +33,8 @@ export function layers(scene: Container, chain: Chain) {
       scene.addChild(root)
       try {
         roots.set(id, {
-          key: identity(mod),
+          key: JSON.stringify(mod.prefs),
+          factory: mod.hooks.layer,
           root,
           layer: mod.hooks.layer(root, chain, mod.prefs, () => root.addChild(new Graphics())),
         })
