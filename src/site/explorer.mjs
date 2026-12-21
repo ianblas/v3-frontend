@@ -4,6 +4,13 @@ export function explorerRoute(hash) {
   if (id !== 'btc' && id !== 'ltc' && id !== 'eth')
     return { chain: 'eth', page: 'overview', height: 0 }
   const chain = id
+  if (
+    chain === 'eth' &&
+    view === 'projects' &&
+    !rest.length &&
+    /^0x[a-f0-9]{40}$/.test(height ?? '')
+  )
+    return { chain, page: 'projects', height: 0, project: height }
   const next = view === 'next' && !rest.length && /^[1-9]\d{0,14}$/.test(height ?? '')
   const sections = ['stats', 'charts', 'mempool', ...(chain === 'eth' ? ['projects'] : [])]
   const page = next || (height === undefined && sections.includes(view)) ? view : 'overview'

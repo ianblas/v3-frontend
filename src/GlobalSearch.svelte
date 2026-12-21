@@ -3,6 +3,7 @@
   import { relayBase } from './relayBase.mjs'
   import { coinColor } from './streetPaint.mjs'
   import { tick } from 'svelte'
+  import { projectInfo } from './venues.mjs'
   import { registry } from './contracts'
   import type { Chain } from './features'
   import { short, type Block } from './live'
@@ -11,7 +12,7 @@
   import ProjectLogo from './ProjectLogo.svelte'
   type Result = {
     chain: Chain
-    kind: 'tx' | 'block' | 'address'
+    kind: 'tx' | 'block' | 'address' | 'project'
     id: string
     note: string
     block?: Block
@@ -26,6 +27,7 @@
     inspectTx,
     inspectBlock,
     inspectAddress,
+    inspectProject,
     browseProjects,
   }: {
     chains: Chain[]
@@ -37,6 +39,7 @@
     inspectTx: (chain: Chain, id: string, block?: Block) => void
     inspectBlock: (chain: Chain, b: Block) => void
     browseProjects: () => void
+    inspectProject: (address: string) => void
     inspectAddress: (chain: Chain, address: string) => void
   } = $props()
   let panel: HTMLDivElement, input: HTMLInputElement
@@ -182,6 +185,7 @@
     }
     close()
     if (kind === 'block' && b) inspectBlock(chain, b)
+    else if (kind === 'project') inspectProject(id)
     else if (kind === 'address') inspectAddress(chain, id)
     else inspectTx(chain, id, b)
   }
@@ -209,6 +213,7 @@
     if (item.kind === 'block' && !item.block && hashFor(item.chain, item.id)) return 'Block'
     if (item.kind === 'block')
       return 'Block #' + (item.block?.height ?? Number(item.id)).toLocaleString('en-US')
+    if (item.kind === 'project') return projectInfo(item.id)?.name ?? 'Project'
     if (item.kind === 'address') return $registry[item.id]?.name || 'Address'
     return 'Transaction'
   }
@@ -235,7 +240,7 @@
         <circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" />
       </svg>
       <input
-        aria-label="Search transactions, blocks and addresses"
+        aria-label="Search transactions, blocks, addresses and projects"
         role="combobox"
         aria-expanded={opened}
         aria-keyshortcuts="Control+k Meta+k /"
@@ -328,11 +333,11 @@
               aria-selected={active === i}
               disabled={!!busy}
               class={{ result: true, active: active === i }}
-              title={item.id}
+              title={item.kind === 'project' ? label(item) + ' · ' + item.note : item.id}
               onclick={() => choose(item)}
               onfocus={() => (active = i)}
             >
-              {#if item.kind === 'address' && $registry[item.id]}<ProjectLogo
+              {#if (item.kind === 'address' || item.kind === 'project') && $registry[item.id]}<ProjectLogo
                   address={item.id}
                   size={30}
                 />
@@ -343,7 +348,9 @@
                 />{/if}
               <span>
                 {label(item)}<small>
-                  {item.note}{item.kind === 'block' && !item.block ? '' : ' · ' + short(item.id)}
+                  {item.note}{item.kind === 'project' || (item.kind === 'block' && !item.block)
+                    ? ''
+                    : ' · ' + short(item.id)}
                 </small>
               </span>
               <strong>{item.chain.toUpperCase()} →</strong>

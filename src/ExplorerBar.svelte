@@ -40,6 +40,7 @@
       inspectTx={(c, id) => location.assign(sharePath(c, 'tx', id))}
       inspectAddress={(c, id) => location.assign(sharePath(c, 'address', id))}
       inspectBlock={(c, b) => location.assign(sharePath(c, 'block', b.id))}
+      inspectProject={(address) => location.assign('/explorer#eth/projects/' + address)}
       browseProjects={() => location.assign('/explorer#eth/projects')}
     />
   </div>

@@ -1265,6 +1265,8 @@
       {names}
       blocks={historyByChain}
       browseProjects={() => open('eth', 'house:directory')}
+      inspectProject={(address) =>
+        display({ chain: 'eth', block: current.eth ?? null, house: address, initial: '', tab: '' })}
       {pools}
       {followed}
       source={source?.relay ? undefined : source?.id}
@@ -1514,7 +1516,7 @@
           inspect={(id) => lookup(view.chain, id)}
           project={() => open(view.chain, 'house:' + view.address)}
         />
-      {:else if !view.block && !key.includes(':tx:')}
+      {:else if !view.block && !(view.chain === 'eth' && view.house) && !key.includes(':tx:')}
         <div class="studio">
           <h4>{names[view.chain]} · {originalTitle(key)}</h4>
           {#if key.includes(':bus:') && view.height && current[view.chain] && current[view.chain]!.height >= view.height}

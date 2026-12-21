@@ -1,3 +1,5 @@
+import { projectInfo, venues } from './venues.mjs'
+
 // Parsing and partial matches stay in the browser. Never lowercase Base58.
 export function addressFor(chain, value) {
   if (chain === 'eth')
@@ -37,6 +39,10 @@ export function localMatches(chain, value, history, pool, followed, registry) {
     const key = kind + ':' + id
     if (!results.has(key)) results.set(key, { chain, kind, id, note, block })
   }
+  function addProject(project) {
+    if (project && project.contracts.length > 1 && registry[project.address])
+      add('project', project.address, 'Project · ' + project.contracts.length + ' addresses')
+  }
   if (!value) {
     if (history[0]) add('block', history[0].id, 'Latest observed', history[0])
     for (const id of followed.slice(0, 2)) add(id.length === 42 ? 'address' : 'tx', id, 'Following')
@@ -50,6 +56,7 @@ export function localMatches(chain, value, history, pool, followed, registry) {
   const address = addressFor(chain, value)
   if (address) {
     add('address', address, registry[address]?.category ?? 'Look up address')
+    if (chain === 'eth') addProject(projectInfo(address))
     return [...results.values()]
   }
   const hash = hashFor(chain, value)
@@ -85,16 +92,44 @@ export function localMatches(chain, value, history, pool, followed, registry) {
     }
   }
   if (chain === 'eth' && key.length >= 2 && h == null && !hash) {
-    const projects = Object.entries(registry).filter(
+    // Search the reviewed groups before limiting individual contract hits. A
+    // shared display name on an observed token is never evidence of membership.
+    const prefix = canMatch ? '0x' + digits : key
+    const groups = []
+    for (const project of venues.eth) {
+      if (project.contracts.length < 2) continue
+      const name = project.name.toLowerCase()
+      const rank =
+        name === key || project.id === key
+          ? 4
+          : name.startsWith(key) || project.id.startsWith(key)
+            ? 3
+            : name.includes(key) || project.id.includes(key)
+              ? 2
+              : project.contracts.some(
+                    (c) => c.address.startsWith(prefix) || c.name.toLowerCase().includes(key),
+                  )
+                ? 1
+                : 0
+      if (rank) groups.push({ project, rank })
+    }
+    groups.sort((a, b) => b.rank - a.rank)
+    const contracts = Object.entries(registry).filter(
       ([id, c]) =>
-        id.startsWith(key) || c.name.toLowerCase().includes(key) || c.house?.includes(key),
+        id.startsWith(prefix) || c.name.toLowerCase().includes(key) || c.house?.includes(key),
     )
-    const rank = (c) =>
+    const rank = (id, c) =>
+      Number(!!projectInfo(id)) * 8 +
       Number(c.name.toLowerCase() === key) * 4 +
       Number(c.source === 'TxStreet') * 2 +
       Number(c.name.toLowerCase().startsWith(key))
-    projects.sort(([, a], [, b]) => rank(b) - rank(a))
-    for (const [id, c] of projects.slice(0, 8)) add('address', id, c.category)
+    contracts.sort(([a, left], [b, right]) => rank(b, right) - rank(a, left))
+    for (const { project, rank } of groups) if (rank > 1) addProject(project)
+    // Preserve the individual destination for a contract-specific query.
+    if (contracts.length && groups[0]?.rank === 1)
+      add('address', contracts[0][0], contracts[0][1].category)
+    for (const { project, rank } of groups) if (rank === 1) addProject(project)
+    for (const [id, c] of contracts.slice(0, 8)) add('address', id, c.category)
   }
   return [...results.values()].slice(0, 8)
 }

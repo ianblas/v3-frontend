@@ -32,3 +32,63 @@ test('typed queries normalize heights and hashes and never accept an unrelated b
   assert.equal(hits.length, 1)
   assert.equal(hits[0].block, block)
 })
+
+import curated from '../relay/contracts.json' with { type: 'json' }
+import { explorerRoute } from '../src/site/explorer.mjs'
+import { projectInfo } from '../src/venues.mjs'
+
+const router = '0x7a250d5630b4cf539739df2c5dacb4c659f2488d'
+const uniswap = projectInfo(router)
+const search = (value, chain = 'eth', registry = curated) =>
+  localMatches(chain, value, [], null, [], registry)
+
+test('project name searches lead with one group and retain the contracts', () => {
+  const fake = '0x' + 'a'.repeat(40)
+  const registry = { ...curated, [fake]: { name: 'Uniswap', category: 'token' } }
+  for (const query of ['UnIsWaP', 'uni']) {
+    const results = search(query, 'eth', registry)
+    assert.equal(results[0].kind, 'project')
+    assert.equal(results[0].id, uniswap.address)
+    assert.equal(results[0].note, 'Project · 7 addresses')
+    assert.equal(results.filter((r) => r.kind === 'project').length, 1)
+    assert.deepEqual(
+      new Set(results.slice(1).map((r) => r.id)),
+      new Set(uniswap.contracts.map((c) => c.address)),
+    )
+    assert.equal(results.length, 8)
+  }
+  assert.deepEqual(
+    search(fake, 'eth', registry).map((r) => r.kind),
+    ['address'],
+  )
+  assert.equal(search('uniswap', 'btc').length, 0)
+  assert.ok(!search('usdc').some((r) => r.kind === 'project'))
+})
+test('contract names, prefixes and exact addresses link back to their reviewed parent', () => {
+  for (const query of [
+    router.toUpperCase(),
+    router.slice(2),
+    router.slice(0, 10),
+    'Uniswap v2 Router02',
+  ]) {
+    const [address, project] = search(query)
+    assert.equal(address.kind, 'address')
+    assert.equal(address.id, router)
+    assert.equal(project.kind, 'project')
+    assert.equal(project.id, uniswap.address)
+  }
+  const hits = search(uniswap.address)
+  assert.deepEqual(
+    hits.map((r) => r.kind),
+    ['address', 'project'],
+  )
+})
+test('explorer project links are confined to Ethereum and survive reloads', () => {
+  assert.equal(explorerRoute('#eth/projects/' + uniswap.address).project, uniswap.address)
+  for (const hash of [
+    '#btc/projects/' + router,
+    '#eth/projects/' + router + '/x',
+    '#eth/projects/bad',
+  ])
+    assert.equal(explorerRoute(hash).page, 'overview')
+})

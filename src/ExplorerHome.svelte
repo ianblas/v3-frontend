@@ -11,10 +11,12 @@
   import { gasForecaster } from './gasEstimate.mjs'
   import { nextBase } from './projections.mjs'
   import { sharePath } from './sharing.mjs'
-  import { loadFollows } from './follows'
+  import { loadFollows, toggleFollow } from './follows'
   import { addHead, explorerRoute } from './site/explorer.mjs'
   import ExplorerBar from './ExplorerBar.svelte'
   import Network from './Network.svelte'
+  import House from './House.svelte'
+  import { projectInfo } from './venues.mjs'
   import Directory from './Directory.svelte'
   import PoolDrawer from './PoolDrawer.svelte'
 
@@ -23,6 +25,7 @@
   let recent = $state.raw<Record<Chain, Block[]>>({ eth: [], btc: [], ltc: [] })
   const status = $state({ eth: 'Connecting…', btc: 'Connecting…', ltc: 'Connecting…' })
   let route = $state(explorerRoute(location.hash))
+  const project = $derived(route.project && $registry[route.project] && projectInfo(route.project))
   const chain = $derived<Chain>(route.chain)
   const head = $derived(recent[chain][0])
   const base = $derived('#' + chain)
@@ -56,6 +59,11 @@
   )
   const blockHref = (block: Block) => sharePath(chain, 'block', block.id)
   const openAddress = (id: string) => location.assign(sharePath(chain, 'address', id))
+  function inspectDestination(id: string) {
+    const group = projectInfo(id)
+    if (group?.contracts.length > 1) location.hash = '#eth/projects/' + group.address
+    else openAddress(id)
+  }
   const readWatch = () => ({
     eth: loadFollows('eth'),
     btc: loadFollows('btc'),
@@ -220,7 +228,28 @@
           {/each}
         </nav>
       </div>
-      {#if head}
+      {#if route.project}
+        <div class="panel">
+          <a class="link" href="#eth/projects">← All projects</a>
+          {#if project}
+            {#key project.address}
+              <House
+                address={project.address}
+                {pool}
+                history={recent.eth}
+                pending={(id) => location.assign(sharePath('eth', 'tx', id))}
+                confirmed={(_, id) => location.assign(sharePath('eth', 'tx', id))}
+                follow={favorites.eth.includes(project.address)}
+                toggle={() =>
+                  (favorites = {
+                    ...favorites,
+                    eth: toggleFollow('eth', favorites.eth, project.address),
+                  })}
+              />
+            {/key}
+          {:else}<p>This address has no project in the loaded registry.</p>{/if}
+        </div>
+      {:else if head}
         {#key chain}
           <Network
             {chain}
@@ -245,7 +274,7 @@
         {/key}
         {#if route.page === 'projects'}
           <div class="panel">
-            <Directory {pool} {head} following={favorites.eth} inspect={openAddress} />
+            <Directory {pool} {head} following={favorites.eth} inspect={inspectDestination} />
           </div>
         {:else if route.page === 'mempool' || route.page === 'next'}
           <div class="panel">
