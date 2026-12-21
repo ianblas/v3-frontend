@@ -3,8 +3,10 @@ import assert from 'node:assert/strict'
 import { snapshotPath, betaOrigin, betaRelay } from '../src/snapshotCache.mjs'
 import { onRequestGet } from '../functions/snapshot/[chain].js'
 
-test('only the official beta can seed its matching feeds', () => {
+test('only an official origin can seed its matching feeds', () => {
   const path = (chain, source) => snapshotPath(betaOrigin, betaRelay, chain, source)
+  assert.equal(snapshotPath('https://txstreet.com', betaRelay, 'btc'), '/snapshot/btc')
+  assert.equal(snapshotPath('https://txstreet.com.invalid', betaRelay, 'btc'), undefined)
   assert.equal(path('btc'), '/snapshot/btc')
   assert.equal(path('eth', { id: 'publicnode' }), '/snapshot/eth')
   assert.equal(path('eth', { id: 'txcity' }), undefined)
@@ -21,10 +23,10 @@ test('edge stores only successful full snapshots, independently per chain', asyn
     put: async (key, value) => store.set(key.url, value),
   }
   const calls = []
-  const run = (chain, query = '', success = true) =>
+  const run = (chain, query = '', success = true, site = betaOrigin) =>
     onRequestGet(
       {
-        request: new Request(betaOrigin + '/snapshot/' + chain + query),
+        request: new Request(site + '/snapshot/' + chain + query),
         params: { chain },
         waitUntil: () => {},
       },
@@ -51,5 +53,9 @@ test('edge stores only successful full snapshots, independently per chain', asyn
       'public, max-age=' + (chain === 'eth' ? 5 : 15),
     )
   }
-  assert.equal(calls.length, 3)
+  assert.equal((await run('eth', '', true, 'https://txstreet.com.invalid')).status, 404)
+  const prod = () => run('eth', '', true, 'https://txstreet.com')
+  assert.equal((await prod()).headers.get('X-Snapshot-Cache'), 'MISS')
+  assert.equal((await prod()).headers.get('X-Snapshot-Cache'), 'HIT')
+  assert.equal(calls.length, 4)
 })

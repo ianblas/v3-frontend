@@ -1,4 +1,4 @@
-import { betaOrigin, betaRelay } from '../../src/snapshotCache.mjs'
+import { officialOrigin, betaRelay } from '../../src/snapshotCache.mjs'
 
 const lifetime = { eth: 5, btc: 15 }
 
@@ -9,11 +9,11 @@ export async function onRequestGet(
 ) {
   const chain = params.chain
   const url = new URL(request.url)
-  if (url.origin !== betaOrigin || (chain !== 'eth' && chain !== 'btc') || url.search)
+  if (!officialOrigin(url.origin) || (chain !== 'eth' && chain !== 'btc') || url.search)
     return new Response(null, { status: 404 })
 
   // A fixed URL per chain, independent of cookies, credentials or client headers.
-  const key = new Request(betaOrigin + '/snapshot/' + chain + '?relay=' + new URL(betaRelay).hostname)
+  const key = new Request(url.origin + '/snapshot/' + chain + '?relay=' + new URL(betaRelay).hostname)
   let response = await cache.match(key)
   const hit = !!response
   if (!hit) {

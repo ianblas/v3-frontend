@@ -61,11 +61,20 @@ const resolution = derived(
     // Resolve providers and consumers together, including after cross-tab changes.
     set(resolveMods(enabled.filter((x) => !x.mod.source || loaded.has(x.mod)).map((x) => x.mod)))
     void (async () => {
+      // A missing deployment chunk is a host failure. Keep approvals and enabled
+      // flags intact so a reload can retry without reinstalling any mod.
+      let loader: typeof import('./browser/direct.mjs')
+      try {
+        loader = await import('./browser/direct.mjs')
+      } catch {
+        if (!canceled)
+          warning.set('TxStreet could not load the mod engine. Save your work and reload this tab. Your mods are still installed.')
+        return
+      }
       for (const item of missing) {
         if (canceled) return
         try {
-          const { loadApproved } = await import('./browser/direct.mjs')
-          const extension = await loadApproved(item, () => !canceled)
+          const extension = await loader.loadApproved(item, () => !canceled)
           if (canceled) return
           loaded.set(item.mod, extension)
         } catch (e) {

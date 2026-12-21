@@ -90,3 +90,7 @@ The [registry](AGENTS.md#relay-protocol) combines curated entries in `relay/cont
 ### Beta snapshot cache
 
 The two Pages Functions routes in public/_routes.json serve the initial ETH and BTC inventories on txstreet-beta.pages.dev. The function caches successful public JSON locally at each Cloudflare edge for 5 seconds (ETH) or 15 seconds (BTC). The browser checks the seed cursor against the live relay before display. A failed seed falls back to the normal live subscription. Custom feeds, local builds and subsequent updates bypass the edge. Deploy from this checkout with Wrangler so it includes functions/ alongside dist. Check X-Snapshot-Cache for MISS then HIT within one edge location. Worker requests count toward the account quota even on hits.
+
+### Deploying with open tabs
+
+After building, archive the clean dist/assets directory under a unique release ID outside dist. Run `node scripts/retain-assets.mjs <previous-assets-directory> <second-previous-assets-directory>` before uploading dist. Use only trusted clean builds of the same site. Retaining the last two sets of hashed chunks lets older tabs load the compiler and mod settings without mixing builds. Avoid retaining a release withdrawn for a security problem. Keep the archives separate from the upload so retired files age out. A tab older than the retained assets may need a refresh.
