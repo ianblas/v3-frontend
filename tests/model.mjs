@@ -18,13 +18,3 @@ for (const chain of ['eth', 'btc']) {
     }
   })
 }
-import { parseRule, asFeature } from '../src/rules.mjs'
-test('custom rule applies only on the requested street and threshold', () => {
-  const r = { chain: 'btc', field: 'fee', minimum: 50, color: '#ff2277', effect: 'halo' }
-  const f = asFeature(parseRule(JSON.stringify(r)))
-  assert.equal(f.decorate({ fee: 60 }, 'eth'), undefined)
-  assert.equal(f.decorate({ fee: 49 }, 'btc'), undefined)
-  assert.equal(f.decorate({ fee: 50 }, 'btc').ring, 0xff2277)
-  for (const invalid of [{ code: 'run()' }, { color: 'red' }, { minimum: -1 }, { chain: 'x' }])
-    assert.throws(() => parseRule(JSON.stringify({ ...r, ...invalid })))
-})

@@ -47,7 +47,8 @@ export function loadWorkspace(read = () => localStorage.getItem(workspaceKey)) {
   let settings = 'Display'
   try {
     const saved = JSON.parse(read())
-    if (['Data', 'Features', 'Display'].includes(saved?.settings)) settings = saved.settings
+    if (saved?.settings === 'Features') settings = 'Mods'
+    else if (['Data', 'Mods', 'Display'].includes(saved?.settings)) settings = saved.settings
     const seen = new Set()
     if (Array.isArray(saved?.windows))
       for (const w of saved.windows) {
@@ -59,7 +60,7 @@ export function loadWorkspace(read = () => localStorage.getItem(workspaceKey)) {
         if (seen.has(key)) continue
         const target = windowTarget(key)
         if (
-          !['studio', 'settings', 'mods'].includes(key) &&
+          !['settings', 'mods'].includes(key) &&
           !/^network:[a-z][a-z0-9]{1,9}(?:~(?:height\/\d{1,16}|tx\/(?:[A-Za-z0-9._-]|%3A){1,160}|shop\/[a-z][a-z0-9-]{0,39}|data\/(?:Stats|Blocks|Transactions)))?$/.test(
             key,
           ) &&

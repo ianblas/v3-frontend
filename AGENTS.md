@@ -166,7 +166,7 @@ export default defineMod({
 | start | Per visualizer session. Return cleanup. Use the host getters for current data and open native inspectors with inspect, address or block. |
 | toolbar, overlay, tool, app | Mount Svelte UI in the header, on the visualizer, in a taskbar window or as a full-screen experience. Use host.open(id) or host.launch(id) for the latter two. |
 | record | Add an action on a tx, address or block header. The standalone share page provides record and prefs with no street host. |
-| settings, preview | Extra controls in Settings → Features and a library cover. Simple toggles and choices are generated from settings, persisted per id and shown in Installed as well. |
+| settings, preview | Extra controls in Settings → Mods and a library cover. Simple toggles and choices are generated from settings, persisted per id and shown in Installed as well. |
 | theme, layer, decoration | Cached canvas pavement and storefronts, block graphics, lifecycle-managed Pixi layers and per-transaction decoration. The fourth layer argument constructs a Graphics child without loading Pixi on the library page. |
 | rank | Return a finite nonnegative strategy score from a transaction, chain, normal bid, next base fee and preferences. ETH competes at each eligible nonce. BTC combines ancestor bids weighted by size. An LTC aggregate has no per-transaction order. |
 | estimateGas | Return a gas estimate for a reconciled ETH row using confirmed history. Invalid values fall back to the built-in model. |
@@ -375,7 +375,7 @@ Submit reviewed extension folders to [v3-mods](https://github.com/txstreet/v3-mo
 
 Use an existing mod hook first. Keep a missing capability small, typed and tested. Explicitly requested built-in changes can use the core paths below. Keep the recovery page accessible.
 
-- For a built-in style, follow `src/features/golden.ts`. Use a unique id, clear name, description and default. `decorate(rider,chain)` can return a ring, tint, scale or label. The build discovers new files automatically. Use deterministic logic. Later contributions override earlier properties, with visitor rules last.
+- Use the mod decoration hook for rings, tint, scale or labels. Later contributions override earlier properties.
 - For new drawing primitives, extend Feature in `src/features.ts` and the drawing in `src/scene.ts`. For live data changes keep `src/model.mjs` and `../v3-processor/main.go` consistent. Distinguish real data from fixtures.
 - Run `npm test` and `npm run build`. For relay changes also run `go test ./...` inside v3-processor and `npm run check:relay` against the running server. Check live block updates with an inspector open, pending loss and recovery, dragging, resizing, dual desktop and phone selectors. Report the changes and a short prompt to try.
 

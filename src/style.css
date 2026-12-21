@@ -325,10 +325,6 @@ textarea {
   resize: vertical;
   font: inherit;
 }
-.rule {
-  font: 14px/1.5 monospace;
-  color: var(--primary);
-}
 .studio .clear,
 .studio .copy {
   width: 100%;

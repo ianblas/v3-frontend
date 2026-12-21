@@ -43,12 +43,12 @@ test('bad entries cannot start feeds, inject provider URLs or break a valid work
   ]
   const result = loadWorkspace(() =>
     JSON.stringify({
-      windows: [null, ...invalid.map((key) => ({ key })), { key: 'studio', rect: { x: 1 } }],
+      windows: [null, ...invalid.map((key) => ({ key })), { key: 'studio' }, { key: 'mods', rect: { x: 1 } }],
     }),
   )
   assert.deepEqual(
     result.windows.map((w) => w.key),
-    ['studio'],
+    ['mods'],
   )
   assert.equal(result.windows[0].geometry, undefined)
   assert.equal(windowTarget('btc:block:abcd:Stats').blockId, 'abcd')
@@ -82,4 +82,10 @@ test('numbered windows restore the exact height even when minimized or renamed',
   assert.equal(windows[0].name, 'Next')
   assert.equal(windowTarget('eth:bus:h-1'), undefined)
   assert.equal(windowTarget('btc:bus:h0'), undefined)
+})
+
+test('retired feature settings reopen on Mods without a rule window', () => {
+  const saved = loadWorkspace(() => JSON.stringify({ settings: 'Features', windows: [{ key: 'studio' }] }))
+  assert.equal(saved.settings, 'Mods')
+  assert.deepEqual(saved.windows, [])
 })

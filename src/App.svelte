@@ -26,7 +26,7 @@
   import type { Host } from './mods/sdk'
   import { additionalSources } from './mods/feeds.mjs'
   import { untrack } from 'svelte'
-  import { compileFeatures, features, type Chain, type Street, isRollup } from './features'
+  import { compileFeatures, type Chain, type Street, isRollup } from './features'
   import StreetPicker from './StreetPicker.svelte'
   import FloatingWindow from './FloatingWindow.svelte'
   import { nextBase, type reconcilePool } from './projections.mjs'
@@ -58,7 +58,7 @@
   } from './navigation.mjs'
   import { type Block, type Transaction, fetchBlock, short } from './live'
   import type { seating } from './seating.mjs'
-  import { parseRule, asFeature } from './rules.mjs'
+
   import { loadFollows, toggleFollow } from './follows'
   import { startup } from './site/boarding'
   import { addHead } from './site/explorer.mjs'
@@ -78,7 +78,6 @@
   const noPool = $state({ eth: false, btc: false, ltc: false })
   const noBlock = $state({ eth: false, btc: false, ltc: false })
   let settingsTab = $state(restored.settings)
-  let enabled = $state(features.filter((f) => f.enabled).map((f) => f.id))
   let options = $state({
     roofs: false,
     linked: false,
@@ -102,55 +101,14 @@
     for (const c of ['eth', 'btc', 'ltc'] as const)
       if (Number.isInteger(saved[c]) && saved[c] > 0 && saved[c] <= (c === 'eth' ? 100 : 30))
         options[c] = saved[c]
-    if (Array.isArray(saved.enabled))
-      // Older installs saved the default halo as if the visitor had opted in.
-      enabled = features
-        .filter((f) => saved.enabled.includes(f.id) && (f.id !== 'golden' || saved.haloOptIn))
-        .map((f) => f.id)
     if ([15, 30, 60].includes(saved.fps)) options.fps = saved.fps
   } catch {}
   $effect(() => {
     try {
-      localStorage.setItem(
-        'lab-options',
-        JSON.stringify({ ...options, enabled, haloOptIn: enabled.includes('golden') }),
-      )
+      localStorage.setItem('lab-options', JSON.stringify(options))
     } catch {}
   })
 
-  let raw = $state('{"chain":"btc","field":"fee","minimum":60,"color":"#ff287f","effect":"halo"}')
-  let custom = $state.raw<ReturnType<typeof asFeature> | null>(null)
-  let message = $state('')
-  function setRule(value: string, restore = false) {
-    const rule = parseRule(value)
-    custom = asFeature(rule)
-    raw = JSON.stringify(rule)
-    if (restore) return
-    if (rule.chain !== 'both' && !visible.includes(rule.chain)) choose(narrow ? 0 : 1, rule.chain)
-    history.replaceState(null, '', '#rule=' + encodeURIComponent(raw))
-  }
-  function clearRule() {
-    custom = null
-    history.replaceState(null, '', location.pathname + location.search)
-    message = 'Rule removed.'
-  }
-  async function share() {
-    try {
-      await navigator.clipboard.writeText(location.href)
-      message = 'Rule link copied. Localhost links only work on this machine.'
-    } catch {
-      message = 'Copy the current address from your browser.'
-    }
-  }
-  function apply() {
-    try {
-      setRule(raw)
-      message = ''
-      dismiss('studio')
-    } catch (e) {
-      message = e instanceof Error ? e.message : 'Invalid rule'
-    }
-  }
   const chains: Chain[] = ['eth', 'btc', 'ltc']
   const names = { eth: 'Ethereum', btc: 'Bitcoin', ltc: 'Litecoin' }
   type Panel = import('svelte').Snippet<[string, boolean]>
@@ -337,7 +295,7 @@
       ...Object.keys(views),
       ...stack.filter(
         (key) =>
-          ['settings', 'studio', 'mods'].includes(key) ||
+          ['settings', 'mods'].includes(key) ||
           key.startsWith('network:') ||
           key.startsWith('tool:'),
       ),
@@ -425,7 +383,7 @@
     if (key.startsWith('tool:'))
       return $running.find((m) => m.manifest.id === key.slice(5))?.manifest.name ?? 'Mod tool'
     if (key === 'mods') return 'Mod library'
-    if (key === 'studio') return 'Quick rule'
+
     if (key.startsWith('network:')) {
       const [symbol, target] = key.slice(8).split('~')
       if (!target) return symbol.toUpperCase() + ' · Mod network'
@@ -849,16 +807,11 @@
 
   let error = $state('')
   const active = $derived.by(() => {
-    const on = [
-      ...features.filter((f) => enabled.includes(f.id)),
-      ...$running.flatMap((m) =>
-        m.hooks.decoration
-          ? [{ ...m.manifest, enabled: true, decorate: m.hooks.decoration(m.prefs) }]
-          : [],
-      ),
-    ]
+    const on = $running.flatMap((m) =>
+      m.hooks.decoration ? [m.hooks.decoration(m.prefs)] : [],
+    )
     return Object.fromEntries(
-      [...chains, ...Object.keys(coins)].map((c) => [c, compileFeatures(c as Chain, on, custom)]),
+      [...chains, ...Object.keys(coins)].map((c) => [c, compileFeatures(c as Chain, on)]),
     )
   })
 
@@ -874,7 +827,6 @@
         clearTimeout(deadline)
       })
     const refresh = setInterval(refreshContracts, 3600000)
-    restoreRule()
     liteWatch = loadFollows('ltc')
     watch = loadFollows('eth')
     // Consume a shared page's selection once. Subsequent reloads use the workspace.
@@ -890,7 +842,7 @@
         void fetchBlock(item.chain, item.id)
           .then((b) => open(item.chain, '', 'Overview', b))
           .catch(() => {
-            message = 'Block unavailable. Try the block hash again in Search.'
+            console.warn('Shared block unavailable')
           })
       } else if (item.kind === 'address') inspectAddress(item.chain, item.id)
       else {
@@ -908,17 +860,6 @@
       for (const stop of Object.values(stops)) stop()
     }
   })
-  function restoreRule() {
-    custom = null
-    if (location.hash.startsWith('#rule=')) {
-      try {
-        setRule(decodeURIComponent(location.hash.slice(6)), true)
-      } catch {
-        message = 'Invalid shared rule. Using default visuals.'
-        raise('studio')
-      }
-    }
-  }
   const RollupStreet = rollupsEnabled ? RollupPrototype : null
   const streetNames = $derived({
     ...names,
@@ -1105,7 +1046,6 @@
   }
   function navigate() {
     pair = readStreets()
-    restoreRule()
   }
   $effect(() => {
     // Keep observations flowing for inspectors even if their street is hidden.
@@ -1746,50 +1686,6 @@
     {/if}
   </FloatingWindow>
 {/each}
-{#if stack.includes('studio')}
-  <FloatingWindow
-    {...controlsFor('studio')}
-    title={title('studio')}
-    minimized={minimized.includes('studio')}
-    minimize={() => minimize('studio')}
-    layer={stack.indexOf('studio')}
-    raise={() => raise('studio')}
-    close={() => dismiss('studio')}
-  >
-    <div class="studio">
-      <div class="surfaceSheet">
-        <h4>Quick display filter</h4>
-        <p>
-          Use a saved rule to highlight transactions by fee or size. For custom behavior, <a
-            href="/mods?tab=create"
-            target="_blank"
-            rel="noreferrer"
-          >
-            create a mod ↗
-          </a>.
-        </p>
-      </div>
-      <div class="surfaceSheet">
-        <h4>Try the example or paste a rule</h4>
-        <textarea
-          class="rule"
-          aria-label="Visual rule"
-          rows="4"
-          maxlength="600"
-          bind:value={raw}
-          spellcheck="false"></textarea>
-        <p role="status">{message}</p>
-      </div>
-      <button class="done" onclick={apply}>Apply to the street</button>
-      {#if custom}<button class="clear" onclick={share}>Copy active rule link</button><button
-          class="clear"
-          onclick={clearRule}
-        >
-          Remove my rule
-        </button>{/if}
-    </div>
-  </FloatingWindow>
-{/if}
 {#if stack.includes('settings')}
   <FloatingWindow
     {...controlsFor('settings')}
@@ -1802,7 +1698,7 @@
   >
     <div class="studio preferences">
       <div class="tabs controlTabs">
-        {#each ['Display', 'Features', 'Data'] as t}<button
+        {#each ['Display', 'Mods', 'Data'] as t}<button
             aria-pressed={settingsTab === t}
             onclick={() => (settingsTab = t)}
           >
@@ -1884,10 +1780,15 @@
             </label>
           {/each}
         </div>
-      {:else if settingsTab === 'Features'}
+      {:else if settingsTab === 'Mods'}
         <div class="surfaceSheet">
-          {#each $running as mod}
-            {#if mod.settings || mod.hooks.settings || mod.hooks.tool || mod.hooks.app}
+          <h4>Mods</h4>
+          <p>Browse community mods or create your own with an AI agent.</p>
+          <button onclick={() => raise('mods')}>Mod library ↗</button>
+        </div>
+        {#each $running as mod}
+          {#if mod.settings || mod.hooks.settings || mod.hooks.tool || mod.hooks.app}
+            <div class="surfaceSheet">
               <h4>{mod.manifest.name}</h4>
               <ModSettings id={mod.manifest.id} />
               <Slot area="settings" id={mod.manifest.id} />
@@ -1897,29 +1798,9 @@
               {#if mod.hooks.tool}<button onclick={() => modHost.open(mod.manifest.id)}>
                   Open tool
                 </button>{/if}
-            {/if}
-          {/each}
-          <h4>Visual features</h4>
-          {#each features as f}
-            <label>
-              <span>{f.name}<small>{f.description}</small></span><input
-                type="checkbox"
-                bind:group={enabled}
-                value={f.id}
-              />
-            </label>
-          {/each}
-        </div>
-        <div class="surfaceSheet">
-          <h4>Mods</h4>
-          <p>
-            {custom
-              ? 'One custom rule is active.'
-              : 'Browse community mods or make one with your own AI agent.'}
-          </p>
-          <button onclick={() => raise('mods')}>Mod library ↗</button>
-          <button onclick={() => raise('studio')}>Quick rule ↗</button>
-        </div>
+            </div>
+          {/if}
+        {/each}
       {:else}
         <div class="surfaceSheet">
           <h4>Block explorer</h4>
