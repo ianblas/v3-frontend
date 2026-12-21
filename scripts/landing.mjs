@@ -131,6 +131,6 @@ export function landing(path) {
       <button class="menu" aria-controls="launch-nav" aria-label="Menu" aria-expanded="false">${icon('M3 6h18M3 12h18M3 18h18')}</button>
     </div></header>
     <main>${content}</main>
-    <footer class="wrap">${logo}<div><a href="/d/media">Media</a><a href="/versions">Other versions</a><a href="https://github.com/txstreet/v3-frontend/issues/new">Report a bug ${external}</a><a href="https://x.com/txstreetCom">X ${external}</a></div></footer>
+    <footer class="wrap">${logo}<div><a href="/d/media">Media</a><a href="/versions">Other versions</a><a href="https://x.com/txstreetCom">X ${external}</a></div></footer>
     </div>`
 }

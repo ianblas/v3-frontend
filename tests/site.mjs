@@ -160,11 +160,15 @@ test('missing pages offer recovery and custom street and record paths keep the r
     assert.ok(!siteMeta(path).missing)
 })
 
-test('landing guide links to search, disabled-mod recovery and public support', () => {
+test('landing guide links to search and disabled-mod recovery', () => {
   const home = html('/')
   const guide = home.split('id="help-title"')[1].split('</section>')[0]
   assert.match(guide, /href="\/explorer"/)
   assert.match(guide, /href="\/mods\?mods=off"/)
-  assert.match(home, /href="https:\/\/github.com\/txstreet\/v3-frontend\/issues\/new"/)
+  for (const path of ['/', '/versions', '/d/media']) {
+    const footer = html(path).split('<footer')[1].split('</footer>')[0]
+    assert.doesNotMatch(footer, /Report a bug|issues\/new/i)
+    assert.match(footer, /x.com\/txstreetCom/)
+  }
   assert.match(home, /aria-label="Launch visualizer"/)
 })
