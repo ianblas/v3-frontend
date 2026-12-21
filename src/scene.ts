@@ -17,7 +17,7 @@ import { entryDistance, bayPitch, depotLimit, handoff, historyProgress } from '.
 import { gaits } from './passengerV3.mjs'
 import { focusColor, filterColor, followColor, isFollowed } from './highlights.mjs'
 import { borderScale } from './outlines'
-import { marketExitX, threshold, curbX } from './streetLayout.mjs'
+import { lightOffset, marketExitX, threshold, curbX } from './streetLayout.mjs'
 import { marketSigns } from './marketSigns'
 import { transactionScale } from './encoding.mjs'
 import { waitingLabel } from './gasEstimate.mjs'
@@ -342,7 +342,7 @@ function streetLayer(
     crowd.addChild(body)
     const shade = new Sprite(sheet.shoe)
     shade.anchor.set(0.5)
-    shade.position.set(3, 18)
+    shade.position.set(lightOffset(mirrored, 3), 18)
     shade.width = 25
     shade.height = 7
     shade.tint = 0x352017
@@ -852,7 +852,7 @@ function streetLayer(
             BUS_X + spot.x,
             y + spot.y,
             Math.min(spot.diameter, 34),
-            'Included · #' + live.block.height,
+            'Confirmed · #' + live.block.height,
             true,
           )
       }
@@ -1044,7 +1044,7 @@ function streetLayer(
         transfer.x,
         transfer.y,
         transfer.size,
-        transfer.to === -1 ? 'Included · #' + live?.block.height : 'Changing position',
+        transfer.to === -1 ? 'Confirmed · #' + live?.block.height : 'Changing position',
       )
     const under =
       cursor && !preview && !controls.linkHot && !hovered
@@ -1234,7 +1234,7 @@ function streetLayer(
           i < POOL || i >= 3 * POOL
             ? 'Pending · Sidewalk'
             : i < 2 * POOL
-              ? 'Included · #' + live?.block.height
+              ? 'Confirmed · #' + live?.block.height
               : live
                 ? 'Pending · #' + (live.block.height + (activeBus ?? 0) + 1).toLocaleString()
                 : 'Pending'
@@ -1262,7 +1262,7 @@ function streetLayer(
             : i >= POOL && i < 2 * POOL
               ? stream.atConfirmation(i)
                 ? 'Boarding at confirmation'
-                : 'Included in block'
+                : 'Confirmed in block'
               : chain === 'eth'
                 ? 'Pending · ' + waitingLabel(r)
                 : chain === 'btc' && 'vsize' in r

@@ -3,12 +3,13 @@
   import { relayBase } from './relayBase.mjs'
   import { coinColor } from './streetPaint.mjs'
   import { tick } from 'svelte'
-  import { projectInfo } from './venues.mjs'
+  import { running } from './mods/store'
+  import { projectInfo, venues } from './venues.mjs'
   import { registry } from './contracts'
   import type { Chain } from './features'
   import { short, type Block } from './live'
   import type { Pool } from './mempool'
-  import { localMatches, hashFor, isRequestedBlock } from './search.mjs'
+  import { shopMatches, localMatches, hashFor, isRequestedBlock } from './search.mjs'
   import ProjectLogo from './ProjectLogo.svelte'
   type Result = {
     chain: Chain
@@ -28,6 +29,7 @@
     inspectBlock,
     inspectAddress,
     inspectProject,
+    inspectShop,
     browseProjects,
   }: {
     chains: Chain[]
@@ -38,6 +40,7 @@
     source?: string
     inspectTx: (chain: Chain, id: string, block?: Block) => void
     inspectBlock: (chain: Chain, b: Block) => void
+    inspectShop: (chain: string, id: string) => void
     browseProjects: () => void
     inspectProject: (address: string) => void
     inspectAddress: (chain: Chain, address: string) => void
@@ -62,8 +65,28 @@
           .sort((a, b) => Number(!!b.block) - Number(!!a.block))
       : [],
   )
-  const rows = $derived([
+  const shops = $derived.by(() => {
+    if (!opened || !text) return []
+    const builtins = networks
+      .filter((c) => c !== 'eth')
+      .map((symbol) => ({
+        symbol,
+        name: names[symbol],
+        shops: venues[symbol],
+      }))
+    const extra =
+      scope === 'all'
+        ? $running.flatMap((m) =>
+            m.manifest.network && m.hooks.fetchStreet ? [m.manifest.network] : [],
+          )
+        : []
+    return shopMatches(text, [...builtins, ...extra])
+  })
+  type ShopHit = { kind: 'shop'; name: string; id: string; chain: string; note: string }
+  const rows = $derived<(Result | ShopHit)[]>([
+    ...shops.filter((s) => s.rank === 3),
     ...local,
+    ...shops.filter((s) => s.rank !== 3),
     ...resolved.filter(
       (x) => !local.some((y) => x.chain === y.chain && x.id === y.id && x.kind === y.kind),
     ),
@@ -159,8 +182,13 @@
     if (!resolved.length)
       message = 'No provider returned this hash. Check the network and ID or try again later.'
   }
-  async function choose(item: Result) {
+  async function choose(item: Result | ShopHit) {
     if (busy) return
+    if (item.kind === 'shop') {
+      close()
+      inspectShop(item.chain, item.id)
+      return
+    }
     const { chain, id, kind } = item
     let b = item.block
     if (kind === 'block' && !b) {
@@ -209,7 +237,8 @@
       )
     }
   }
-  function label(item: Result) {
+  function label(item: Result | ShopHit) {
+    if (item.kind === 'shop') return item.name
     if (item.kind === 'block' && !item.block && hashFor(item.chain, item.id)) return 'Block'
     if (item.kind === 'block')
       return 'Block #' + (item.block?.height ?? Number(item.id)).toLocaleString('en-US')
@@ -341,14 +370,18 @@
                   address={item.id}
                   size={30}
                 />
+              {:else if item.kind === 'shop' && !Object.hasOwn(venues, item.chain)}
+                <b class="arrow">⌂</b>
               {:else}<img
-                  style:background={coinColor[item.chain]}
+                  style:background={coinColor[item.chain as Chain]}
                   src={'/art/' + item.chain + '.png'}
                   alt=""
                 />{/if}
               <span>
                 {label(item)}<small>
-                  {item.note}{item.kind === 'project' || (item.kind === 'block' && !item.block)
+                  {item.note}{item.kind === 'shop' ||
+                  item.kind === 'project' ||
+                  (item.kind === 'block' && !item.block)
                     ? ''
                     : ' · ' + short(item.id)}
                 </small>

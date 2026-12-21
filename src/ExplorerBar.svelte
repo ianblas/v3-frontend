@@ -40,6 +40,12 @@
       inspectTx={(c, id) => location.assign(sharePath(c, 'tx', id))}
       inspectAddress={(c, id) => location.assign(sharePath(c, 'address', id))}
       inspectBlock={(c, b) => location.assign(sharePath(c, 'block', b.id))}
+      inspectShop={(symbol, id) =>
+        location.assign(
+          Object.hasOwn(names, symbol)
+            ? '/explorer#' + symbol + '/activity/' + encodeURIComponent(id)
+            : '/v/' + symbol + '?shop=' + encodeURIComponent(id),
+        )}
       inspectProject={(address) => location.assign('/explorer#eth/projects/' + address)}
       browseProjects={() => location.assign('/explorer#eth/projects')}
     />

@@ -1,6 +1,8 @@
 // Horizontal street coordinates before mirroring. Door, aisle and movement
 // all use the same units, regardless of device pixel ratio.
 // Keep the artwork at full scale and give the recovered margins to the queue.
+// A single light source above the screen's left edge, even in mirrored lanes.
+export const lightOffset = (mirrored, x) => (mirrored ? -x : x)
 export const marketLotEnd = 130
 export const marketEdge = marketLotEnd - 18
 export const marketExitX = marketEdge + 8

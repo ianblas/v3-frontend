@@ -114,7 +114,7 @@
       {#each included.slice(0, limit) as { block, tx } (tx.id)}
         <button class="row edgeRow" onclick={() => confirmed(block, tx.id)}>
           <span>{describe(tx, $registry)}<small>{short(tx.id)}</small></span><span>
-            #{block.height.toLocaleString()}<small>{tx.execution || 'Included'}</small>
+            #{block.height.toLocaleString()}<small>{tx.execution || 'Confirmed'}</small>
           </span>
         </button>
       {:else}<p>No direct calls in recent blocks.</p>{/each}

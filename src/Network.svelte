@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clock } from './clock.mjs'
   import DataToggle from './DataToggle.svelte'
   import { relayBase } from './relayBase.mjs'
   import { modStats } from './mods/stats.mjs'
@@ -16,6 +17,7 @@
     pins,
     median,
     observedStats,
+    seedThroughput,
     pendingRate,
   } from './networkStats.mjs'
   import { nextBase } from './projections.mjs'
@@ -32,13 +34,11 @@
     inspect = () => {},
     recent,
     explore,
-    pending,
     backlog,
     marketSupported,
     processorHistory = true,
     estimated,
     register = () => () => {},
-    viewing,
     inlinePage,
     detach = () => {},
     feed,
@@ -52,13 +52,11 @@
     inspect?: (id: string, block?: Block) => void
     recent: Block[]
     explore: (b: Block) => void
-    pending: () => void
     backlog?: number
     processorHistory?: boolean
     marketSupported: boolean
     estimated?: boolean
     register?: (panel: import('svelte').Snippet<[string, boolean]>) => () => void
-    viewing: boolean
     inlinePage?: string
     detach?: (section: string) => void
     feed: string
@@ -170,27 +168,15 @@
   const eth = $derived(chain === 'eth')
   const customStats = $derived($modStats.filter((item) => item.chain === chain))
   const rates = $derived(block.rows.map((t) => t.fee).filter(Number.isFinite))
+  const now = $derived($clock)
+  let seed = $state.raw<Awaited<ReturnType<typeof historySeries>>>()
   const history = $derived(observedStats(recent, cache[chain]))
+  const confirmedTPS = $derived(
+    block.confirmedTPS ?? history.tps ?? seedThroughput(seed, block, now),
+  )
   const number = (v: number | null | undefined, suffix = '') =>
     v == null ? '—' : v.toLocaleString(undefined, { maximumFractionDigits: 2 }) + suffix
   let quote = $state<Quote>()
-  let now = $state(Date.now())
-  $effect(() => {
-    const wanted = preferences.bar
-    const statsOpen = viewing || (expanded && tab === 'Stats')
-    if (
-      !statsOpen &&
-      !wanted.includes('arrivals') &&
-      !wanted.includes('age') &&
-      !wanted.some((id) => id.startsWith('usd'))
-    )
-      return
-    now = Date.now()
-    const timer = setInterval(() => (now = Date.now()), 1000)
-    return () => {
-      clearInterval(timer)
-    }
-  })
   const usd = new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: 'USD',
@@ -204,12 +190,7 @@
       quote = undefined
       return
     }
-    const unsubscribe = quotes.subscribe((data) => (quote = data[chain]))
-    const timer = setInterval(() => (now = Date.now()), 15000)
-    return () => {
-      unsubscribe()
-      clearInterval(timer)
-    }
+    return quotes.subscribe((data) => (quote = data[chain]))
   })
   $effect(() => {
     const value = stats && now - stats.at < 90000 ? stats.rate : undefined
@@ -310,7 +291,7 @@
       }
     }
     group = 'Recent · ' + history.count + ' linked block' + (history.count === 1 ? '' : 's')
-    num('tps', 'Confirmed TPS', history.tps)
+    num('tps', 'Confirmed TPS', confirmedTPS)
     num('interval', 'Median interval', history.interval, ' s')
     num('typical', 'Median tx/block', history.tx)
     num('usage', eth ? 'Median gas' : 'Median weight', history.used)
@@ -346,7 +327,9 @@
     return ids.flatMap((id) => metrics.filter((m) => m.id === id))
   }
   const bar = $derived(selected(preferences.bar.filter((id) => id !== 'fee')))
-  const capacity = $derived(Math.max(1, Math.floor((width - 26) / (width < 265 ? 86 : 100))))
+  const capacity = $derived(
+    Math.max(1, Math.min(2, Math.floor((width - 26) / (width < 265 ? 86 : 100)))),
+  )
   const pages = $derived(Math.ceil(bar.length / capacity))
   const index = $derived(page % Math.max(1, pages))
   const first = $derived(Math.max(0, Math.min(index * capacity, bar.length - capacity)))
@@ -363,9 +346,11 @@
     page = removing ? 0 : Math.max(0, pages - 1)
   }
   const metricKey = (label: string) =>
-    label === 'Transactions'
-      ? 'Block_transactions'
-      : label.replaceAll(' ', '_').replaceAll('/', '~')
+    label === 'Limited'
+      ? 'Pending'
+      : label === 'Transactions'
+        ? 'Block_transactions'
+        : label.replaceAll(' ', '_').replaceAll('/', '~')
   let storedKeys = $state.raw<string[]>([])
   type Point = { at: number; n: number; text: string }
   let series = $state.raw<Record<string, Point[]>>({})
@@ -376,10 +361,12 @@
     const stop = new AbortController()
     const data: Record<string, Point[]> = {}
     series = {}
+    seed = undefined
     if (processorHistory)
       void historySeries(chainID, '15m', stop.signal)
         .then((saved) => {
           if (stop.signal.aborted) return
+          seed = saved
           for (const [id, rows] of Object.entries(saved)) {
             const live = data[id] ?? []
             data[id] = [
@@ -395,7 +382,6 @@
     function sample() {
       if (feed !== source) return
       const at = Date.now()
-      now = at
       for (const id in data) data[id] = data[id].filter((p) => at - p.at < 900000)
       for (const item of metrics) {
         if (item.n == null || !Number.isFinite(item.n)) continue
@@ -430,8 +416,7 @@
               new Date(pool.at).toLocaleTimeString()
             : unavailable
           : item.label + ' · ' + item.value}
-        disabled={item.id === 'pending' && !pool}
-        onclick={item.id === 'pending' ? pending : () => detach(metricKey(item.label))}
+        onclick={() => detach(metricKey(item.label))}
       >
         {#if item.n != null}<StatChart
             mini
@@ -444,7 +429,9 @@
             ? 'Reconnecting'
             : item.id === 'pending' && !pool
               ? 'Blocks only'
-              : item.label}{item.id === 'load'
+              : item.id === 'tps'
+                ? 'TPS'
+                : item.label}{item.id === 'load'
             ? ' · ' + (block.limit ? Math.round((100 * block.used) / block.limit) + '%' : '—')
             : ''}
         </small>
@@ -628,7 +615,10 @@
         New pending/s counts new IDs seen on this feed over up to 60 seconds. Confirmed TPS uses
         linked blocks.
       </p>
-      {#if history.count < 2}<p>Waiting for linked blocks to measure throughput and time.</p>{/if}
+      {#if history.count < 2}<p>
+          Waiting for linked blocks to measure {confirmedTPS == null ? 'throughput and ' : ''}block
+          intervals.
+        </p>{/if}
     {/if}
   </div>
 {/snippet}

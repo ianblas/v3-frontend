@@ -26,7 +26,8 @@
   const explorer = $derived(chain === 'arb' ? 'https://arbiscan.io/' : 'https://basescan.org/')
   let readings = $state.raw<Reading[]>(stops.map(() => ({ block: null, error: false })))
   let recent = $state.raw<Block[]>([])
-  let now = $state(Date.now())
+  import { clock } from './clock.mjs'
+  const now = $derived($clock)
   let failed = $state(false)
   const platforms = $derived(stops.map((stop, i) => ({ stop, ...readings[i] })))
   const latest = $derived(readings[0].block)
@@ -59,7 +60,6 @@
     })
   }
   onMount(() => {
-    const timer = setInterval(() => (now = Date.now()), 1000)
     const stop = observeCheckpoints(chain, (i, value) => {
       readings = readings.map((v, j) => (i === j ? value : v))
       const b = value.block
@@ -68,7 +68,6 @@
     })
     return () => {
       stop()
-      clearInterval(timer)
     }
   })
   function mount(host: HTMLElement) {

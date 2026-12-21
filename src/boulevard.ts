@@ -3,7 +3,7 @@ import type { Skin } from './mods/sdk'
 import { shopWindows } from './shopWindows'
 import { hoverColor } from './highlights.mjs'
 import { busPaint, pavement, streetPaint } from './streetPaint.mjs'
-import { laneEdge, marketExitX, rearDoorY, doorHalfSpan } from './streetLayout.mjs'
+import { lightOffset, laneEdge, marketExitX, rearDoorY, doorHalfSpan } from './streetLayout.mjs'
 import { Container, FillGradient, Graphics, Sprite, Text, TilingSprite, Texture } from 'pixi.js'
 import { courtyard, streetTile, tileLeft, tileWidth, type Theme } from './boulevardArt'
 import { marketLayout, marketIndex, facadeScale, confirmedHouseFilter } from './market.mjs'
@@ -140,9 +140,21 @@ export function district(
   const sceneryOpacity = theme === 'Default' ? 0.3 : 0.46
   const offsetLot = chain === 'eth' ? 0 : chain === 'btc' ? 5 : 9
   const lot = (i: number) => courtyard(theme, (((i + offsetLot) % 12) + 12) % 12)
+  function landscape(
+    container: Container,
+    texture: Texture,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+  ) {
+    const prop = picture(container, texture, x, y, w, h)
+    prop.scale.x = lightOffset(mirrored, prop.scale.x)
+    return prop
+  }
   for (let i = shops.length; i % layout.columns; i++) {
     const d = layout.door(i)
-    picture(parent, lot(i), d.x, layout.rowY(i) - 40, pitch - 2, 100).alpha = sceneryOpacity
+    landscape(parent, lot(i), d.x, layout.rowY(i) - 40, pitch - 2, 100).alpha = sceneryOpacity
   }
   parent.addChild(marketPaths(layout, shops.length, theme))
   const openings = new Float32Array(shops.length)
@@ -263,17 +275,17 @@ export function district(
     for (let col = 0; col < layout.columns; col++) {
       const x = layout.door(col).x
       if (theme !== 'Default' || (variant + col) % 3 !== 0)
-        picture(park, lot(variant * 7 + col), x, 57, pitch, 100)
+        landscape(park, lot(variant * 7 + col), x, 57, pitch, 100)
       if (theme !== 'Default' || (variant + col) % 3 !== 1)
-        picture(park, lot(variant * 7 + col + 5), x, 161, pitch, 100)
+        landscape(park, lot(variant * 7 + col + 5), x, 161, pitch, 100)
     }
     for (let row = 0; row < 2; row++) {
       const y = 57 + row * 104
       let garden = variant * 7 + row * 5 + 2
       for (let x = layout.edge - 56; x > left - 56; x -= 112)
-        picture(group, lot(garden++), x, y, 112, 100)
+        landscape(group, lot(garden++), x, y, 112, 100)
       for (let x = laneEdge + 74; x < right + 56; x += 112)
-        picture(group, lot(garden++), x, y, 112, 100)
+        landscape(group, lot(garden++), x, y, 112, 100)
     }
     return group
   }
@@ -472,7 +484,9 @@ export function boulevardBus(
   parent.addChild(body)
   const shadow = new Graphics()
   if (!matrix) {
-    shadow.roundRect(-48, 0, 106, 294, 10).fill({ color: 0x15121e, alpha: 0.38 })
+    shadow
+      .roundRect(-53 + lightOffset(mirrored, 5), 0, 106, 294, 10)
+      .fill({ color: 0x15121e, alpha: 0.38 })
     body.addChild(shadow)
   }
   const glow = new Graphics()

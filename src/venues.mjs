@@ -16,6 +16,7 @@ export const venues = {
     {
       id: 'inscription',
       name: 'Inscriptions',
+      aliases: ['Ordinals'],
       color: 0xb15833,
       icon: '▤',
       note: 'Transactions with an inscription pattern in witness data.',
@@ -32,6 +33,7 @@ export const venues = {
     {
       id: 'litecoin-space',
       name: 'LTC Space',
+      aliases: ['Litecoin Space'],
       color: 0x3278bf,
       icon: '▥',
       site: 'https://litecoinspace.org/',

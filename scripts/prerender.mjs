@@ -4,7 +4,7 @@ import { dirname } from 'node:path'
 import { render, sitemap, robots, redirects } from './site.mjs'
 import { pages } from '../src/site/metadata.mjs'
 const template = readFileSync('dist/index.html', 'utf8')
-for (const path of [...Object.keys(pages), '/record']) {
+for (const path of [...Object.keys(pages), '/record', '/404']) {
   const file = path === '/' ? 'dist/index.html' : 'dist' + path + '.html'
   mkdirSync(dirname(file), { recursive: true })
   const html = render(template, path)

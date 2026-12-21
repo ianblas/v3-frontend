@@ -5,6 +5,7 @@ import type { Running, StreetRow, StreetSnapshot } from './sdk'
 import type { Network } from './types'
 
 export type StreetFeed = {
+  samples?: { at: number; pending?: number; tps?: number }[]
   archive: Block[]
   live?: Traffic
   stats?: StreetSnapshot['stats']
@@ -199,6 +200,7 @@ export function snapshot(
 export function observeStreet(mod: Running, publish: (state: StreetFeed) => void, seat = seating) {
   const network = mod.manifest.network!
   let archive: Block[] = []
+  let samples: NonNullable<StreetFeed['samples']> = []
   let stopped = false
   let timer: ReturnType<typeof setTimeout>
   let controller: AbortController
@@ -215,6 +217,17 @@ export function observeStreet(mod: Running, publish: (state: StreetFeed) => void
       signal.throwIfAborted()
       const feed = snapshot(network, data, archive, Date.now(), seat)
       archive = feed.archive
+      const elapsed = archive[0].timestamp - archive[archive.length - 1].timestamp
+      const tps =
+        elapsed > 0
+          ? archive.slice(0, -1).reduce((n, b) => n + b.rows.length, 0) / elapsed
+          : undefined
+      const at = Date.now()
+      samples = [
+        ...samples.filter((s) => at - s.at < 900000).slice(-179),
+        { at, tps, pending: feed.live?.pool.ids.length },
+      ]
+      feed.samples = samples
       publish(feed)
     } catch (e) {
       if (!stopped)

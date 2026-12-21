@@ -902,6 +902,18 @@
       }
     })
   })
+  // A custom network may finish loading after navigation from the explorer.
+  $effect(() => {
+    const url = new URL(location.href)
+    const symbol = url.pathname.split('/')[2]
+    const shop = url.searchParams.get('shop')
+    if (!shop || !Object.hasOwn(coins, symbol)) return
+    const network = coins[symbol]
+    if (!(network.shops ?? [{ id: 'network' }]).some((s) => s.id === shop)) return
+    url.searchParams.delete('shop')
+    history.replaceState(history.state, '', url)
+    untrack(() => inspectCoin(symbol, 'shop/' + shop))
+  })
   const subscriptions = new Map<string, { stop: () => void; read: unknown; prefs: string }>()
   $effect(() => {
     const wanted = new Set<string>(visible)
@@ -1207,7 +1219,6 @@
         feeReadings[c] = value
         estimates[c] = estimate
       }}
-      pending={() => pending(c)}
       processorHistory={c !== 'eth' || (source?.id === 'publicnode' && !source.relay)}
       backlog={streets[c]?.backlog}
       {marketSupported}
@@ -1220,7 +1231,6 @@
           if (panels[c] === panel) delete panels[c]
         }
       }}
-      viewing={Object.keys(views).some((k) => k.startsWith(c + ':data:'))}
       detach={(section) => openData(c, section)}
       block={current[c]}
       pool={pools[c]}
@@ -1260,6 +1270,12 @@
       {chains}
       {names}
       blocks={historyByChain}
+      inspectShop={(symbol, id) => {
+        if (Object.hasOwn(coins, symbol)) return inspectCoin(symbol, 'shop/' + id)
+        const chain = symbol as Chain
+        if (venues[chain]?.some((v) => v.id === id))
+          display({ chain, block: current[chain] ?? null, house: id, initial: '', tab: '' })
+      }}
       browseProjects={() => open('eth', 'house:directory')}
       inspectProject={(address) =>
         display({ chain: 'eth', block: current.eth ?? null, house: address, initial: '', tab: '' })}

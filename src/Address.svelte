@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clock } from './clock.mjs'
   import { explorer, recordLink, useTxStreet } from './explorerPreference.mjs'
   import { relayBase } from './relayBase.mjs'
   import { refreshWhileVisible } from './refresh'
@@ -224,13 +225,7 @@
   const hasTimes = $derived(activity.some((t) => t.timestamp))
   const hasFees = $derived(activity.some((t) => t.paid != null))
   const hasMethods = $derived(eth && activity.some((t) => t.selector))
-  let now = $state(Date.now())
-  $effect(() => {
-    if (!visible || !hasTimes) return
-    now = Date.now()
-    const id = setInterval(() => (now = Date.now()), 10000)
-    return () => clearInterval(id)
-  })
+  const now = $derived(visible && hasTimes ? $clock : 0)
   function method(t: Row) {
     if (!t.to) return 'Contract creation'
     if (t.selector === 'empty') return 'Transfer'
@@ -484,7 +479,7 @@
                       failed: t.execution === 'Reverted',
                     }}
                   >
-                    {t.height == null ? 'Pending' : t.execution || 'Included'}
+                    {t.height == null ? 'Pending' : t.execution || 'Confirmed'}
                   </span>
                 </td>
               </tr>

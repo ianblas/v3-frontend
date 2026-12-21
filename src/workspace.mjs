@@ -61,7 +61,7 @@ export function loadWorkspace(read = () => localStorage.getItem(workspaceKey)) {
         const target = windowTarget(key)
         if (
           !['settings', 'mods'].includes(key) &&
-          !/^network:[a-z][a-z0-9]{1,9}(?:~(?:height\/\d{1,16}|tx\/(?:[A-Za-z0-9._-]|%3A){1,160}|shop\/[a-z][a-z0-9-]{0,39}|data\/(?:Stats|Blocks|Transactions)))?$/.test(
+          !/^network:[a-z][a-z0-9]{1,9}(?:~(?:height\/\d{1,16}|tx\/(?:[A-Za-z0-9._-]|%3A){1,160}|shop\/[a-z][a-z0-9-]{0,39}|data\/(?:Stats|Blocks|Transactions|TPS|Pending)))?$/.test(
             key,
           ) &&
           !/^tool:[a-z][a-z0-9-]{0,39}$/.test(key) &&

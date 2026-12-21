@@ -293,7 +293,7 @@
       {/if}
       {#if next && landed !== null}
         <button class="found compare" onclick={() => inspectBlock(next!, '')}>
-          {landed.toLocaleString()} of {roster.length.toLocaleString()} included in #{next.height.toLocaleString()}
+          {landed.toLocaleString()} of {roster.length.toLocaleString()} confirmed in #{next.height.toLocaleString()}
           ↗
           <small>
             {next.rows.length.toLocaleString()} in the block · {(

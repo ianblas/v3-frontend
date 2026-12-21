@@ -147,3 +147,16 @@ test('only the launcher offers optional silent playback and a static fallback', 
   assert(home.includes('Play street preview') && home.includes('/site/street.webp'))
   assert(!html('/explorer').includes('/site/street.mp4'))
 })
+
+test('missing pages offer recovery and custom street and record paths keep the router', () => {
+  for (const path of Object.keys(pages).filter((p) => p.startsWith('/v/'))) {
+    const rule = redirects.indexOf(path + ' ' + path + ' 200')
+    assert.ok(rule >= 0 && rule < redirects.indexOf('/v/:street /record 200'))
+  }
+  assert.match(html('/404'), /Page not found/)
+  assert.match(html('/404'), /noindex,follow/)
+  assert.match(html('/404'), /href="\/v\/eth-btc"/)
+  assert.equal(siteMeta('/missing-page').missing, true)
+  for (const path of ['/v/abc', '/v/abc-eth', '/record', '/eth/block/100', '/mods'])
+    assert.ok(!siteMeta(path).missing)
+})

@@ -62,7 +62,11 @@ test('project name searches lead with one group and retain the contracts', () =>
     ['address'],
   )
   assert.equal(search('uniswap', 'btc').length, 0)
-  assert.ok(!search('usdc').some((r) => r.kind === 'project'))
+  const token = search('usdc')
+  assert.equal(token[0].kind, 'project')
+  assert.equal(token[0].note, 'Project · 1 address')
+  assert.equal(token[1].kind, 'address')
+  assert.equal(search(token[0].id)[0].kind, 'address')
 })
 test('contract names, prefixes and exact addresses link back to their reviewed parent', () => {
   for (const query of [
@@ -91,4 +95,42 @@ test('explorer project links are confined to Ethereum and survive reloads', () =
     '#eth/projects/bad',
   ])
     assert.equal(explorerRoute(hash).page, 'overview')
+})
+
+import { shopMatches } from '../src/search.mjs'
+import { venues } from '../src/venues.mjs'
+test('search follows the chain shop lists including aliases and mod networks', () => {
+  const builtins = ['btc', 'ltc'].map((symbol) => ({
+    symbol,
+    name: symbol === 'btc' ? 'Bitcoin' : 'Litecoin',
+    shops: venues[symbol],
+  }))
+  const mod = {
+    symbol: 'foo',
+    name: 'FooCoin',
+    shops: [
+      { name: 'Moon Cafe', id: 'moon' },
+      { name: 'Taproot', id: 'tree' },
+    ],
+  }
+  for (const [query, chain, id] of [
+    ['op return', 'btc', 'op-return'],
+    ['BTC OP_RETURN', 'btc', 'op-return'],
+    ['taproot', 'btc', 'taproot'],
+    ['ordinal', 'btc', 'inscription'],
+    ['Inscription', 'btc', 'inscription'],
+    ['Litecoin Space', 'ltc', 'litecoin-space'],
+    ['ltcspace', 'ltc', 'litecoin-space'],
+    ['moon caf', 'foo', 'moon'],
+    ['FooCoin Moon', 'foo', 'moon'],
+  ]) {
+    const match = shopMatches(query, [...builtins, mod])[0]
+    assert.equal(match.chain, chain)
+    assert.equal(match.id, id)
+    if (chain !== 'foo') assert.equal(explorerRoute('#' + chain + '/activity/' + id).shop, id)
+  }
+  assert.equal(shopMatches('taproot', [...builtins, mod]).length, 2)
+  assert.equal(shopMatches('moon', builtins).length, 0)
+  assert.equal(explorerRoute('#ltc/activity/taproot').shop, undefined)
+  assert.equal(explorerRoute('#btc/activity/taproot/extra').shop, undefined)
 })

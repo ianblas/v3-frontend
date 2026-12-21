@@ -348,7 +348,7 @@
             {confirmed
               ? tx?.execution === 'Reverted'
                 ? '× Reverted'
-                : '✓ ' + (tx?.execution || 'Included')
+                : '✓ ' + (tx?.execution || 'Confirmed')
               : result
                 ? 'Pending at source'
                 : tx

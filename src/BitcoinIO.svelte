@@ -43,7 +43,7 @@
     <div>
       Fee rate <b>{Number((fee / vsize).toPrecision(4))} {chain === 'ltc' ? 'lit' : 'sat'}/vB</b>
     </div>
-    {#if height}<div>Included in block <b>#{height}</b></div>{/if}
+    {#if height}<div>Confirmed in block <b>#{height}</b></div>{/if}
   {/if}
   {#each groups as rows, i}
     <h4>{i ? 'Outputs' : 'Inputs'} · {rows.length}</h4>

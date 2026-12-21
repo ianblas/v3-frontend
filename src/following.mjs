@@ -38,7 +38,7 @@ export function watchItems(ids, pool, buses, blocks, receipts) {
     const status = address
       ? 'Address'
       : block
-        ? 'Included #' + block.height.toLocaleString('en-US')
+        ? 'Confirmed #' + block.height.toLocaleString('en-US')
         : pending.has(id)
           ? slot && blocks.length
             ? 'Pending #' + (blocks[0].height + slot).toLocaleString('en-US')

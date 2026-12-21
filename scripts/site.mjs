@@ -56,7 +56,7 @@ export function render(template, path) {
     ${splash ? '<link rel="stylesheet" href="/site/boarding.css">' : ''}
     ${home ? '<link href="/site/launcher.css" rel="stylesheet" id="launcher-style">' : ''}
   `
-  const intro = `<main id="intro" style="max-width:640px;margin:10vh auto;padding:20px;font:16px/1.6 system-ui"><h1>${title.split(' | ')[0]}</h1><p>${desc}</p><noscript>Enable JavaScript to explore the live data. <a href="/">TxStreet home</a></noscript></main>`
+  const intro = `<main id="intro" style="max-width:640px;margin:10vh auto;padding:20px;font:16px/1.6 system-ui"><h1>${title.split(' | ')[0]}</h1><p>${desc}</p>${meta.missing ? '<a href="/">TxStreet home</a> · <a href="/v/eth-btc">Open visualizer</a>' : ''}<noscript>Enable JavaScript to explore the live data. <a href="/">TxStreet home</a></noscript></main>`
   return template
     .replace('</head>', head + '</head>')
     .replace('<div id="app"></div>', () => `${splash}<div id="app">${home || intro}</div>`)
@@ -80,5 +80,9 @@ export const redirects =
     '/creator/COMPATIBILITY.md /AGENTS.md 301',
     '/d/fork /mods?tab=create 301',
     '/v ' + defaultStreet + ' 302',
+    ...Object.keys(pages)
+      .filter((p) => p.startsWith('/v/'))
+      .map((p) => p + ' ' + p + ' 200'),
+    '/v/:street /record 200',
     ...['tx', 'block', 'address'].map((kind) => '/:chain/' + kind + '/* /record 200'),
   ].join('\n') + '\n'

@@ -182,14 +182,14 @@
           Status
         </dt>
         <dd class="inline">
-          <span class="pill ok">✓ Included</span>{#if confirmations}<span class="pill">
+          <span class="pill ok">✓ Confirmed</span>{#if confirmations}<span class="pill">
               {confirmations.toLocaleString()}
               {confirmations === 1 ? 'Confirmation' : 'Confirmations'}
             </span>{/if}
         </dd>
         <dt title="Time recorded in this block.">Timestamp</dt>
         <dd><RecordTime seconds={block.timestamp} /></dd>
-        <dt title="The transactions included in this block.">Transactions</dt>
+        <dt title="The transactions confirmed in this block.">Transactions</dt>
         <dd class="inline">
           <button
             class="textLink"

@@ -291,7 +291,7 @@
       {match ? matches.length.toLocaleString() + ' matches · ' : ''}{missing
         ? missing.has(tx.id)
           ? 'Not in next block'
-          : 'Included in next block'
+          : 'Confirmed in next block'
         : 'Hover to trace · Select to inspect · Drag when zoomed'}
     </div>
   {:else}<p>No matching transactions</p>{/if}

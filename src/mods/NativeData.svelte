@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte'
+  import StatChart from '../StatChart.svelte'
   import DataToggle from '../DataToggle.svelte'
   import PassengerCard from '../PassengerCard.svelte'
   import BusInterior from '../BusInterior.svelte'
@@ -39,6 +40,9 @@
   let filter = $state('')
   let count = $state(80)
   let view = $state({ x: 0, y: 0, z: 1 })
+  const tps = $derived(feed?.samples?.at(-1)?.tps)
+  const number = (value?: number) =>
+    value?.toLocaleString(undefined, { maximumFractionDigits: 2 }) ?? '—'
   const section = $derived(target ? id : tab)
   const block = $derived(
     kind === 'height'
@@ -93,10 +97,10 @@
   }}
 />
 {#if !target}
-  <button class="reading meter" disabled={!head} onclick={() => height(head.height)}>
-    <small>Block</small><b>{head ? '#' + head.height.toLocaleString() : '—'}</b>
+  <button class="reading meter" onclick={() => show('data/TPS')}>
+    <small>TPS</small><b>{number(tps)}</b>
   </button>
-  <button class="reading inventory" onclick={() => show('data/Transactions')}>
+  <button class="reading inventory" onclick={() => show('data/Pending')}>
     <small>{pool ? 'Pending' : status}</small><b>{pool?.ids.length.toLocaleString() ?? '—'}</b>
   </button>
   <div class="tools" bind:this={root}>
@@ -171,6 +175,17 @@
 {#snippet content()}
   <div class="surfaceSheet">
     {#if !head}<p role="status">{status}</p>
+    {:else if kind === 'data' && (section === 'TPS' || section === 'Pending')}
+      {const field = $derived(section === 'TPS' ? 'tps' : 'pending')}
+      <StatChart
+        label={section}
+        value={number(feed?.samples?.at(-1)?.[field])}
+        gap={Math.max(12000, (network.pollMs ?? 5000) * 2.5)}
+        points={(feed?.samples ?? []).flatMap((s) => {
+          const n = s[field]
+          return n == null ? [] : [{ at: s.at, n, text: number(n) }]
+        })}
+      />
     {:else if kind === 'tx'}
       <PassengerCard {chain} {network} {id} {tx} watch={[]} visible={true} />
       {@render stat('ID', id)}
@@ -245,6 +260,7 @@
         'Block usage',
         head.used.toLocaleString() + ' / ' + head.limit.toLocaleString() + ' ' + sizeUnit,
       )}
+      {@render stat('Confirmed TPS', number(tps))}
       {@render stat('Pending', pool?.rows.length ?? 'Unavailable')}
       {#if feed?.rate}{@render stat('Next block median', feed.rate)}{/if}
       {#each Object.entries(feed?.stats ?? {}) as [k, v]}{@render stat(k, v)}{/each}

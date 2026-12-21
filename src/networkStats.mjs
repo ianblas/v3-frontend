@@ -20,8 +20,28 @@ export function observedStats(recent, cache) {
   }
 }
 
+// Seed the first reading from the already requested processor chart, never
+// from a stale height or a point copied into the local chart sampler.
+export function seedThroughput(series, block, now) {
+  const rate = series?.tps?.at(-1)
+  const height = series?.height?.at(-1)
+  const count = series?.tx?.at(-1)
+  if (
+    !rate ||
+    rate.at !== height?.at ||
+    rate.at !== count?.at ||
+    height.n !== block.height ||
+    count.n !== block.rows.length ||
+    now - rate.at > 60000 ||
+    !Number.isFinite(rate.n) ||
+    rate.n < 0
+  )
+    return null
+  return rate.n
+}
+
 export function pins(raw) {
-  const defaults = { bar: ['load', 'pending'], sign: [] }
+  const defaults = { bar: ['tps', 'pending'], sign: [] }
   try {
     const saved = JSON.parse(raw)
     if (

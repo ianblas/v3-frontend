@@ -15,6 +15,7 @@
   import { addHead, explorerRoute } from './site/explorer.mjs'
   import ExplorerBar from './ExplorerBar.svelte'
   import Network from './Network.svelte'
+  import ActivityHouse from './ActivityHouse.svelte'
   import House from './House.svelte'
   import { projectInfo } from './venues.mjs'
   import Directory from './Directory.svelte'
@@ -228,7 +229,21 @@
           {/each}
         </nav>
       </div>
-      {#if route.project}
+      {#if route.shop && chain !== 'eth'}
+        <div class="panel">
+          <a class="link" href={base}>← {names[chain]}</a>
+          {#key chain + route.shop}
+            <ActivityHouse
+              {chain}
+              id={route.shop}
+              {pool}
+              history={recent[chain]}
+              pending={(id) => location.assign(id ? sharePath(chain, 'tx', id) : base + '/mempool')}
+              confirmed={(b, id) => location.assign(id ? sharePath(chain, 'tx', id) : blockHref(b))}
+            />
+          {/key}
+        </div>
+      {:else if route.project}
         <div class="panel">
           <a class="link" href="#eth/projects">← All projects</a>
           {#if project}
@@ -258,12 +273,10 @@
             {pool}
             recent={recent[chain]}
             explore={(b) => location.assign(blockHref(b))}
-            pending={() => (location.hash = base + '/mempool')}
             {backlog}
             {marketSupported}
             estimated={chain === 'ltc' || !pool?.rows.length}
             {inlinePage}
-            viewing={inlinePage !== 'Overview'}
             feed={pool?.sourceName ?? names[chain]}
             onFee={(v, e) => {
               feeReading = v

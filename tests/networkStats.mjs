@@ -105,3 +105,17 @@ test('hover identifies actual gas, gas limits, UTXO size and coinbase correctly'
     'Coinbase · Confirmed · #11\nabc · 142 vB',
   )
 })
+
+import { seedThroughput } from '../src/networkStats.mjs'
+test('TPS and Pending default pins respect saved choices and validate startup data', () => {
+  assert.deepEqual(pins(null).bar, ['tps', 'pending'])
+  assert.deepEqual(pins('{"bar":["load","pending"],"sign":[]}').bar, ['load', 'pending'])
+  const point = (n) => [{ at: 1000, n }]
+  const seed = { tps: point(2.4), height: point(44), tx: point(2) }
+  const block = { height: 44, rows: [{}, {}] }
+  assert.equal(seedThroughput(seed, block, 5000), 2.4)
+  assert.equal(seedThroughput(seed, block, 62000), null)
+  assert.equal(seedThroughput({ ...seed, tx: point(3) }, block, 5000), null)
+  assert.equal(seedThroughput(seed, { ...block, height: 45 }, 5000), null)
+  assert.equal(seedThroughput(undefined, block, 5000), null)
+})

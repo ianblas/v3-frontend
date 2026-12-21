@@ -29,6 +29,7 @@ export type Transaction = Rider & {
   seen?: number
 }
 export type Block = {
+  confirmedTPS?: number
   bytes?: number
   difficulty?: number
   id: string

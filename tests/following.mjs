@@ -10,7 +10,7 @@ test('following separates projections, missing observations and confirmed transa
   assert.deepEqual(status([], {}), ['Pending', 'Pending', 'Not in pool'])
   const blocks = [{ height: 42, id: 'a', rows: [{ id: 'one' }] }]
   const receipts = receiptsFor(ids, blocks, {})
-  assert.equal(status(blocks, receipts)[0], 'Included #42')
+  assert.equal(status(blocks, receipts)[0], 'Confirmed #42')
   assert.equal(watchItems(ids, null, [], [], receipts)[0].status, 'Seen in #42')
   assert.equal(watchItems(ids, null, [], [], receipts)[1].status, 'Feed unavailable')
   assert.deepEqual(receiptsFor(ids, [{ height: 42, id: 'b', rows: [] }], receipts), {})

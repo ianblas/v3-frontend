@@ -245,3 +245,11 @@ test('confirmed house hover follows actual block membership, caches frames and c
   assert.deepEqual(filter(slot(rows[1]))(rows), new Set(['b']))
   assert.equal(filter(-1), undefined)
 })
+
+import { lightOffset } from '../src/streetLayout.mjs'
+test('the cast shadow remains screen-right after the lane transform', () => {
+  for (const mirrored of [false, true])
+    for (const offset of [3, 5]) {
+      assert.equal(lightOffset(mirrored, offset) * (mirrored ? -1 : 1), offset)
+    }
+})

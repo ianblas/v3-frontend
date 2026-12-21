@@ -2,7 +2,7 @@ import { canvasHover } from './canvasHover.mjs'
 import { Application, Container, Sprite, TilingSprite, type FederatedPointerEvent } from 'pixi.js'
 import { boulevardBus } from './boulevard'
 import { courtyard, streetTile, tileWidth, type Theme } from './boulevardArt'
-import { busCenter, laneEdge } from './streetLayout.mjs'
+import { lightOffset, busCenter, laneEdge } from './streetLayout.mjs'
 import type { Rollup } from './features'
 import type { Block } from './live'
 import { stops, type Reading } from './rollup'
@@ -38,7 +38,7 @@ export async function platforms(
     const prop = new Sprite(courtyard(theme, (i * 5 + (chain === 'base' ? 3 : 0)) % 12))
     prop.anchor.set(0.5)
     prop.alpha = 0.4
-    prop.scale.set(0.48)
+    prop.scale.set(lightOffset(mirrored, 0.48), 0.48)
     scene.addChild(prop)
     return prop
   })

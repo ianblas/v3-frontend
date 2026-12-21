@@ -32,6 +32,38 @@ export function blockHeight(value) {
   if (n <= 4294967295) return n
 }
 
+// Street-specific activity and data sources are not contract addresses.
+const searchKey = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+export function shopMatches(value, networks) {
+  const query = searchKey(value)
+  if (query.length < 2 || blockHeight(value) != null) return []
+  const results = []
+  for (const { symbol, name, shops } of networks) {
+    const keys = [symbol, name].map(searchKey)
+    for (const shop of shops ?? [{ id: 'network', name }]) {
+      const labels = [shop.name, shop.id, ...(shop.aliases ?? [])].map(searchKey)
+      const terms = [...labels, ...keys.flatMap((k) => labels.map((l) => k + l))]
+      const rank = terms.includes(query)
+        ? 3
+        : terms.some((t) => t.startsWith(query))
+          ? 2
+          : labels.some((t) => t.includes(query))
+            ? 1
+            : 0
+      if (rank)
+        results.push({
+          kind: /** @type {const} */ ('shop'),
+          chain: symbol,
+          id: shop.id,
+          name: shop.name,
+          rank,
+          note: name + (shop.site ? ' · Data source' : ' · Activity'),
+        })
+    }
+  }
+  return results.sort((a, b) => b.rank - a.rank)
+}
+
 // Bound an interactive prefix search even when a full BTC inventory is loaded.
 export function localMatches(chain, value, history, pool, followed, registry) {
   const results = new Map()
@@ -40,8 +72,14 @@ export function localMatches(chain, value, history, pool, followed, registry) {
     if (!results.has(key)) results.set(key, { chain, kind, id, note, block })
   }
   function addProject(project) {
-    if (project && project.contracts.length > 1 && registry[project.address])
-      add('project', project.address, 'Project · ' + project.contracts.length + ' addresses')
+    if (project && registry[project.address])
+      add(
+        'project',
+        project.address,
+        project.contracts.length === 1
+          ? 'Project · 1 address'
+          : 'Project · ' + project.contracts.length + ' addresses',
+      )
   }
   if (!value) {
     if (history[0]) add('block', history[0].id, 'Latest observed', history[0])
@@ -56,7 +94,8 @@ export function localMatches(chain, value, history, pool, followed, registry) {
   const address = addressFor(chain, value)
   if (address) {
     add('address', address, registry[address]?.category ?? 'Look up address')
-    if (chain === 'eth') addProject(projectInfo(address))
+    if (chain === 'eth' && projectInfo(address)?.contracts.length > 1)
+      addProject(projectInfo(address))
     return [...results.values()]
   }
   const hash = hashFor(chain, value)
@@ -97,7 +136,6 @@ export function localMatches(chain, value, history, pool, followed, registry) {
     const prefix = canMatch ? '0x' + digits : key
     const groups = []
     for (const project of venues.eth) {
-      if (project.contracts.length < 2) continue
       const name = project.name.toLowerCase()
       const rank =
         name === key || project.id === key

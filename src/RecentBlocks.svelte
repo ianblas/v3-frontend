@@ -20,7 +20,7 @@
 </script>
 
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { clock } from './clock.mjs'
   import { hashFor } from './search.mjs'
   import { linkedBlocks, blockAge } from './recentBlocks.mjs'
   let {
@@ -36,7 +36,6 @@
     openBlock: (b: Block) => void
     blockHref?: (b: Block) => string
   } = $props()
-  let now = $state(Date.now())
   let limit = $state(4)
   let failed = $state('')
   const rows = $derived<Block[]>(linkedBlocks(recent, cache[chain], chart ? 12 : limit))
@@ -49,10 +48,6 @@
       ? tail.parent
       : '',
   )
-  onMount(() => {
-    const timer = setInterval(() => (now = Date.now()), 1000)
-    return () => clearInterval(timer)
-  })
   $effect(() => {
     if (!missing || failed === missing || !tail) return
     const stop = new AbortController()
@@ -88,7 +83,7 @@
       <strong>#{b.height.toLocaleString('en-US')}</strong>
       <span>{b.rows.length.toLocaleString()} tx</span>
       <time datetime={new Date(b.timestamp * 1000).toISOString()}>
-        {blockAge(b.timestamp, now)}
+        {blockAge(b.timestamp, $clock)}
       </time>
     {/snippet}
     {const title = $derived(new Date(b.timestamp * 1000).toLocaleString())}

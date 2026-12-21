@@ -75,6 +75,13 @@ export function siteMeta(path) {
       index: !preview,
     }
   }
+  if (path !== '/record' && !path.startsWith('/v/') && readShare(path) === undefined)
+    return {
+      title: 'Page not found | TxStreet',
+      description: 'This page could not be found. Return to TxStreet or open the live visualizer.',
+      index: false,
+      missing: true,
+    }
   return {
     title: 'TxStreet | Blockchain Explorer',
     description: 'Inspect a transaction, block or address and open it in the TxStreet visualizer.',

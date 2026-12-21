@@ -1,4 +1,5 @@
 import type { Skin } from './mods/sdk'
+import { lightOffset } from './streetLayout.mjs'
 import { streetHex } from './streetPaint.mjs'
 import { hoverColor } from './highlights.mjs'
 import { outline } from './outlines'
@@ -132,6 +133,7 @@ function paint(shop: Shop, theme: Theme, mirrored: boolean, shift: number, skin?
   const shade = '#24192a30'
   // One contact shadow per footprint. The darker wall itself gives the
   // side its depth without stacking translucent layers on the pavement.
+  const cast = lightOffset(mirrored, 3)
   poly(
     shade,
     left,
@@ -140,11 +142,11 @@ function paint(shop: Shop, theme: Theme, mirrored: boolean, shift: number, skin?
     88,
     rearEdge,
     88 - depth,
-    rearEdge + 3,
+    rearEdge + cast,
     92 - depth,
-    103,
+    edge + cast,
     94,
-    left + 4,
+    left + cast,
     94,
   )
   poly(side, edge, y, rearEdge, rear, rearEdge, 89 - depth, edge, 89)
@@ -166,7 +168,8 @@ function paint(shop: Shop, theme: Theme, mirrored: boolean, shift: number, skin?
     poly(wall, 1, y, 52, ridge, 101, y)
     poly(roof, 1, y, roofLeft, rear, 52 + shift, ridge - depth, 52, ridge)
     poly(roof, 52, ridge, 52 + shift, ridge - depth, roofRight, rear, 101, y)
-    poly('#ffffff2b', 1, y, roofLeft, rear, 52 + shift, ridge - depth, 52, ridge)
+    if (mirrored) poly('#ffffff2b', 52, ridge, 52 + shift, ridge - depth, roofRight, rear, 101, y)
+    else poly('#ffffff2b', 1, y, roofLeft, rear, 52 + shift, ridge - depth, 52, ridge)
     poly(frame, 0, y, 52, ridge, 102, y, 102, y + 3, 52, ridge + 3, 0, y + 3)
     poly(frame, 52, ridge, 52 + shift, ridge - depth, 54 + shift, ridge - depth, 54, ridge + 1)
   } else {
@@ -265,7 +268,7 @@ function paint(shop: Shop, theme: Theme, mirrored: boolean, shift: number, skin?
   box(2, 88, 100, 2, cornice)
   // The activity panes are drawn separately so the facade stays cached.
   g.translate(0, sign)
-  poly(shade, 5, 38, 101, 38, 101, 42, 8, 42)
+  poly(shade, 5, 38, 101, 38, 101 + cast, 42, 5 + cast, 42)
   const signShift = shift / 3
   poly(frame, 101, 16, 101 + signShift, 10, 101 + signShift, 33, 101, 39)
   poly(brand, 2, 16, 2 + signShift, 10, 101 + signShift, 10, 101, 16)

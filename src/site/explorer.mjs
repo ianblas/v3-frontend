@@ -1,3 +1,5 @@
+import { venues } from '../venues.mjs'
+
 // The network and page survive a reload without creating any saved street windows.
 export function explorerRoute(hash) {
   const [id, view = '', height, ...rest] = hash.slice(1).split('/')
@@ -11,6 +13,13 @@ export function explorerRoute(hash) {
     /^0x[a-f0-9]{40}$/.test(height ?? '')
   )
     return { chain, page: 'projects', height: 0, project: height }
+  if (
+    chain !== 'eth' &&
+    view === 'activity' &&
+    !rest.length &&
+    venues[chain].some((shop) => shop.id === height)
+  )
+    return { chain, page: 'activity', height: 0, shop: height }
   const next = view === 'next' && !rest.length && /^[1-9]\d{0,14}$/.test(height ?? '')
   const sections = ['stats', 'charts', 'mempool', ...(chain === 'eth' ? ['projects'] : [])]
   const page = next || (height === undefined && sections.includes(view)) ? view : 'overview'

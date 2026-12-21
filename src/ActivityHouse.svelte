@@ -62,7 +62,7 @@
         Projected · {pool?.rows.length ? waiting.length : '—'}
       </button>
       <button aria-pressed={showRecent} onclick={() => (recent = true)}>
-        Included · {included.length}
+        Confirmed · {included.length}
       </button>
     </div>
     <div class="surfaceSheet">

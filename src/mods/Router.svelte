@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { siteMeta } from '../site/metadata.mjs'
   import { startup } from '../site/boarding'
   import { services, session } from './core'
   import { readShare } from '../sharing.mjs'
@@ -33,6 +34,13 @@
       {#await import('../CharacterGallery.svelte') then gallery}<gallery.default />{/await}
     {:else if url.pathname.replace(/\/$/, '') === '/explorer'}
       {#await import('../ExplorerHome.svelte') then explorer}<explorer.default />{/await}
+    {:else if siteMeta(url.pathname).missing}
+      <main class="missing">
+        <a href="/"><img src="/art/logo_darkmode.svg" width="170" alt="TxStreet" /></a>
+        <h1>Page not found</h1>
+        <p>Check the link or search for a transaction in the explorer.</p>
+        <a href="/v/eth-btc">Open visualizer</a> · <a href="/explorer">Search explorer</a>
+      </main>
     {:else if item === undefined}
       {#await import('../App.svelte') then main}<main.default />{/await}
     {:else}
@@ -46,3 +54,16 @@
     {/snippet}
   </svelte:boundary>
 {/key}
+
+<style>
+  .missing {
+    min-height: 100dvh;
+    padding: 15vh max(24px, calc(50% - 260px));
+    background: #0d1423;
+    color: #e5ecf5;
+    line-height: 1.6;
+  }
+  .missing a {
+    color: #80eed2;
+  }
+</style>

@@ -1,15 +1,10 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { clock } from './clock.mjs'
   let { seconds }: { seconds: number } = $props()
-  let now = $state(Date.now()),
-    format = $state(0)
-  onMount(() => {
-    const tick = setInterval(() => (now = Date.now()), 10000)
-    return () => clearInterval(tick)
-  })
+  let format = $state(0)
   const date = $derived(new Date(seconds * 1000))
   const age = $derived.by(() => {
-    const diff = Math.floor(now / 1000) - seconds
+    const diff = Math.floor($clock / 1000) - seconds
     if (diff < 0) return ''
     for (const [span, name] of [
       [86400, 'day'],
