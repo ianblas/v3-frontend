@@ -65,7 +65,7 @@ test('edge shares only storefront details and isolates failed chains', async () 
   for (const shop of [...list.eth, ...list.btc])
     assert.deepEqual(Object.keys(shop).sort(), ['color', 'icon', 'id', 'name'])
   assert.deepEqual(await (await onRequestGet(context, cache, read)).json(), list)
-  assert.equal(calls, 3)
+  assert.equal(calls, 4)
   for (const url of ['https://example.org/snapshot/street', request.url + '?chain=ltc'])
     assert.equal((await onRequestGet({ request: new Request(url) }, cache, read)).status, 404)
   stored = undefined
@@ -73,4 +73,56 @@ test('edge shares only storefront details and isolates failed chains', async () 
   const partial = await onRequestGet(context, cache, read)
   assert.match(partial.headers.get('cache-control'), /max-age=45/)
   assert.deepEqual(await partial.json(), { eth: [], btc: list.btc })
+})
+
+import { shopRotation } from '../src/site/shopRotation.mjs'
+test('each cycle shows every shop once and refreshing the list preserves the recent gap', () => {
+  const rows = Array.from({ length: 27 }, (_, i) => ({
+    id: 'token-' + i,
+    name: 'TOKEN' + i,
+    icon: '',
+    color: 128,
+  }))
+  const shops = shopRotation({ eth: rows, btc: [] })
+  let seen = []
+  for (let round = 0; round < 4; round++) {
+    const cycle = new Set()
+    for (const _ of rows) {
+      const name = shops.take().name
+      assert.ok(!seen.slice(-22).includes(name))
+      cycle.add(name)
+      seen.push(name)
+    }
+    assert.equal(cycle.size, 27)
+    shops.update({ eth: rows.toReversed() })
+  }
+})
+test('only linked blocks and listed contracts expand the ETH selection', async () => {
+  const addresses = Array.from({ length: 12 }, (_, i) => '0x' + String(i).padStart(40, '0'))
+  const tokens = {
+    chainId: 1,
+    entries: Object.fromEntries(
+      addresses.map((a, i) => [
+        a,
+        { category: 'token', name: 'TOK' + i, source: 'Uniswap default list' },
+      ]),
+    ),
+  }
+  const rows = addresses.map((to, i) => ({ id: String(i), to }))
+  const responses = {
+    '/registry/1': tokens,
+    '/registry/1/reviewed': registry,
+    '/blocks/btc': btc,
+    '/blocks/eth': { height: 15, parent: 'a', rows: rows.slice(0, 5) },
+    '/blocks/eth/14': { id: 'a', parent: 'b', rows: rows.slice(5, 11) },
+    '/blocks/eth/13': { id: 'fork', rows: rows.slice(11) },
+  }
+  const res = await onRequestGet(
+    { request: new Request(betaOrigin + '/snapshot/street'), waitUntil() {} },
+    { match: async () => null, put: async () => {} },
+    async (url) => Response.json(responses[new URL(url).pathname]),
+  )
+  const shops = (await res.json()).eth
+  assert.equal(shops.length, 11)
+  assert.ok(!shops.some((s) => s.name === 'TOK11'))
 })

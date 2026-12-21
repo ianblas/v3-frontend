@@ -8,14 +8,7 @@ import { venues } from '../venues.mjs'
 import { officialOrigin } from '../snapshotCache.mjs'
 import { coach, randomTicket, sheet } from './bus'
 
-const fallback = [
-  venues.eth[1],
-  venues.btc[2],
-  venues.eth[0],
-  venues.btc[0],
-  venues.eth[2],
-  venues.btc[1],
-]
+import { shopRotation } from './shopRotation.mjs'
 async function popular() {
   const res = await fetch('/snapshot/street', {
     credentials: 'omit',
@@ -23,20 +16,7 @@ async function popular() {
   })
   if (!res.ok) throw Error('Street unavailable')
   const data = await res.json()
-  const list: Shop[] = []
-  for (let i = 0; i < 3; i++)
-    for (const chain of ['eth', 'btc']) {
-      const item = data[chain]?.[i]
-      if (
-        item &&
-        typeof item.id === 'string' &&
-        typeof item.name === 'string' &&
-        typeof item.icon === 'string' &&
-        Number.isInteger(item.color)
-      )
-        list.push(item)
-    }
-  return list.length > 1 ? list : fallback
+  return data
 }
 function storefront(s: Shop) {
   const { canvas } = paintShop(s, 'Default', false, 0)
@@ -99,7 +79,7 @@ function streetscape(canvas: HTMLCanvasElement) {
   const x = 1118,
     h = 650
   const { rect, oval, poly } = painter(ctx, 44)
-  let shops: Shop[] = fallback
+  const shops = shopRotation(venues)
   // Each lot picks up new rankings only when it passes out of view.
   const lots = new Map<number, HTMLCanvasElement>()
   function draw(seconds: number, motion: boolean) {
@@ -158,7 +138,7 @@ function streetscape(canvas: HTMLCanvasElement) {
       if (cx + 178 / z < left) continue
       let art = lots.get(i)
       if (!art) {
-        art = storefront(shops[((-i % shops.length) + shops.length) % shops.length])
+        art = storefront(shops.take())
         lots.set(i, art)
       }
       ctx.save()
@@ -234,10 +214,7 @@ function streetscape(canvas: HTMLCanvasElement) {
   }
   return {
     draw,
-    update(next: Shop[], initial: boolean) {
-      if (initial) lots.clear()
-      shops = next
-    },
+    update: shops.update,
   }
 }
 
@@ -266,7 +243,7 @@ export function mountDrive(canvas: HTMLCanvasElement) {
       if (now >= refreshAt && officialOrigin(location.origin)) {
         refreshAt = now + 300000
         void popular()
-          .then((next) => scene.update(next, elapsed < 2))
+          .then(scene.update)
           .catch(() => {})
       }
     }

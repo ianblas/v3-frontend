@@ -871,3 +871,52 @@ li small {
     grid-template-columns: 1fr 0.77fr;
   }
 }
+
+.sky {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+  pointer-events: none;
+}
+.sky svg {
+  position: absolute;
+  width: clamp(120px, 17vw, 300px);
+  top: 1%;
+  left: -25%;
+  fill: white;
+  opacity: 0.55;
+  animation: drift 165s linear infinite -47s;
+}
+.sky svg:nth-child(2) {
+  top: 14%;
+  width: clamp(140px, 21vw, 335px);
+  animation-duration: 132s;
+  animation-delay: -85s;
+}
+.sky svg:nth-child(3) {
+  top: 31%;
+  width: clamp(95px, 13vw, 220px);
+  opacity: 0.42;
+  animation-duration: 200s;
+  animation-delay: -156s;
+}
+.sky svg:nth-child(4) {
+  top: 5%;
+  width: clamp(92px, 11vw, 200px);
+  animation-duration: 210s;
+  animation-delay: -160s;
+}
+@keyframes drift {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(130vw);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sky svg {
+    animation-play-state: paused;
+  }
+}

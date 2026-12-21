@@ -37,6 +37,12 @@ function selector(side, selected) {
 }
 
 const intro = `<section class="hero" aria-labelledby="headline">
+  <div class="sky" aria-hidden="true">
+    <svg viewBox="0 0 240 64"><path d="M0 61Q3 48 28 48Q34 25 69 30C83 -9 151 -8 162 29Q196 19 209 49Q234 49 240 61Z"/></svg>
+    <svg viewBox="0 0 220 60"><path d="M0 57Q4 43 39 43Q51 20 84 32C97 -8 157 -10 169 33Q192 29 199 48Q216 48 220 57Z"/></svg>
+    <svg viewBox="0 0 240 64"><path d="M0 61Q6 48 30 48C36 6 92 3 106 29Q144 1 168 40Q193 31 208 51Q234 50 240 61Z"/></svg>
+    <svg viewBox="0 0 220 60"><path d="M0 57Q8 39 43 41C58 7 108 9 120 34Q162 15 177 46Q210 42 220 57Z"/></svg>
+  </div>
   <div class="scene" aria-hidden="true">
     <img src="/site/boulevard.webp" width="1585" height="880" fetchpriority="high" alt="">
     <canvas hidden></canvas>
