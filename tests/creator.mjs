@@ -85,6 +85,11 @@ test('the site, guide and repair flow use the same portable prompt', () => {
   assert.match(repair, /example error/)
   for (const prompt of [fresh, remix, repair]) assert.ok(prompt.endsWith(browserInstructions))
   assert.ok(fresh.includes('hooks or services'))
+  for (const prompt of [fresh, remix, repair]) {
+    assert.ok(prompt.includes('frame.stat(label, value)'))
+    assert.ok(prompt.includes('frame.hideHoverPaths()'))
+    assert.ok(prompt.includes('update(frame)'))
+  }
   assert.ok(!fresh.includes('with hooks.layer('))
 })
 test('irregular fragments cover all the original painted area', () => {
