@@ -228,7 +228,7 @@ function streetLayer(
   let oldLive: Traffic | undefined,
     oldFilter: Set<string> | undefined,
     oldWatch = '',
-    oldHouse = -1
+    oldGroup: ((rows: Block['rows']) => ReadonlySet<string>) | undefined
   let previousOffset = -1
   const buses: ReturnType<typeof boulevardBus>[] = []
   const cabins = new Map<number, (typeof buses)[number]['interior']>()
@@ -615,6 +615,7 @@ function streetLayer(
     const activeBus: number | undefined = live?.seats.assignments.get(selected)
     const house = districtState.hover
     const houseFilter = chain !== 'ltc' && house >= 0
+    const confirmedGroup = shops.confirmedFilter(houseFilter ? house : -1)
     const doorFor = (r: Rider) => {
       const i = shops.slot(r)
       return i < 0 ? undefined : shops.layout.door(i)
@@ -625,7 +626,7 @@ function streetLayer(
       live !== oldLive ||
       oldFilter !== highlights ||
       oldWatch !== watchKey ||
-      oldHouse !== house
+      oldGroup !== confirmedGroup
     ) {
       marks = new Map()
       matchingBuses.clear()
@@ -654,7 +655,7 @@ function streetLayer(
       oldLive = live
       oldFilter = highlights
       oldWatch = watchKey
-      oldHouse = house
+      oldGroup = confirmedGroup
     }
     vehicles.clear()
     let doorY: number | undefined
@@ -694,6 +695,7 @@ function streetLayer(
       controls.inspect,
       historyProgress(elapsed),
       options.tileCabins,
+      confirmedGroup,
       skin,
     )
     departing = !!live && movement.departing && (!inDepot || elapsed < handoff)
@@ -815,7 +817,7 @@ function streetLayer(
           leaving ? stream.boarders : stream.arriving,
           includedMap?.rows ?? live.seats.rows,
           leaving ? undefined : marks.get(index),
-          leaving ? undefined : houseSeats,
+          leaving ? confirmedGroup?.(live.block.rows) : houseSeats,
           now,
           options.motion && !shifted && !leaving && previous > 0,
           includedMap ??

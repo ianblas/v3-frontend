@@ -42,7 +42,7 @@ export const venues = {
 // Only reviewed Ethereum addresses can join a project. Never group by token name.
 const projectsByAddress = new Map()
 export const addresses = []
-let revision = 0
+export let revision = 0
 export function installReviewed(data) {
   validate(data)
   if (data.revision <= revision) return false

@@ -145,7 +145,14 @@ function vehicle(
         }
       }
     },
-    show(b: Block, index: number, progress: number, open: Inspect, maps: boolean) {
+    show(
+      b: Block,
+      index: number,
+      progress: number,
+      open: Inspect,
+      maps: boolean,
+      group?: ReadonlySet<string>,
+    ) {
       bus.body.visible = info.visible = true
       inspect = open
       const pose = parkingPose(index, progress)
@@ -207,7 +214,7 @@ function vehicle(
         empty,
         source?.rows ?? rows,
         labelHovered ? highlights : undefined,
-        undefined,
+        group,
         0,
         false,
         source,
@@ -261,6 +268,7 @@ export function depot(scene: Container, chain: Chain, mirrored: boolean, network
       inspect: Inspect,
       progress: number,
       maps: boolean,
+      groupFor?: (rows: Block['rows']) => ReadonlySet<string>,
       skin?: Skin,
     ) {
       layer.visible = offset < 54 && !!archive.length
@@ -281,7 +289,7 @@ export function depot(scene: Container, chain: Chain, mirrored: boolean, network
         if (pose.y + 155 * pose.scale < offset || pose.y - 155 * pose.scale > offset + h) continue
         const v =
           pool[shown] ?? (pool[shown] = vehicle(layer, theme, chain, mirrored, skin, network))
-        v.show(b, i, t, inspect, maps)
+        v.show(b, i, t, inspect, maps, groupFor?.(b.rows))
         shown++
       }
       for (let i = shown; i < pool.length; i++) pool[i].hide()

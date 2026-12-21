@@ -1,6 +1,6 @@
 import { marketEdge, marketLotEnd } from './streetLayout.mjs'
 import { logoFor } from './projectLogos.mjs'
-import { addresses, venues, doorway, projectAddress, uniqueCalls } from './venues.mjs'
+import { addresses, venues, doorway, projectAddress, uniqueCalls, revision } from './venues.mjs'
 import { identity } from './crowd.mjs'
 
 export const capacity = 18
@@ -40,7 +40,7 @@ export function marketLayout(left = -112, chain = 'eth') {
     height: (count) => top + Math.ceil(count / columns) * pitch + 8,
     door: (i) => ({
       x: first + frontage * (i % columns),
-      y: rowY(i) + Math.round(offset(i) * 1.4),
+      y: rowY(i) + Math.round(offset(i) * 1.2),
       aisleY: rowY(i) + 17,
     }),
   }
@@ -136,4 +136,29 @@ export function marketIndex(chain, shops) {
   )
   return (row) =>
     chain === 'eth' ? (slots.get(projectAddress(row.to)) ?? -1) : doorway(chain, row)
+}
+
+// Confirmations can include transactions we never saw in the pool. Reuse
+// each block's selection across frames and the handoff to the depot.
+export function confirmedHouseFilter(slot) {
+  let previous = -1
+  let registryRevision = revision
+  let select
+  return (house) => {
+    if (previous === house && registryRevision === revision) return select
+    previous = house
+    registryRevision = revision
+    if (house < 0) return (select = undefined)
+    const groups = new WeakMap()
+    select = (rows) => {
+      let ids = groups.get(rows)
+      if (!ids) {
+        ids = new Set()
+        for (const row of rows) if (slot(row) === house) ids.add(row.id)
+        groups.set(rows, ids)
+      }
+      return ids
+    }
+    return select
+  }
 }

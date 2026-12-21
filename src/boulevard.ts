@@ -6,7 +6,7 @@ import { busPaint, pavement, streetPaint } from './streetPaint.mjs'
 import { laneEdge, marketExitX, rearDoorY, doorHalfSpan } from './streetLayout.mjs'
 import { Container, FillGradient, Graphics, Sprite, Text, TilingSprite, Texture } from 'pixi.js'
 import { courtyard, streetTile, tileLeft, tileWidth, type Theme } from './boulevardArt'
-import { marketLayout, marketIndex, facadeScale } from './market.mjs'
+import { marketLayout, marketIndex, facadeScale, confirmedHouseFilter } from './market.mjs'
 import { facade, type Shop } from './storefront'
 import { storefronts, shopReading, shopLevel, busiestShop } from './boulevardData.mjs'
 import { cabin } from './cabin'
@@ -327,7 +327,7 @@ export function district(
       ),
     )
     return {
-      hover: live?.pool.rows.length ? hover : -1,
+      hover,
       origin,
       detail:
         hover < 0
@@ -353,6 +353,7 @@ export function district(
       return result
     },
     slot,
+    confirmedFilter: confirmedHouseFilter(slot),
     layout,
     exit,
     animateDoors,

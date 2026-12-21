@@ -2,6 +2,7 @@ import { marketEdge } from '../src/streetLayout.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  confirmedHouseFilter,
   marketIndex,
   marketLayout,
   overMarket,
@@ -132,12 +133,12 @@ test('neighboring shops stagger independently while the aisle stays level across
       for (let i = capacity - 1; i >= 0; i--) {
         const door = layout.door(i)
         assert.deepEqual(door, rebuilt.door(i))
-        assert.ok(Math.abs(door.y - layout.rowY(i)) <= 7)
+        assert.ok(Math.abs(door.y - layout.rowY(i)) <= 6)
         if (i % layout.columns) {
           assert.equal(layout.rowY(i), layout.rowY(i - 1))
           const neighbor = layout.door(i - 1)
           assert.equal(door.aisleY, neighbor.aisleY)
-          assert.ok(Math.abs(door.y - neighbor.y) >= 4)
+          assert.ok(Math.abs(door.y - neighbor.y) >= 3)
         }
       }
     }
@@ -162,6 +163,8 @@ test('reviewed Ethereum destinations share one door, activity count and pin acro
     assert.equal(doorway('eth', row), doorway('eth', rows[0]))
     assert.equal(projectAddress(row.to), shops[0].address)
   }
+  const confirmed = confirmedHouseFilter(slot)(0)
+  assert.deepEqual(confirmed([...rows, { id: 'other' }]), new Set(pool.ids))
   assert.equal(directCounts(rows).get(shops[0].address), members.length)
   assert.equal(storefronts('eth', pool, null, shops, slot)[0].count, members.length)
   assert.equal(storefronts('eth', null, { rows }, shops, slot)[0].count, members.length)
@@ -220,4 +223,19 @@ test('the outside wall continues past the pane but its logo remains visible', ()
     assert.ok(wall < -2 && wall > -4)
     for (const logo of [40, 31]) assert.ok(first - logo * unit >= 10.5)
   }
+})
+
+test('confirmed house hover follows actual block membership, caches frames and clears on leave', () => {
+  const slot = marketIndex('btc', [])
+  const filter = confirmedHouseFilter(slot)
+  const rows = [
+    { id: 'a', activity: 'taproot' },
+    { id: 'b', activity: 'op-return' },
+  ]
+  const select = filter(slot(rows[0]))
+  assert.deepEqual(select(rows), new Set(['a']))
+  assert.equal(filter(slot(rows[0]))(rows), select(rows))
+  assert.deepEqual(select([rows[1]]), new Set())
+  assert.deepEqual(filter(slot(rows[1]))(rows), new Set(['b']))
+  assert.equal(filter(-1), undefined)
 })
