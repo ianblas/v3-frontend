@@ -162,20 +162,22 @@ test('a unique four-pane leader earns the marquee, and ties and sparse data stay
   assert.equal(busiestShop('eth', [{ count: 1, share: 1 }]), -1)
 })
 import { marqueeClock, marqueeLight } from '../src/boulevardData.mjs'
-test('only a new leader sweeps the marquee and each bulb peaks once in order', () => {
+test('the marquee keeps sweeping in order while the same shop leads', () => {
   const clock = marqueeClock()
   assert.equal(clock('usdc', 10, true), 0)
-  const peaks = []
-  for (let i = 0; i < 11; i++) {
-    const t = 10.45 + i * 0.064
-    assert.ok(marqueeLight(clock('usdc', t, true), i) > 0.999)
-    peaks.push(t)
+  for (const cycle of [0, 1, 2, 1000]) {
+    const start = 10 + cycle * 1.35
+    for (let i = 0; i < 11; i++) {
+      const phase = clock('usdc', start + 0.45 + i * 0.064, true)
+      assert.ok(marqueeLight(phase, i) > 0.999)
+      assert.equal(marqueeLight(phase, (i + 5) % 11), 0)
+    }
+    const pause = clock('usdc', start + 1.3, true)
+    for (let k = 0; k < 11; k++) assert.equal(marqueeLight(pause, k), 0)
   }
-  assert.ok(peaks.at(-1) > peaks[0])
-  for (const t of [12, 14, 30, 80]) {
-    for (let k = 0; k < 11; k++) assert.equal(marqueeLight(clock('usdc', t, true), k), 0)
-  }
-  assert.equal(clock('uniswap', 81, true), 0)
-  assert.equal(clock('uniswap', 81.5, false), Infinity)
-  assert.equal(clock('uniswap', 81.6, true), Infinity)
+  assert.equal(clock('uniswap', 1370, true), 0)
+  assert.equal(clock('uniswap', 1371, false), Infinity)
+  assert.equal(clock('uniswap', 1372, true), 0)
+  assert.equal(clock(undefined, 1373, true), Infinity)
+  assert.equal(clock('uniswap', 1374, true), 0)
 })

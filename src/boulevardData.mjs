@@ -117,21 +117,25 @@ export function busiestShop(chain, items) {
 }
 
 // Keep the lead clock with the street, independent of recycled shop art.
-// A redraw or another snapshot with the same leader must not replay it.
+// Preserve the sweep phase across redraws and snapshots with the same leader.
 export function marqueeClock() {
   let current,
     start = -Infinity
   return (id, now, motion) => {
+    if (!id || !motion) {
+      current = undefined
+      return Infinity
+    }
     if (id !== current) {
       current = id
-      start = id && motion ? now : -Infinity
+      start = now
     }
-    if (!motion) start = -Infinity
-    return now - start
+    // The last bulb settles at 1.235s. Wrap while every light is steady.
+    return (now - start) % 1.35
   }
 }
 export function marqueeLight(age, index) {
-  // Wait for the last pane to switch on. Each bulb peaks once.
+  // Wait for the last pane to switch on. Each bulb peaks once per pass.
   const distance = Math.abs(age - 0.45 - index * 0.064)
   return distance >= 0.145 ? 0 : (1 + Math.cos((Math.PI * distance) / 0.145)) / 2
 }
