@@ -31,9 +31,8 @@ for (const [path, mod] of Object.entries(files)) {
     throw Error('Missing network for ' + id)
   if (mod.hooks.decodePool && !mod.manifest.provider) throw Error('Missing provider for ' + id)
   if (mod.hooks.theme && mod.hooks.theme.id !== id) throw Error('Theme id must match ' + id)
-  // JSON metadata shares all normal validation. Only this module can supply hooks.
   const meta = mod.manifest
-  validate(meta, true)
+  validate(meta)
   native.set(id, mod)
   packaged.push({
     ...meta,

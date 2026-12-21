@@ -1,11 +1,11 @@
 import { validate } from '../manifest.mjs'
 
-// Only local pasted entries can carry source. Remote catalogs never reach this path.
+// All browser extensions share this restricted metadata contract.
 export function browserMod(source, { manifest, settings = {} }) {
   if (typeof source !== 'string' || !source.length || source.length > 98304)
     throw Error('Invalid extension source.')
-  validate(manifest, true)
-  if (manifest.network || manifest.provider || manifest.visual || manifest.website)
+  validate(manifest)
+  if (manifest.network || manifest.provider || manifest.website)
     throw Error(
       'Use just api, id, name, author, description and version in the browser extension manifest.',
     )

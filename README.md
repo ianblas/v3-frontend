@@ -6,26 +6,13 @@ Use Node 22 or later. Run `npm ci`, then `npm run dev`. The development proxy ex
 
 Run `npm test` and `npm run build` before submitting. Deploy only dist. Use VITE_RELAY_ORIGIN for the HTTPS relay and VITE_BETA_ORIGIN for the public preview. Keep credentials out of browser builds.
 
-The bundled registry and catalog are release snapshots from v3-registry and v3-mods. Review updates in those repositories first.
+The bundled registry and extension library are release snapshots from v3-registry and v3-mods. Review updates in those repositories first.
 
 ## Mods
 
-Open [Mods → Create](https://txstreet-beta.pages.dev/mods?tab=create), describe your idea and give the prompt to your agent. The prompt includes the [working TypeScript template](AGENTS.md#give-this-to-your-ai-agent). The agent can use it without repository access.
+[Create a mod](https://txstreet-beta.pages.dev/mods?tab=create) by describing it to an agent. Paste the TypeScript response, review it and enable it. **Add repo** opens a public repository’s `index.ts` or a direct TypeScript file in the same review box.
 
-Paste the reply into **Agent reply**, choose **Review extension**, then **Confirm & enable**. The browser runs a single `defineMod` module with `hooks.layer` in an isolated interpreter. Older literal replies convert to TypeScript at review. New replies should always use TypeScript. Manage saved extensions under **Installed** or use `?mods=off` for safe mode.
-
-The [browser contract](AGENTS.md#browser-installation) is revision 2. The manifest stays at `api: 1`. Other hooks, external imports and custom interfaces require a reviewed frontend build. **Add repo** is for data catalogs only.
-
-### Release workflow
-
-```sh
-npm run check:mods
-npm run mods:pack -- ../txstreet-mods
-npm run mods:promote -- public/creator/first-mod.json orbit-buddy --dry-run
-npm run mods:promote -- public/creator/first-mod.json orbit-buddy --feature
-```
-
-Pack creates a new standalone directory for a separate official repository. A public repository is optional for local use. The frontend bundles the reviewed catalog in mods/txstreet.json. Promotion prepares a diff, retains authorship and never publishes. Use --update for a reviewed version bump. Bundled TypeScript extensions live in extensions/. Pasted layers stay in local browser storage. Use mods:adopt to preview an extension directory before copying it into the trusted build. Featured code and JSON lists are controlled separately. Serve the generated mods.html on /mods. Use the app fallback for custom routes.
+See the [creator guide](AGENTS.md#browser-installation) for the browser API and [v3-mods](https://github.com/txstreet/v3-mods) for submissions. Use `npm run mods:new -- my-id` to scaffold a bundled extension. Run `npm run check:mods` and `npm run mods:pack -- ../txstreet-mods` to prepare a standalone library snapshot in a new folder. Preview a submitted directory with `npm run mods:adopt -- path/to/extension` before approving it.
 
 ## Browse the explorer
 

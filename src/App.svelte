@@ -804,7 +804,7 @@
           : [],
       ),
     ]
-    return Object.fromEntries(chains.map((c) => [c, compileFeatures(c, on, $activeMods, custom)]))
+    return Object.fromEntries(chains.map((c) => [c, compileFeatures(c, on, custom)]))
   })
 
   onMount(() => {

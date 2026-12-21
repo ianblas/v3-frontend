@@ -4,10 +4,9 @@ import { checkedFrame, restoreBrowserMod } from '../src/mods/browser/contract.mj
 import { prepareReply } from '../src/mods/browser/reply.mjs'
 import { createVM, previewVM } from '../src/mods/browser/vm.mjs'
 import { restore } from '../src/mods/library.mjs'
-import { parseCatalog } from '../src/mods/manifest.mjs'
-
-import { browserInstructions } from '../src/mods/prompts.mjs'
-const extractSource = (text) => prepareReply(text).source
+import { readFileSync } from 'node:fs'
+import { creatorGuide } from '../scripts/guide.mjs'
+const extractSource = prepareReply
 const source = `import {defineMod, type SceneFrame} from '../../src/mods/sdk'
 let count:number = 0
 export default defineMod({
@@ -37,7 +36,7 @@ test('extract only one complete module from a chat reply', () => {
   assert.throws(() => extractSource('just instructions'))
   assert.throws(() => extractSource(source + ' '.repeat(262144)))
 })
-test('preview and persistence preserve a local extension and reject remote code', async () => {
+test('reviewed source stays pinned for pasted and repository installations', async () => {
   const vm = await createVM(source)
   try {
     await previewVM(vm)
@@ -47,7 +46,12 @@ test('preview and persistence preserve a local extension and reject remote code'
     const raw = (entry) => JSON.stringify({ installed: [entry] })
     assert.deepEqual(restore(raw(item), []).installed, [item])
     assert.deepEqual(restore(raw({ ...item, origin: 'local' }), []).installed, [])
-    assert.throws(() => parseCatalog(JSON.stringify(vm.mod)), /Unknown field/)
+    const remote = { ...item, origin: 'test/example@v1' }
+    assert.deepEqual(restore(raw(remote), []).installed, [remote])
+    assert.deepEqual(
+      restore(raw({ ...remote, mod: { ...vm.mod, source: undefined } }), []).installed,
+      [],
+    )
     assert.throws(() =>
       restoreBrowserMod({ ...vm.mod, controls: { evil: { label: 'Bad', initial: 22 } } }),
     )
@@ -117,100 +121,20 @@ test('only bounded drawing primitives can be applied to the street', () => {
   assert.throws(() => checkedFrame({ hide: [], layers: [Array(1025).fill(['closePath'])] }))
 })
 
-test('the actual template in the agent prompt passes browser review', async () => {
-  const { source, converted } = prepareReply(browserInstructions)
-  assert.equal(converted, false)
-  const vm = await createVM(source)
+test('the published browser example can be pasted, reviewed and saved', async () => {
+  const source = readFileSync('examples/block-marker/index.ts', 'utf8').trim()
+  const guide = creatorGuide()
+  assert.ok(guide.includes(source))
+  assert.equal(prepareReply(guide.split('### Minimal example')[1].split('### Drawing')[0]), source)
+  const vm = await createVM(prepareReply(source))
   try {
     await previewVM(vm)
+    assert.equal(vm.mod.source, source)
   } finally {
     vm.dispose()
   }
 })
-const old = `street("dots", "Dots", 3, "transaction", (fx) => {
-  // Visual only
-  fx.hide(1);
-  fx.path("#123456", 1, 3, -40, 12, 2, 7);
-  fx.ring("#112233", .3, 14)
-  fx.dot("#456789", 1, 0, 0, 4, 5, 2);
-  fx.burst("#345678", 1, 2)
-  fx.at(.2)
-  fx.line("#123456", 1, 4, 2, 5, 6, 2);
-});`
-test('an older reply converts once to reviewable TypeScript with the original timing across panes', async () => {
-  const migrated = prepareReply(old)
-  assert.equal(migrated.converted, true)
-  assert.doesNotMatch(migrated.source, /street\(|fx\./)
-  assert.match(migrated.source, /export default defineMod/)
-  assert.deepEqual(
-    prepareReply('Old answer\n' + fence + 'javascript\n' + old + '\n' + fence),
-    migrated,
-  )
-  assert.deepEqual(prepareReply('Old answer\n' + old), migrated)
-  assert.equal(prepareReply(migrated.source).converted, false)
-  const vm = await createVM(migrated.source)
-  try {
-    assert.equal(vm.mod.id, 'dots')
-    assert.deepEqual(restoreBrowserMod(vm.mod), vm.mod)
-    let reads = 0
-    async function tick(time, motion = true) {
-      const results = []
-      for (const id of [1, 2]) {
-        results.push(
-          await vm.send(
-            {
-              op: 'frame',
-              id,
-              prefs: {},
-              frame: {
-                time,
-                chain: id === 1 ? 'eth' : 'btc',
-                motion,
-                offset: 0,
-                origin: 0,
-                scale: 1,
-                height: 300,
-                canvas: { clientWidth: 600 },
-              },
-            },
-            async () => {
-              reads++
-              return JSON.stringify([
-                { key: 'tx:test', kind: 'transaction', x: 110, y: 90, width: 20 },
-              ])
-            },
-          ),
-        )
-      }
-      return {
-        hide: results.flatMap((r) => r.hide),
-        ops: results.flatMap((r) => r.layers[0] ?? []).map((row) => row[0]),
-      }
-    }
-    await tick(0)
-    assert.deepEqual((await tick(2.99)).hide, [])
-    assert.equal(reads, 0)
-    const first = await tick(3)
-    assert.deepEqual(first.hide, ['test'])
-    assert.equal(reads, 1)
-    assert.ok(first.ops.includes('moveTo'))
-    assert.equal(first.ops.filter((op) => op === 'circle').length, 4)
-    assert.equal((await tick(3.25)).ops.filter((op) => op === 'lineTo').length, 2)
-    assert.deepEqual((await tick(4)).hide, [])
-    assert.deepEqual(await tick(6, false), { hide: ['test'], ops: ['circle', 'stroke'] })
-  } finally {
-    vm.dispose()
-  }
-})
-test('reject ambiguous or executable old replies before compilation', () => {
-  for (const text of [
-    old + '\nextra()',
-    old + '\n' + old,
-    old.replace('fx.hide(1)', 'fx.hide(1+2)'),
-    old.replace('fx.hide(1)', 'window.alert(1)'),
-    old.replace('fx.at(.2)', 'fx.at(500)'),
-    old.replace('fx.hide(1)', 'fx.hide(42)'),
-  ]) {
-    assert.throws(() => prepareReply(text))
-  }
+test('the paste box accepts only complete modules', () => {
+  for (const input of ['{}', 'otherFunction("sample")', 'export default {}', 'defineMod({})'])
+    assert.throws(() => prepareReply(input))
 })

@@ -2,21 +2,15 @@ import { browserExtension } from './browser/host'
 import { resolveMods } from './services.mjs'
 import { native, packaged, preferences } from './native'
 import type { Running, Preferences } from './sdk'
-import featuredJSON from '../../mods/featured.json'
-import featuredCode from '../../extensions/featured.json'
-const featured = [...featuredCode, ...featuredJSON]
+import featured from '../../extensions/featured.json'
 import { writable, derived, get } from 'svelte/store'
-import catalog from '../../mods/txstreet.json?raw'
-import { parseCatalog, activate } from './manifest.mjs'
+import { activate } from './manifest.mjs'
 import { restore } from './library.mjs'
 import type { Item, Mod } from './types'
-const catalogMods: Mod[] = [...parseCatalog(catalog), ...packaged]
-if (new Set(catalogMods.map((m) => m.id)).size !== catalogMods.length)
-  throw Error('Duplicate bundled mod id')
 export const isFeatured = (id: string) => featured.includes(id)
 export const official = [
-  ...featured.map((id) => catalogMods.find((m) => m.id === id)!),
-  ...catalogMods.filter((m) => !isFeatured(m.id)),
+  ...featured.map((id) => packaged.find((m) => m.id === id)!),
+  ...packaged.filter((m) => !isFeatured(m.id)),
 ]
 const key = 'txstreet.mods.v1'
 type Library = {

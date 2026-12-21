@@ -2,7 +2,6 @@
 import { basename, join, resolve } from 'node:path'
 import { cpSync, existsSync, lstatSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { readRelease } from './mod-catalog.mjs'
 const root = fileURLToPath(new URL('../', import.meta.url))
 const [input, ...flags] = process.argv.slice(2)
 if (!input || flags.some((f) => !['--feature', '--reviewed'].includes(f)))
@@ -12,8 +11,7 @@ const id = basename(source)
 if (!/^[a-z][a-z0-9-]{0,39}$/.test(id) || !existsSync(join(source, 'index.ts')))
   throw Error('Choose the extension id directory containing index.ts.')
 const dest = join(root, 'extensions', id)
-if (existsSync(dest) || readRelease(join(root, 'mods')).mods.some((m) => m.id === id))
-  throw Error('Existing ID. Review updates in a normal pull request.')
+if (existsSync(dest)) throw Error('Existing ID. Review updates in a normal pull request.')
 function inspect(path) {
   const stat = lstatSync(path)
   if (stat.isSymbolicLink()) throw Error('No symbolic links in extensions.')

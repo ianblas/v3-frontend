@@ -1,12 +1,11 @@
 import type { Mod } from './types'
-export function download(mod: Mod, repository = false) {
-  const blob = new Blob([JSON.stringify(repository ? { mods: [mod] } : mod, null, 2) + '\n'], {
-    type: 'application/json',
-  })
+export function download(mod: Mod) {
+  if (!mod.source) return
+  const blob = new Blob([mod.source + '\n'], { type: 'text/plain;charset=utf-8' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = repository ? 'txstreet.json' : mod.id + '.json'
+  a.download = 'index.ts'
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

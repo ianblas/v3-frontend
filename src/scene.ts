@@ -33,7 +33,6 @@ import { Application, Container, Graphics, Sprite, Text, Texture } from 'pixi.js
 import type { Block } from './live'
 import { clamp } from './model.mjs'
 import { POOL } from './motion.mjs'
-import { companions } from './mods/companions'
 import { plainStyle, type Rider, type Chain, type Pipeline } from './features'
 
 type Controls = {
@@ -301,7 +300,6 @@ function streetLayer(
   const crowd = new Container()
   crowd.sortableChildren = true
   scene.addChild(crowd)
-  const pets = companions(crowd)
   let hovered = ''
   let tipWidth = 0,
     tipHeight = 0,
@@ -1026,7 +1024,6 @@ function streetLayer(
           )
       }
     }
-    pets.begin(features.companion)
     const visiblePeople = 3 * POOL + stream.visibleOverflow(offset, H)
     for (let i = 0; i < Math.max(visiblePeople, people.length); i++) {
       let p = people[i]
@@ -1086,7 +1083,7 @@ function streetLayer(
       p.body.zIndex = y
       p.shade.visible = x < curbX + 12 && !matrix
       const style =
-        live && chain !== 'eth' && !('vsize' in r) ? plainStyle : features.decorate(r, entry.seed)
+        live && chain !== 'eth' && !('vsize' in r) ? plainStyle : features.decorate(r)
       const matches = houseFilter && shops.slot(r) === districtState.hover
       const highlighted = highlights?.has(r.id)
       const active = preview ? spotlighted : focus === r.id || hovered === r.id
@@ -1130,8 +1127,6 @@ function streetLayer(
       // center-based poses as the character leaves the paving.
       const ground = clamp((marketExitX + 36 - x) / 36)
       p.body.position.set(x, y - (ground * diameter * p.body.scale.y * 27) / 64)
-      if (style.companion && !flight)
-        pets.trail(x, p.body.y, p.body.scale.y, p.body.alpha, entry.seed, time, options.motion)
       const blend = flight?.mix ?? 0
       p.tile.visible = blend > 0
       p.person.visible = !blend
@@ -1340,7 +1335,6 @@ function streetLayer(
         mirrored,
       })
     previousMods = controls.mods.length > 0
-    pets.end()
     shops.animateDoors()
     morphs.flush()
     sheet.flush()
@@ -1368,7 +1362,6 @@ function streetLayer(
     lane.detach()
     exchange.destroy()
     extensions.dispose()
-    pets.dispose()
     scene.destroy({ children: true })
     morphs.destroy()
     sheet.destroy()

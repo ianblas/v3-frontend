@@ -4,11 +4,8 @@ import type { Mod } from '../types'
 import { prepareReply } from './reply.mjs'
 
 const worker = () => new Worker(new URL('./worker.mjs', import.meta.url), { type: 'module' })
-export function inspectReply(
-  text: string,
-  signal: AbortSignal,
-): Promise<{ mod: Mod; converted: boolean }> {
-  const { source, converted } = prepareReply(text)
+export function inspectReply(text: string, signal: AbortSignal): Promise<Mod> {
+  const source = prepareReply(text)
   const w = worker()
   return new Promise((resolve, reject) => {
     const timeout = setTimeout(() => finish('The extension did not load in time.'), 15000)
@@ -19,7 +16,7 @@ export function inspectReply(
       clearTimeout(timeout)
       signal.removeEventListener('abort', stop)
       w.terminate()
-      if (mod) resolve({ mod, converted })
+      if (mod) resolve(mod)
       else reject(Error(error || 'Unable to load this module.'))
     }
     signal.addEventListener('abort', stop, { once: true })

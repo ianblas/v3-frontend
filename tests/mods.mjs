@@ -1,119 +1,77 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, writeFileSync, copyFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { parseCatalog, validate, conflicts, activate, endpoint } from '../src/mods/manifest.mjs'
-import { catalogURL, readBounded } from '../src/mods/repository.mjs'
-import { readRelease, promote } from '../scripts/mod-catalog.mjs'
-import { matches, effects, restore } from '../src/mods/library.mjs'
+import { validate, conflicts, activate, endpoint } from '../src/mods/manifest.mjs'
+import { sourceURL, readBounded, loadSource } from '../src/mods/repository.mjs'
+import { restore } from '../src/mods/library.mjs'
 import { additionalSources, poolRequest, networkBlock } from '../src/mods/feeds.mjs'
 import { reducePacket } from '../src/poolSync.mjs'
-import { identity } from '../src/crowd.mjs'
 import { loadWorkspace } from '../src/workspace.mjs'
-const sample = parseCatalog(readFileSync('public/creator/first-mod.json', 'utf8'))[0]
-const buddy = { ...sample, visual: { ...sample.visual, chains: ['eth', 'btc', 'ltc'] } }
-const mods = [buddy]
-const make = (id, visual) => ({ ...buddy, id, visual })
-const ring = make('ring', { chains: ['eth'], ring: '#ffd356' })
-const alt = make('other', { chains: ['eth'], companion: buddy.visual.companion })
-const item = (mod) => ({ origin: mod === buddy ? 'bundled' : 'local', mod, enabled: true })
+const ring = {
+  id: 'ring',
+  api: 1,
+  version: '1.0.0',
+  name: 'Ring',
+  description: 'Test extension',
+  author: 'Test',
+}
+const item = (mod) => ({ origin: 'bundled', mod, enabled: true })
 const network = { name: 'Custom', symbol: 'xyz', color: '#00cc88', relay: 'https://demo.example' }
 const provider = { source: 'test', relay: 'https://test.example/api/', pollMs: 1800 }
-test('catalog and single mod parsing share strict structural and complexity limits', () => {
-  assert.deepEqual(parseCatalog(JSON.stringify(buddy)), [buddy])
+test('TypeScript metadata and provider URLs are validated', () => {
+  assert.equal(validate(ring), ring)
   for (const bad of [
     null,
     [],
-    make('empty', { chains: ['eth'] }),
-    { mods: [buddy, buddy] },
-    { mods: [buddy], featured: [buddy.id] },
-    { ...buddy, api: 2 },
-    { ...buddy, id: '../abc' },
-    { ...buddy, script: 'alert()' },
-    { ...buddy, website: 'javascript:test' },
-    { ...buddy, network: { ...network, symbol: 'eth' } },
-    { ...buddy, provider: { ...provider, pollMs: 1 } },
-    ...[
-      { chains: ['sol'], ring: '#ffd356' },
-      { chains: [] },
-      { scale: 7 },
-      { oneIn: 0 },
-      { label: 'html' },
-      { ring: 'cyan' },
-      { companion: { ...buddy.visual.companion, count: 4 } },
-      {
-        companion: { ...buddy.visual.companion, shapes: [['poly', '#ffffff', 1, 2, 3, 4, 5, -1]] },
-      },
-    ].map((v) => make('bad', { ...ring.visual, ...v })),
-  ]) {
-    assert.throws(() => parseCatalog(JSON.stringify(bad)))
-  }
-  assert.throws(() => parseCatalog('{"__proto__":1}'))
-  assert.throws(() => parseCatalog(' '.repeat(262145)))
+    { ...ring, api: 2 },
+    { ...ring, id: '../abc' },
+    { ...ring, script: 'alert()' },
+    { ...ring, website: 'javascript:test' },
+    { ...ring, network: { ...network, symbol: 'eth' } },
+    { ...ring, provider: { ...provider, pollMs: 1 } },
+  ])
+    assert.throws(() => validate(bad))
 })
-test('Orbit Buddy is selected by the transaction, independent of ordering and street', () => {
-  const rider = { size: 1, fee: 1 },
-    picked = (id) => matches(buddy.visual, rider, identity(id))
-  const ids = Array.from({ length: 4096 }, (_, i) => '0x' + i.toString(16).padStart(64, '0'))
-  const chosen = ids.filter(picked)
-  assert.ok(chosen.length > 325 && chosen.length < 500)
-  assert.deepEqual(ids.reverse().filter(picked).reverse(), chosen)
-  assert.equal(effects(ring.visual).ring, 0xffd356)
-  assert.ok(!matches({ ...ring.visual, minimumFee: 1.1 }, rider, 1))
-  assert.ok(!matches({ ...ring.visual, minimumSize: 2 }, rider, 1))
-})
-test('only overlapping chains and channels conflict, approval is explicit and atomic', () => {
-  const installed = [item(buddy), item(ring)]
-  assert.deepEqual(conflicts(buddy, ring), [])
-  assert.deepEqual(conflicts(alt, make('ltc', { ...alt.visual, chains: ['ltc'] })), [])
-  assert.deepEqual(conflicts({ ...buddy, network }, { ...alt, network }), ['XYZ', 'ETH companion'])
-  assert.throws(() => activate(installed, item(alt)))
-  assert.throws(() => activate(installed, item(alt), ['ring']))
+test('network conflicts require approval and never disable other extensions', () => {
+  const a = { ...ring, id: 'alpha', network },
+    b = { ...ring, id: 'beta', network }
+  const installed = [item(a), item(ring)]
+  assert.deepEqual(conflicts(a, b), ['XYZ'])
+  assert.throws(() => activate(installed, item(b)))
+  assert.throws(() => activate(installed, item(b), ['ring']))
   assert.deepEqual(
-    activate(installed, item(alt), [buddy.id]).map((x) => x.enabled),
+    activate(installed, item(b), ['alpha']).map((x) => x.enabled),
     [false, true, true],
   )
   assert.equal(installed[0].enabled, true)
 })
-test('restore validates each row, preserves a working mod and never trusts a forged official source', () => {
+test('restore rejects a forged official source, malformed entries and duplicates', () => {
   const saved = {
-    installed: [
-      item(buddy),
-      item(alt),
-      null,
-      item({ ...ring, script: 'bad' }),
-      { ...item(ring), origin: 'bundled' },
-      item(ring),
-    ],
+    installed: [null, item({ ...ring, id: 'fake' }), item(ring), item(ring)],
     repos: ['abc/def', 'javascript:foo'],
     paused: true,
   }
-  const restored = restore(JSON.stringify(saved), mods)
-  assert.deepEqual(
-    restored.installed.map((x) => x.enabled),
-    [true, false, true],
-  )
+  const restored = restore(JSON.stringify(saved), [ring])
+  assert.deepEqual(restored.installed, [item(ring)])
   assert.deepEqual(restored.repos, ['abc/def'])
   assert.equal(restored.paused, true)
-  assert.deepEqual(restore('bad', mods).installed, [])
+  assert.deepEqual(restore('bad', [ring]).installed, [])
   const windows = [{ key: 'mods' }, { key: 'network:xyz' }, { key: 'network:../' }]
   assert.deepEqual(
     loadWorkspace(() => JSON.stringify({ windows })).windows.map((w) => w.key),
     ['mods', 'network:xyz'],
   )
 })
-test('repo import supports releases, public JSON and localhost with bounded streaming', async () => {
+test('repo import supports releases, direct TypeScript and localhost with bounded streaming', async () => {
   const raw = 'https://raw.githubusercontent.com/team/repo/'
   for (const spec of [
     'team/repo',
     'https://github.com/team/repo.git',
     'https://github.com/team/repo/',
   ])
-    assert.equal(catalogURL(spec), raw + 'HEAD/txstreet.json')
+    assert.equal(sourceURL(spec), raw + 'HEAD/index.ts')
   for (const spec of ['team/repo@v1', 'https://github.com/team/repo/tree/v1'])
-    assert.equal(catalogURL(spec), raw + 'v1/txstreet.json')
-  assert.equal(catalogURL('http://127.0.0.1:4010/foo.json'), 'http://127.0.0.1:4010/foo.json')
+    assert.equal(sourceURL(spec), raw + 'v1/index.ts')
+  assert.equal(sourceURL('http://127.0.0.1:4010/foo.ts'), 'http://127.0.0.1:4010/foo.ts')
   for (const url of [
     'data:,x',
     'javascript:x',
@@ -177,27 +135,17 @@ test('network blocks reject duplicate rows, invalid dimensions and unsupported i
   for (const rows of [[...block.rows, block.rows[0]], [{ id: 'test', size: 0 }], [{ id: '<x>' }]])
     assert.throws(() => networkBlock({ ...block, rows }))
 })
-test('promote one reviewed mod, prevent overwrites, preserve attribution, control featuring locally', () => {
-  const root = mkdtempSync(join(tmpdir(), 'txstreet-mods-'))
-  for (const file of ['txstreet.json', 'featured.json'])
-    copyFileSync('mods/' + file, join(root, file))
-  const input = join(root, 'contribution.json')
-  const old = readFileSync(join(root, 'txstreet.json'), 'utf8')
-  writeFileSync(input, JSON.stringify({ mods: [ring, alt] }))
-  assert.throws(() => promote(root, input, []))
-  promote(root, input, [ring.id, '--dry-run'])
-  assert.equal(readFileSync(join(root, 'txstreet.json'), 'utf8'), old)
-  promote(root, input, [ring.id, '--feature'])
-  assert.equal(readRelease(root).featured[0], ring.id)
-  assert.deepEqual(readRelease(root).mods.at(-1), ring)
-  writeFileSync(input, JSON.stringify({ ...ring, version: '1.0.1' }))
-  assert.throws(() => promote(root, input, []))
-  promote(root, input, ['--update'])
-  assert.equal(readRelease(root).mods.at(-1).version, '1.0.1')
-  writeFileSync(input, JSON.stringify(ring))
-  assert.throws(() => promote(root, input, ['--update']))
+test('import reads only the selected file and never sends credentials', async (t) => {
+  const signal = new AbortController().signal
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, 'https://raw.githubusercontent.com/team/repo/v2/index.ts')
+    assert.equal(options.credentials, 'omit')
+    assert.equal(options.redirect, 'error')
+    return new Response('source text')
+  })
+  assert.equal(await loadSource('team/repo@v2', signal), 'source text')
+  assert.throws(() => sourceURL('https://example.org/list.json'))
 })
-
 import { applyPolicy, policyCache } from '../src/mods/policy.mjs'
 import { gasBuses } from '../src/projections.mjs'
 import { bitcoinForecast } from '../src/bitcoinPacking.mjs'
@@ -271,9 +219,9 @@ test('Bitcoin strategy changes candidate order and sidewalk while keeping parent
     [8, 1, 5],
   )
 })
-test('code hooks are build-only and exclusive policies require a switch', async () => {
+test('exclusive policies require a switch and undeclared hosts are blocked', async () => {
   const ext = { ...ring, code: ['rank', 'settings'] }
-  assert.throws(() => parseCatalog(JSON.stringify(ext)))
+  assert.throws(() => validate(ext))
   assert.deepEqual(conflicts(ext, { code: ['rank'] }), ['rank'])
   assert.throws(() => validate({ ...ring, hosts: ['https://example.org'] }))
   await assert.rejects(
@@ -331,11 +279,4 @@ test('debris contacts the ground and comes to rest across supported frame rates'
     return p.x
   }
   assert.ok(Math.abs(simulate(15) - simulate(60)) < 5)
-})
-
-test('retired effect records cannot activate or displace other installed mods', () => {
-  const stale = { ...buddy, id: 'retired', effect: 'obsolete' }
-  assert.throws(() => parseCatalog(JSON.stringify(stale)))
-  const saved = JSON.stringify({ installed: [item(stale), item(ring)] })
-  assert.deepEqual(restore(saved, []).installed, [item(ring)])
 })

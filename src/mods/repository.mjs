@@ -1,6 +1,6 @@
-import { endpoint, parseCatalog, maxBytes } from './manifest.mjs'
+import { endpoint } from './manifest.mjs'
 
-export function catalogURL(input) {
+export function sourceURL(input) {
   const value = input.trim().replace(/\/$/, '')
   const match =
     /^(?:https:\/\/github\.com\/)?([a-z0-9_-]+)\/([a-z0-9_.-]+?)(?:\.git)?(?:@([a-z0-9_.-]+)|\/tree\/([a-z0-9_.-]+))?$/i.exec(
@@ -10,11 +10,11 @@ export function catalogURL(input) {
     const [, owner, repo, ref, branch] = match
     const parts = [owner, repo, ref || branch || 'HEAD']
     if (parts.some((x) => x === '.' || x === '..')) throw Error('Check the repository path.')
-    return 'https://raw.githubusercontent.com/' + parts.join('/') + '/txstreet.json'
+    return 'https://raw.githubusercontent.com/' + parts.join('/') + '/index.ts'
   }
   const url = endpoint(value)
-  if (!url.toLowerCase().endsWith('.json'))
-    throw Error('Enter owner/repo, its GitHub URL, or a direct .json URL.')
+  if (!url.toLowerCase().endsWith('.ts'))
+    throw Error('Enter owner/repo, its GitHub URL, or a direct .ts URL.')
   return url
 }
 export const remoteOptions = {
@@ -40,11 +40,11 @@ export async function readBounded(res, limit) {
     text += decoder.decode(value, { stream: true })
   }
 }
-export async function loadCatalog(input, signal) {
-  const url = catalogURL(input)
+export async function loadSource(input, signal) {
+  const url = sourceURL(input)
   const response = await fetch(url, {
     ...remoteOptions,
     signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
   })
-  return parseCatalog(await readBounded(response, maxBytes))
+  return readBounded(response, 256 * 1024)
 }

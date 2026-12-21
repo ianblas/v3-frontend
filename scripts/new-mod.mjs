@@ -1,11 +1,9 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { validate, parseCatalog } from '../src/mods/manifest.mjs'
+import { validate } from '../src/mods/manifest.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
-const catalog = parseCatalog(readFileSync(join(root, 'mods/txstreet.json'), 'utf8'))
-
 export function createMod(id, type = 'layer', directory = root) {
   if (!['tool', 'layer'].includes(type)) throw Error('Unknown TypeScript starter.')
   const name = id
@@ -14,26 +12,18 @@ export function createMod(id, type = 'layer', directory = root) {
     .map((s) => s.charAt(0).toUpperCase() + s.slice(1))
     .join(' ')
   const tool = type === 'tool'
-  const manifest = validate(
-    {
-      api: 1,
-      id,
-      name,
-      author: 'Local creator',
-      version: '1.0.0',
-      description: tool
-        ? 'Open the latest block on either visible street.'
-        : 'A little beacon above each visible block.',
-    },
-    true,
-  )
+  const manifest = validate({
+    api: 1,
+    id,
+    name,
+    author: 'Local creator',
+    version: '1.0.0',
+    description: tool
+      ? 'Open the latest block on either visible street.'
+      : 'A little beacon above each visible block.',
+  })
   const target = join(directory, 'extensions', id)
-  if (
-    catalog.some((m) => m.id === id) ||
-    existsSync(target) ||
-    existsSync(join(directory, id, 'txstreet.json'))
-  )
-    throw Error('That mod ID is taken. Choose a new ID.')
+  if (existsSync(target)) throw Error('That mod ID is taken. Choose a new ID.')
   mkdirSync(join(directory, 'extensions'), { recursive: true })
   mkdirSync(target)
   const write = (file, text) =>

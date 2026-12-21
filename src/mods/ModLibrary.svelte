@@ -15,11 +15,10 @@
   } from './store'
   import { inspectReply } from './browser/host'
   import { changes } from './services.mjs'
-  import { parseCatalog, collisions, slots, maxBytes } from './manifest.mjs'
-  import { loadCatalog, catalogURL } from './repository.mjs'
+  import { collisions } from './manifest.mjs'
+  import { loadSource } from './repository.mjs'
   import { download } from './author'
   import { assistants, codePrompt, launchURL, repairPrompt } from './prompts.mjs'
-  import Preview from './Preview.svelte'
   import { native, preferences } from './native'
   import ModSettings from './ModSettings.svelte'
   import type { Item, Mod } from './types'
@@ -48,7 +47,7 @@
   let repair = $state('')
   let repairBox = $state<HTMLTextAreaElement>()
   let repairCopied = $state(false)
-  let converted = $state(false)
+  let replyOrigin = $state('paste')
   async function copyRepair() {
     try {
       await navigator.clipboard.writeText(repair)
@@ -73,11 +72,8 @@
     checking = job
     reviewing = true
     try {
-      const result = await inspectReply(reply, job.signal)
-      if (!job.signal.aborted) {
-        await enable(result.mod, 'paste')
-        converted = result.converted
-      }
+      const mod = await inspectReply(reply, job.signal)
+      if (!job.signal.aborted) await enable(mod, replyOrigin)
     } catch (e) {
       if (!job.signal.aborted) {
         fail(e)
@@ -87,21 +83,18 @@
       if (checking === job) cancelReview()
     }
   }
-  async function editSource(m: Mod) {
+  async function openSource(text: string, source: string) {
     change('Create')
     codeBase = ''
-    reply = m.source ?? ''
+    reply = text
+    replyOrigin = source
     await tick()
     replyBox?.focus()
   }
   let ideaInput = $state<HTMLTextAreaElement>()
-  let result = $state<HTMLDivElement>()
   let adding = $state(false),
     input = $state(''),
     loading = $state(false)
-  let origin = $state(''),
-    loaded = $state.raw<Mod[]>([]),
-    drafts = $state.raw<Mod[]>([])
   let error = $state(''),
     message = $state(''),
     idea = $state('')
@@ -124,13 +117,7 @@
   const blocked = $derived(pending ? plan?.missing.get(pending.mod.id) : undefined)
   const lookup = (id: string) => $library.installed.find((x) => x.mod.id === id)
   const from = (s: string) =>
-    s === 'bundled'
-      ? 'Official catalog'
-      : s === 'paste'
-        ? 'Browser extension'
-        : s === 'local'
-          ? 'This device'
-          : s
+    s === 'bundled' ? 'Official library' : s === 'paste' ? 'This device' : s
   const same = (a: Mod, b: Mod) => JSON.stringify(a) === JSON.stringify(b)
   const picked = $derived($library.installed.filter((x) => x.enabled).length)
   function cancelLoad() {
@@ -141,7 +128,7 @@
   onDestroy(cancelLoad)
   function reset() {
     cancelReview()
-    enabledPaste = repairCopied = converted = false
+    enabledPaste = repairCopied = false
     message = error = repair = fallback = ''
     pending = undefined
   }
@@ -150,7 +137,6 @@
     reset()
     tab = t
     adding = false
-    drafts = []
   }
   function fail(e: unknown) {
     message = ''
@@ -163,27 +149,16 @@
     controller = stop
     loading = true
     input = repo.trim()
-    loaded = []
-    drafts = []
-    origin = ''
     try {
-      const entries = await loadCatalog(input, stop.signal)
+      const source = await loadSource(input, stop.signal)
       if (stop.signal.aborted) return
       saveRepo(input)
-      origin = input
-      if (!entries.length) throw Error('This repository has no mods yet.')
-      loaded = entries
-      message =
-        'Loaded ' +
-        entries.length +
-        ' mod' +
-        (entries.length === 1 ? '' : 's') +
-        '. Review before installing.'
+      await openSource(source, input)
     } catch (e) {
       if (!stop.signal.aborted)
         fail(
           e instanceof TypeError
-            ? new Error('Check the public URL, txstreet.json and cross-origin access.')
+            ? new Error('Check the public URL, index.ts and cross-origin access.')
             : e,
         )
     } finally {
@@ -196,17 +171,13 @@
     node.value = ''
     if (!f) return
     try {
-      if (f.size > maxBytes) throw Error('File exceeds 256 KB.')
+      if (!f.name.toLowerCase().endsWith('.ts') || f.size > 256 * 1024)
+        throw Error('Choose a TypeScript file up to 256 KB.')
       cancelLoad()
-      reset()
-      drafts = []
-      loaded = []
-      origin = ''
-      const entries = parseCatalog(await f.text())
-      if (!entries.length) throw Error('This catalog is empty.')
-      drafts = entries
-      await tick()
-      result?.scrollIntoView({ block: 'nearest' })
+      const stop = new AbortController()
+      controller = stop
+      const text = await f.text()
+      if (!stop.signal.aborted) await openSource(text, 'paste')
     } catch (e) {
       fail(e)
     }
@@ -250,18 +221,10 @@
       error = 'Another source owns this ID. Remove its installation or change the new ID first.'
       return
     }
-    if (
-      m.code ||
-      source !== 'bundled' ||
-      m.network ||
-      m.provider ||
-      collisions($library.installed, m).length
-    ) {
-      pending = item
-      await tick()
-      review?.focus()
-      review?.scrollIntoView({ block: 'nearest' })
-    } else confirmItem(item)
+    pending = item
+    await tick()
+    review?.focus()
+    review?.scrollIntoView({ block: 'nearest' })
   }
   function confirmItem(item: Item) {
     try {
@@ -334,8 +297,8 @@
       <h3>Personal repositories</h3>
       {#if adding}
         <p>
-          Load a public GitHub repository with a root txstreet.json, or paste a direct JSON URL. No
-          submission required.
+          Load index.ts from a public GitHub repository or enter a direct .ts URL. Review the source
+          before enabling it.
         </p>
         <form
           onsubmit={(e) => {
@@ -356,16 +319,10 @@
         </form>
         <p>
           <button class="quiet" disabled={loading} onclick={() => picker?.click()}>
-            Open saved catalog
+            Open TypeScript file
           </button>
-          <input
-            type="file"
-            hidden
-            accept=".json,application/json"
-            bind:this={picker}
-            onchange={file}
-          />
-          Only the catalog is fetched. Installed versions stay pinned until you review an update.
+          <input type="file" hidden accept=".ts" bind:this={picker} onchange={file} />
+          Installed versions stay pinned until you approve a replacement.
         </p>
       {/if}
       {#each $library.repos as r}
@@ -376,10 +333,6 @@
             onclick={() => {
               cancelLoad()
               saveRepo(r, true)
-              if (origin === r) {
-                origin = ''
-                loaded = []
-              }
               reset()
             }}
           >
@@ -396,10 +349,7 @@
         <h3>1. What should your mod do?</h3>
         <a href="/AGENTS.md" target="_blank" rel="noreferrer">Creator guide ↗</a>
       </div>
-      <p>
-        Describe your idea. The prompt includes a working example and everything your agent needs to
-        get started.
-      </p>
+      <p>Describe your idea, then send the prompt to your coding agent.</p>
       {#if codeBase}<p>
           Remixing <b>{codeBase}</b>
           <button
@@ -430,9 +380,8 @@
         {/each}
       </div>
       <p>
-        Use the prompt in Codex, Cursor or Claude Code. ChatGPT and Claude may receive it in the URL
-        and submit it automatically. Gemini and long prompts use copy and paste. Leave out private
-        information.
+        ChatGPT and Claude can open with your idea in the URL. For other chats, paste the copied
+        prompt. Leave out private information.
       </p>
       {#if idea.trim() || fallback}<details open={!!fallback}>
           <summary>{fallback ? 'Copy manually' : 'Preview prompt'}</summary>
@@ -445,10 +394,11 @@
         </details>{/if}
     </div>
     <div class="box creator">
-      <h3>2. Paste the agent’s reply</h3>
+      <h3>{replyOrigin === 'paste' ? '2. Paste the reply' : 'Review imported code'}</h3>
+      {#if replyOrigin !== 'paste'}<p>{replyOrigin}</p>{/if}
       <p>
-        Paste the whole reply or just the code. Review the result before enabling it. This page runs
-        self-contained TypeScript scene layers. Other hooks require a frontend build.
+        Paste the full response or a single TypeScript file. You’ll review it before it runs on your
+        street.
       </p>
       <textarea
         class="source"
@@ -458,7 +408,10 @@
         bind:this={replyBox}
         bind:value={reply}
         placeholder="Paste a reply containing one index.ts module…"
-        oninput={reset}></textarea>
+        oninput={() => {
+          reset()
+          if (!replyBox?.value) replyOrigin = 'paste'
+        }}></textarea>
       <div class="actions">
         <button class="primary" disabled={reviewing || !reply.trim()} onclick={inspect}>
           {reviewing ? 'Checking extension…' : 'Review extension'}
@@ -468,6 +421,7 @@
             onclick={() => {
               reset()
               reply = ''
+              replyOrigin = 'paste'
             }}
           >
             Clear
@@ -536,9 +490,6 @@
       {#each plan?.warnings ?? [] as note}<p>{note}</p>{/each}
       {#if pending.mod.source}
         <p>{pending.mod.description}</p>
-        {#if converted}<p>
-            Converted an older reply to TypeScript. You can review the generated source below.
-          </p>{/if}
         <p>
           This extension runs in an isolated worker. It can draw over the street and temporarily
           hide transaction sprites. Its source and settings are saved on this device.
@@ -595,10 +546,8 @@
         : undefined,
     )}
     {const Cover = $derived(extension?.hooks.preview)}
-    <div class={{ box: true, card: true, visual: !!m.visual || !!Cover }}>
-      {#if extension && Cover}<Cover
-          prefs={preferences(extension, $library.settings[m.id])}
-        />{:else if m.visual}<Preview v={m.visual} />{/if}
+    <div class={{ box: true, card: true, visual: !!Cover }}>
+      {#if extension && Cover}<Cover prefs={preferences(extension, $library.settings[m.id])} />{/if}
       <div class="info">
         <div class="meta">
           {#if source === 'bundled' && isFeatured(m.id)}<span class="featured">
@@ -607,15 +556,11 @@
           <span>
             {extension?.hooks.theme
               ? 'Theme'
-              : extension || m.source
-                ? 'Code mod'
-                : m.network
-                  ? 'Network'
-                  : m.provider
-                    ? 'Data source'
-                    : m.visual?.companion
-                      ? 'Companion'
-                      : 'Visual'}
+              : m.network
+                ? 'Network'
+                : m.provider
+                  ? 'Data source'
+                  : 'TypeScript'}
           </span>
           {#if active}<span class="enabled">
               {$suspended.has(m.id)
@@ -634,11 +579,6 @@
         {#each affected?.fallbacks ?? [] as f}<p>
             Disabling this mod removes {f.service} from {f.name}.
           </p>{/each}
-        {#if m.visual}<div class="coins">
-            {#each m.visual.chains as chain}<span>
-                <img alt="" src={'/art/' + chain + '.png'} />{chain.toUpperCase()}
-              </span>{/each}
-          </div>{/if}
         {#if m.network}<p>
             {m.network.name} · {m.network.symbol.toUpperCase()} · {m.network.relay}
           </p>{/if}
@@ -679,7 +619,9 @@
               {installed ? 'Enable' : current ? 'Review changes' : 'Install & enable'}
             </button>
           {/if}
-          {#if m.source}<button onclick={() => editSource(m)}>Edit source</button>{/if}
+          {#if m.source}<button onclick={() => openSource(m.source!, source)}>
+              Edit source
+            </button>{/if}
           {#if tab === 'Installed'}<button
               class="quiet"
               onclick={() => {
@@ -707,44 +649,21 @@
       <details>
         <summary>Details & source</summary>
         <p>
-          {from(source)} · {m.id}{#if m.visual}
-            · {slots.filter((k) => Object.hasOwn(m.visual!, k)).join(', ')}{/if}
+          {from(source)} · {m.id}
         </p>
-        {#if m.visual}<p>
-            Applied after built-in styles and before quick rules. Hover and follow highlights take
-            priority. Matrix controls its own tint.
-          </p>{/if}
-        {#if m.source}<p>TypeScript · Isolated worker</p>
-        {:else if extension}<p>TypeScript · extensions/{m.id}/index.ts · {m.code?.join(', ')}</p>
+        {#if m.source}
+          <button onclick={() => download(m)}>Download index.ts</button>
+        {:else if extension}
+          <p>extensions/{m.id}/index.ts · {m.code?.join(', ')}</p>
           {#each extension.hosts ?? [] as host}<p>External host · {host}</p>{/each}
-        {:else}
-          <div class="actions">
-            <button onclick={() => download(m)}>Export mod</button><button
-              onclick={() => download(m, true)}
-            >
-              Export repo
-            </button>
-          </div>
         {/if}
         <pre>{m.source ?? JSON.stringify(m, null, 2)}</pre>
       </details>
     </div>
   {/snippet}
   {#if tab === 'Discover'}
-    {#if drafts.length}
-      <div bind:this={result} class="draft">
-        {#each drafts as mod}{@render card(mod, 'local')}{/each}
-      </div>
-    {/if}
-    {#if origin}
-      <div class="section">
-        <h3>{origin}</h3>
-        <a href={catalogURL(origin)} target="_blank" rel="noreferrer">JSON ↗</a>
-      </div>
-      {#each loaded as mod}{@render card(mod, origin)}{/each}
-    {/if}
     <div class="section">
-      <h3>Official catalog</h3>
+      <h3>Official library</h3>
       <small>Curated by TxStreet</small>
     </div>
     {#each official as mod}{@render card(mod, 'bundled')}{/each}
@@ -805,11 +724,6 @@
   .creator p {
     font-size: 13px;
   }
-  .draft {
-    display: grid;
-    gap: 16px;
-    min-width: 0;
-  }
   .library {
     container-type: inline-size;
     display: flex;
@@ -827,7 +741,6 @@
   .invite,
   .repo,
   .meta,
-  .coins,
   form {
     display: flex;
     align-items: center;
@@ -1007,22 +920,6 @@
     color: var(--good);
     background: var(--good-bg);
   }
-  .coins {
-    gap: 16px;
-    margin-bottom: 20px;
-  }
-  .coins span {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12px;
-    font-weight: 600;
-  }
-  .coins img {
-    width: 19px;
-    height: 19px;
-    object-fit: contain;
-  }
   details {
     grid-column: 1/-1;
     color: var(--muted);
@@ -1098,9 +995,6 @@
     .info p,
     .box p {
       font-size: 13px;
-    }
-    .coins {
-      margin-bottom: 12px;
     }
     h1,
     h2 {

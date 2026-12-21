@@ -3,70 +3,14 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import Ajv from 'ajv/dist/2020.js'
-import { parseCatalog, slots } from '../src/mods/manifest.mjs'
 import { coreKeys } from '../src/mods/services.mjs'
 import { creatorGuide } from '../scripts/guide.mjs'
 import { createMod } from '../scripts/new-mod.mjs'
-const read = (name) => readFileSync('public/creator/' + name, 'utf8')
-const schema = JSON.parse(read('txstreet.schema.json'))
-const check = new Ajv({ strictTuples: false, strictRequired: false }).compile(schema)
-const sample = JSON.parse(read('first-mod.json'))
-test('published JSON Schema and importer agree on examples and malformed mods', () => {
-  const network = {
-    symbol: 'nova',
-    name: 'Nova',
-    color: '#33ba00',
-    relay: 'https://example.com/v1',
-  }
-  const provider = { source: 'mine', relay: 'http://localhost:8080', pollMs: 1000 }
-  for (const input of [
-    sample,
-    { mods: [sample] },
-    { mods: [] },
-    { ...sample, network, provider },
-    { ...sample, visual: { chains: ['eth'], label: 'fee' } },
-    {
-      ...sample,
-      visual: {
-        chains: ['ltc'],
-        companion: { count: 2, motion: 'float', shapes: [['poly', '#ffffff', 1, 2, 3, 4, 5, 6]] },
-      },
-    },
-  ]) {
-    assert.ok(check(input), JSON.stringify(check.errors))
-    parseCatalog(JSON.stringify(input))
-  }
-  for (const patch of [
-    { api: 2 },
-    { script: 'code' },
-    { effect: 'obsolete' },
-    { visual: { chains: ['eth'] } },
-    { provider: { ...provider, pollMs: 999 } },
-    { network: { ...network, symbol: 'btc' } },
-    {
-      visual: {
-        chains: ['ltc'],
-        companion: {
-          count: 1,
-          motion: 'float',
-          shapes: [['poly', '#ffffff', 1, 2, 3, 4, 5, 6, 7]],
-        },
-      },
-    },
-  ]) {
-    const input = { ...sample, ...patch }
-    assert.equal(check(input), false)
-    assert.throws(() => parseCatalog(JSON.stringify(input)))
-  }
-})
-test('the creator spec covers every versioned service and visual channel', () => {
+test('the guide covers the versioned services', () => {
   const doc = creatorGuide()
   assert.ok(doc.includes('## Building mods that work together'))
   assert.ok(doc.includes('## Relay protocol'))
-  assert.ok(doc.includes('](creator/first-mod.json)'))
-  for (const key of [...coreKeys, ...slots]) assert.ok(doc.includes('`' + key + '`'), key)
-  assert.deepEqual(schema.$defs.visual.anyOf.map((v) => v.required[0]).sort(), [...slots].sort())
+  for (const key of coreKeys) assert.ok(doc.includes('`' + key + '`'), key)
 })
 test('mod starters generate usable files and refuse collisions and invalid paths', () => {
   const root = mkdtempSync(join(tmpdir(), 'txstreet-starter-'))
@@ -90,7 +34,7 @@ import {
   assistants,
   launchURL,
 } from '../src/mods/prompts.mjs'
-import { fracture, kick, ricochet, launch } from '../extensions/destruction/physics.mjs'
+import { fracture, kick, fall, launch } from '../extensions/destruction/physics.mjs'
 
 test('resource ownership and the renderer handshake are symmetric and code only', () => {
   const effect = { code: ['layer'], exclusive: ['street.pointer'] }
@@ -102,7 +46,6 @@ test('resource ownership and the renderer handshake are symmetric and code only'
   }
   assert.deepEqual(conflicts(effect, compatible), [])
   assert.deepEqual(conflicts(effect, { code: ['theme'] }), [])
-  assert.throws(() => parseCatalog(JSON.stringify({ ...sample, exclusive: ['street.pointer'] })))
   assert.throws(() => validateNeeds({ exclusive: ['capture'] }))
   assert.throws(() => validateNeeds({ optional: ['foo.bar@1'], requires: ['foo.bar@1'] }))
   validateNeeds({ optional: ['foo.bar@1'], exclusive: ['street.pointer'] })
@@ -137,16 +80,16 @@ test('the site, guide, repair flow and assistant buttons use the same portable p
   assert.ok(guide.includes('export type SceneFrame'))
   const idea = 'Paint & play #1 🔥'
   const remix = codePrompt(idea, 'destruction')
-  assert.match(remix, /extensions\/destruction\//)
+  assert.match(remix, /extensions\/destruction/)
   const fresh = codePrompt(idea, '')
-  assert.ok(fresh.endsWith(idea))
-  assert.doesNotMatch(fresh, /https?:|Remix|fx\.path/)
+  assert.ok(fresh.indexOf(idea) < fresh.indexOf(browserInstructions))
   assert.match(fresh, /export default defineMod/)
-  assert.match(fresh, /one fenced TypeScript block/)
-  assert.match(fresh, /retired/)
+  assert.match(fresh, /one complete TypeScript code block/)
+  assert.ok(fresh.length < 600)
+  assert.ok(!fresh.includes('```'))
   const repair = repairPrompt('example error')
   assert.match(repair, /example error/)
-  for (const prompt of [fresh, remix, repair]) assert.ok(prompt.startsWith(browserInstructions))
+  for (const prompt of [fresh, remix, repair]) assert.ok(prompt.endsWith(browserInstructions))
   for (const assistant of assistants) {
     for (const prompt of [fresh, remix]) {
       const link = new URL(launchURL(assistant, prompt))
@@ -173,27 +116,73 @@ test('irregular fragments cover all the original painted area', () => {
     assert.ok(Math.abs(area - w * h) < 1e-6)
   }
 })
-test('laser launches faster and reflects off all four boundaries at low FPS', () => {
-  const bounds = { left: -500, right: 700, top: 100, bottom: 800 }
-  const impulse = () => kick({ x: 0, y: 300, radius: 50 }, { x: 45, y: 300 }, 1, () => 0.5)
-  const speed = (p) => Math.hypot(p.vx, p.vy)
-  assert.ok(
-    speed(launch(impulse(), true, () => 0.5)) > 2 * speed(launch(impulse(), false, () => 0.5)),
-  )
-  for (const [x, y, vx, vy] of [
-    [-485, 300, -850, 0],
-    [685, 300, 850, 0],
-    [20, 113, 0, -850],
-    [20, 788, 0, 850],
-  ]) {
-    const p = { x, y, vx, vy, spin: 1, angle: 0 }
-    assert.ok(ricochet(p, 0.12, bounds, 10))
-    assert.ok(vx ? p.vx * vx < 0 : p.vy * vy < 0)
-    for (let i = 0; i < 120; i++) {
-      ricochet(p, 1 / 15, bounds, 10)
-      assert.ok(p.x >= -490 && p.x <= 690 && p.y >= 110 && p.y <= 790)
+const bounds = { left: -500, right: 700, top: 100, bottom: 800 }
+const impulse = () => kick({ x: 0, y: 300, radius: 50 }, { x: 45, y: 300 }, 1, () => 0.5)
+test('blast and laser throw characters above the pavement, land and settle at consistent positions', () => {
+  for (const laser of [true, false]) {
+    let resting
+    for (const fps of [15, 30, 60, 120]) {
+      const p = launch(impulse(), laser, () => 0.5)
+      let peak = 0,
+        rebound = 0,
+        impacts = []
+      for (let i = 0; i < fps * 4; i++) {
+        const impact = fall(p, 1 / fps, bounds, 12)
+        if (impact) impacts.push(impact)
+        assert.ok(p.z >= 0)
+        if (impacts.length) rebound = Math.max(rebound, p.z)
+        else peak = Math.max(peak, p.z)
+      }
+      assert.ok(peak > (laser ? 200 : 95))
+      assert.ok(impacts.length >= 2 && impacts[0] > impacts[1] * 3)
+      assert.ok(rebound > 1 && rebound < peak * 0.08)
+      assert.equal(p.z, 0)
+      assert.equal(Math.hypot(p.vx, p.vy, p.vz, p.spin), 0)
+      assert.ok(p.x > 100 && p.x < bounds.right - 12)
+      assert.ok(p.y > bounds.top + 12 && p.y < bounds.bottom - 12)
+      if (resting) assert.ok(Math.hypot(p.x - resting.x, p.y - resting.y) < 0.1)
+      resting = p
     }
   }
+})
+test('a packed cabin spreads across the street even with the same outward impulse', () => {
+  const bins = new Set()
+  for (let i = 0; i < 100; i++) {
+    let draw = 0
+    const p = launch(impulse(), true, () => (++draw === 5 ? i / 100 : 0.5))
+    fall(p, 4, bounds, 8)
+    assert.ok(p.x > 45 && p.x < bounds.right - 8)
+    bins.add(Math.floor(p.x / 50))
+  }
+  assert.ok(bins.size >= 7)
+})
+test('scroll and pane resizing do not drag a character with the viewport', () => {
+  const a = launch(impulse(), true, () => 0.5)
+  const b = { ...a }
+  for (let i = 0; i < 180; i++) {
+    fall(a, 1 / 60, bounds, 12)
+    fall(b, 1 / 60, i ? { left: 10, right: 120, top: 700, bottom: 1200 } : bounds, 12)
+    assert.deepEqual(a, b)
+  }
+  const resting = { ...a }
+  fall(a, 0.1, bounds, 12)
+  assert.deepEqual(a, resting)
+})
+test('the laser keeps the current altitude on another hit and can lift a settled character', () => {
+  const p = launch(impulse(), false, () => 0.5)
+  const fast = launch(impulse(), true, () => 0.5)
+  assert.ok(fast.vx > p.vx * 2)
+  fall(p, 0.3, bounds, 12)
+  const lift = p.z
+  launch(p, true, () => 0.5)
+  assert.equal(p.z, lift)
+  fall(p, 0.04, bounds, 12)
+  assert.ok(p.z > lift)
+  fall(p, 4, bounds, 12)
+  assert.equal(p.z, 0)
+  launch(p, true, () => 0.5)
+  fall(p, 0.1, bounds, 12)
+  assert.ok(p.z > 0)
 })
 
 import { traceCut, islands } from '../extensions/destruction/cuts.mjs'
