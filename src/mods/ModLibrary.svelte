@@ -14,6 +14,7 @@
     pause,
     saveRepo,
   } from './store'
+  import { playPath } from './play.mjs'
   import { inspectReply } from './browser/host'
   import { changes } from './services.mjs'
   import { collisions } from './manifest.mjs'
@@ -202,6 +203,20 @@
   let copied = $state(false)
   let copyTimer: ReturnType<typeof setTimeout> | undefined
   onDestroy(() => clearTimeout(copyTimer))
+  let copiedGame = $state('')
+  let gameTimer: ReturnType<typeof setTimeout> | undefined
+  onDestroy(() => clearTimeout(gameTimer))
+  async function copyGame(id: string) {
+    const url = location.origin + playPath(id, location.pathname)
+    try {
+      await navigator.clipboard.writeText(url)
+      clearTimeout(gameTimer)
+      copiedGame = id
+      gameTimer = setTimeout(() => (copiedGame = ''), 2200)
+    } catch {
+      window.prompt('Copy play link', url)
+    }
+  }
   async function copy() {
     const text = prompt
     reset()
@@ -611,6 +626,12 @@
           </p>{/if}
         {#if m.provider}<p>Ethereum mempool · {m.provider.relay}</p>{/if}
         <div class="actions">
+          {#if source === 'bundled' && native.get(m.id)?.play && !safeMode}
+            <a class="cta" href={playPath(m.id, location.pathname)}>Play now</a>
+            <button aria-live="polite" onclick={() => copyGame(m.id)}>
+              {copiedGame === m.id ? 'Link copied' : 'Copy play link'}
+            </button>
+          {/if}
           {#if active}
             <button
               onclick={() => {

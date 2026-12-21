@@ -16,7 +16,7 @@
   import { observeStreet, type StreetFeed } from './mods/streets'
   import type { Network as Coin } from './mods/types'
   import NetworkBoard from './mods/NetworkBoard.svelte'
-  import { activeMods, running } from './mods/store'
+  import { activeMods, running, game, exitGame } from './mods/store'
   import { services } from './mods/core'
   import { policyCache } from './mods/policy.mjs'
   import Slot from './mods/Slot.svelte'
@@ -230,6 +230,8 @@
   let views = $state.raw<Record<string, Inspector>>(initialViews)
   let stack = $state<string[]>(restored.windows.map((w) => w.key))
   let minimized = $state<string[]>(restored.windows.filter((w) => w.minimized).map((w) => w.key))
+  // Set aside open windows for play without saving them as minimized.
+  let parkedForPlay = $state<string[]>([])
   const bounds = $state<Record<string, Geometry>>(initialBounds)
   const aliases = $state<Record<string, string>>(initialNames)
   // Keep writes independent of street frames and network ticks. Flush the
@@ -244,7 +246,7 @@
           key.includes(':bus:') && views[key]?.height
             ? views[key].chain + ':bus:h' + views[key].height
             : key,
-        minimized: minimized.includes(key),
+        minimized: minimized.includes(key) && !parkedForPlay.includes(key),
         name: aliases[key],
         height: key.includes(':block:')
           ? (views[key]?.block?.height ?? views[key]?.height)
@@ -418,10 +420,12 @@
     )
   }
   function raise(key: string) {
+    if (parkedForPlay.includes(key)) parkedForPlay = parkedForPlay.filter((k) => k !== key)
     if (minimized.includes(key)) minimized = minimized.filter((k) => k !== key)
     if (stack.at(-1) !== key) stack = [...stack.filter((k) => k !== key), key]
   }
   function dismiss(key: string) {
+    parkedForPlay = parkedForPlay.filter((k) => k !== key)
     stack = stack.filter((k) => k !== key)
     minimized = minimized.filter((k) => k !== key)
     delete aliases[key]
@@ -963,6 +967,21 @@
   $effect(() => {
     if (launched && !world) launched = ''
   })
+  const play = $derived($running.find((m) => m.manifest.id === $game.mod?.id)?.play)
+  $effect(() => {
+    const start = play
+    if (!start) return
+    return untrack(() => {
+      parkedForPlay = stack.filter((key) => !minimized.includes(key))
+      minimized = [...minimized, ...parkedForPlay]
+      const cleanup = start(exitGame)
+      return () => {
+        cleanup()
+        minimized = minimized.filter((key) => !parkedForPlay.includes(key))
+        parkedForPlay = []
+      }
+    })
+  })
   const modHost: Host = {
     get sceneMods() {
       return $running
@@ -1246,6 +1265,11 @@
           host={modHost}
         />{/key}{/if}
   {/each}
+  {#if $game.error}
+    <div class="gameError" role="status">{$game.error}
+      <button onclick={exitGame}>Dismiss</button>
+    </div>
+  {/if}
   <Slot area="overlay" />
   {#if world}<World
       id={world.manifest.id}

@@ -98,3 +98,9 @@ After building, archive the clean dist/assets directory under a unique release I
 ### Reviewed registry
 
 The beta also caches /snapshot/reviewed for three seconds. Active ETH views use the existing observation requests to detect a reviewed revision, including on a 304. Without fresh notices, visible subscribers make conditional reads every five seconds. A validated snapshot updates house membership, directory labels, colors, links and routing in one turn. Existing slots can stay held while a pointer is over the street directory. The bundled relay/contracts.json and relay/projects.json provide offline defaults. Only reviewed entries assign houses and links. Token lists and observed metadata cannot supply these fields.
+
+### Play links
+
+[Play Destruction on the beta](https://txstreet-beta.pages.dev/v/eth-btc?play=destruction) or use **Mods → Discover → Copy play link**. A link from a street preserves the built-in single or split view. The standalone library defaults to Ethereum and Bitcoin. The game starts for this visit only. Exit with × or Escape to return to the street. Reloading the play URL starts a new session.
+
+Only games bundled with the site that opt in through the SDK's play callback can launch this way. A link cannot install code, enable a pasted extension, fetch a repository or change saved approvals. Paused mods, conflicts and safe mode take precedence.

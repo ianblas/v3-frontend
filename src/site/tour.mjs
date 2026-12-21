@@ -8,6 +8,7 @@ export function showTour(url, busy = false) {
     busy ||
     seen ||
     url.hash ||
+    params.has('play') ||
     params.has('mods') ||
     params.has('tour') ||
     ['tx', 'block', 'address'].some((k) => params.has(k))

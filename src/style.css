@@ -982,3 +982,22 @@ section:nth-child(2) .snow {
   background: var(--page);
 }
 
+
+.gameError {
+  position: fixed;
+  top: 118px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  width: max-content;
+  max-width: 95vw;
+  padding: 10px 14px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+}
+.gameError button {
+  margin-left: 8px;
+  color: var(--link);
+}

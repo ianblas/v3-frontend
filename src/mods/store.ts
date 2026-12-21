@@ -1,3 +1,4 @@
+import { playRequest } from './play.mjs'
 import { resolveMods } from './services.mjs'
 import { native, packaged, preferences } from './native'
 import type { Extension, Running, Preferences } from './sdk'
@@ -35,7 +36,28 @@ const state = writable(read(), (set) => {
   return () => window.removeEventListener('storage', sync)
 })
 export const library = { subscribe: state.subscribe }
-export const safeMode = new URLSearchParams(location.search).get('mods') === 'off'
+export const safeMode = new URLSearchParams(location.search).getAll('mods').includes('off')
+const playable = packaged.filter((mod) => native.get(mod.id)?.play)
+const link = writable(location.href, (set) => {
+  const sync = () => set(location.href)
+  sync()
+  window.addEventListener('popstate', sync)
+  window.addEventListener('txstreetroute', sync)
+  return () => {
+    window.removeEventListener('popstate', sync)
+    window.removeEventListener('txstreetroute', sync)
+  }
+})
+export const game = derived([link, state], ([href, s]): { mod?: Mod; error?: string } =>
+  safeMode ? {} : playRequest(new URL(href), playable, s),
+)
+export function exitGame() {
+  const url = new URL(location.href)
+  if (!url.searchParams.has('play')) return
+  url.searchParams.delete('play')
+  history.replaceState(history.state, '', url)
+  window.dispatchEvent(new Event('txstreetroute'))
+}
 const manager = location.pathname.replace(/\/$/, '') === '/mods'
 const loaded = new WeakMap<Mod, Extension>()
 function implementation(mod: Mod): Extension | undefined {
@@ -97,9 +119,14 @@ const resolution = derived(
   resolveMods([]),
 )
 export const suspended = derived(resolution, (r) => r.missing as Map<string, string[]>)
-export const activeMods = derived([state, resolution], ([s, result]) =>
-  safeMode || s.paused ? [] : (result.ready as Mod[]),
-)
+// A play link is temporary. Keep it out of commits, even when unrelated preferences change.
+export const activeMods = derived([state, resolution, game], ([s, result, request]) => {
+  if (safeMode || s.paused) return []
+  const mods = result.ready as Mod[]
+  const extra = request.mod
+  if (!extra || mods.some((m) => m.id === extra.id)) return mods
+  return resolveMods([...mods, extra]).ready as Mod[]
+})
 export const running = derived([activeMods, state], ([mods, s]) =>
   mods.flatMap((m) => {
     const code = implementation(m)
@@ -148,6 +175,7 @@ export function install(item: Item, approved: string[]) {
   commit({ ...s, installed })
 }
 export function disable(id: string, remove = false) {
+  if (get(game).mod?.id === id) exitGame()
   const s = get(state)
   commit({
     ...s,
