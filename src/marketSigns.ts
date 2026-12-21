@@ -50,7 +50,7 @@ export function marketSigns(host: HTMLElement, mirrored: boolean) {
         pictures.set(key, picture)
       }
       const door = layout.door(index)
-      picture.y = door.y - (90 - frontY(27 + signOffset(id))) * facadeScale - 10.5
+      picture.y = door.y - (90 - frontY(27 + signOffset)) * facadeScale - 10.5
       const img = picture.img
       img.style.left =
         (mirrored ? -door.x : door.x) +

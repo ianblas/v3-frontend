@@ -70,7 +70,7 @@ const fronts: Record<string, number> = {
 const front = (id: string) => fronts[id] ?? (identity(id) >>> 5) % 6
 const wallScale = 0.79
 export const frontY = (y: number) => 90 - (90 - y) * wallScale
-export const signOffset = (id: string) => [2, 1, 4, 0, 1, 4][front(id)]
+export const signOffset = 2
 
 // Reflect the lettering around the center of the sign (x=2..101).
 // The DOM logo uses the same offset relative to the door.
@@ -117,17 +117,18 @@ function paint(shop: Shop, theme: Theme, mirrored: boolean, shift: number, skin?
   const paper = streetHex(matrix ? '#b1ffd3' : '#f7e9c9')
   const gold = streetHex(matrix ? '#61ef95' : '#fed378')
   const wood = streetHex(matrix ? '#2e9056' : '#935a3f')
-  const sign = signOffset(shop.id)
+  const sign = signOffset
   const stall = kind === 1 || kind === 3
   // The wall runs just under the next sign to avoid subpixel seams.
   const left = 2,
     edge = 102
   const y = frontY(16 + sign)
-  const depth = kind === 4 ? 23 : kind === 5 ? 19 : kind === 2 ? 21 : 22
+  const depth = 21
   const rear = y - depth
   const roofLeft = 1 + shift
   const roofRight = 101 + shift
   const rearEdge = edge + shift
+  const cornice = matrix ? '#0a3222' : '#39404a'
   const shade = '#24192a30'
   // One contact shadow per footprint. The darker wall itself gives the
   // side its depth without stacking translucent layers on the pavement.
@@ -150,31 +151,15 @@ function paint(shop: Shop, theme: Theme, mirrored: boolean, shift: number, skin?
   box(left, y, edge - left, 89 - y, wall)
   box(left, 84, edge - left, 5, side)
   if (stall) {
-    const peak = kind === 1 ? 8 : 17
-    const ridge = rear - 2
-    poly(
-      frame,
-      101,
-      y,
-      101,
-      y + 4,
-      roofRight,
-      rear + 6,
-      roofRight,
-      rear + 1,
-      roofRight - peak,
-      ridge,
-    )
+    // Awnings share the same roof plane as the adjoining shops.
     const stripe = 99 / 5
-    const crest = (99 - 2 * peak) / 5
+    poly(roof, 1, y, roofLeft, rear, roofRight, rear, 101, y)
     for (let j = 0; j < 5; j++) {
-      const x = 2 + j * stripe,
-        top = 2 + shift + peak + j * crest
+      const x = 2 + j * stripe
       const color = j % 2 && kind === 1 ? paper : j % 2 ? wall : brand
-      poly(color, top, ridge, top + crest + 0.3, ridge, x + stripe + 0.3, y, x, y)
+      poly(color, x + shift, rear, x + shift + stripe + 0.3, rear, x + stripe + 0.3, y, x, y)
     }
-    poly('#ffffff25', 2 + shift + peak, ridge, 101 + shift - peak, ridge, 101, y, 2, y)
-    box(2 + shift + peak, ridge - 1, 99 - 2 * peak, 2, frame)
+    box(roofLeft, rear, 100, 2, frame)
   } else if (kind === 2) {
     // A standing seam gable with a raised ridge.
     const ridge = y - 13
@@ -185,16 +170,13 @@ function paint(shop: Shop, theme: Theme, mirrored: boolean, shift: number, skin?
     poly(frame, 0, y, 52, ridge, 102, y, 102, y + 3, 52, ridge + 3, 0, y + 3)
     poly(frame, 52, ridge, 52 + shift, ridge - depth, 54 + shift, ridge - depth, 54, ridge + 1)
   } else {
-    const up = kind === 4 ? 5 : 0
-    poly(roof, 1, y, roofLeft, rear, roofRight, rear - up, 101, y - up)
-    poly(frame, 101, y - up, roofRight, rear - up, roofRight, rear + 2, 101, y + 2)
-    poly(wall, 2, y, 101, y - up, 101, y)
-    poly(frame, 1, y - 2, 101, y - up - 2, 101, y - up + 1, 1, y + 1)
+    poly(roof, 1, y, roofLeft, rear, roofRight, rear, 101, y)
+    box(roofLeft, rear, 100, 2, frame)
     if (kind === 4) {
       const glassShift = shift * (5 / 6)
       for (let j = 0; j < 2; j++) {
         const x = 10 + 44 * j,
-          b = y - 4 - (x / 100) * up
+          b = y - 4
         poly(
           pane,
           x,
@@ -202,13 +184,11 @@ function paint(shop: Shop, theme: Theme, mirrored: boolean, shift: number, skin?
           x + glassShift,
           b - depth + 5,
           x + 38 + glassShift,
-          b - depth + 3,
+          b - depth + 5,
           x + 38,
-          b - 2,
+          b,
         )
       }
-    } else {
-      box(roofLeft, rear, 100, 2, frame)
     }
   }
   // Map all front details onto a foreshortened wall. The door threshold
@@ -281,6 +261,8 @@ function paint(shop: Shop, theme: Theme, mirrored: boolean, shift: number, skin?
       }
     }
   }
+  // Continuous plinth and lintel tie the individual bays together.
+  box(2, 88, 100, 2, cornice)
   // The activity panes are drawn separately so the facade stays cached.
   g.translate(0, sign)
   poly(shade, 5, 38, 101, 38, 101, 42, 8, 42)
@@ -289,7 +271,7 @@ function paint(shop: Shop, theme: Theme, mirrored: boolean, shift: number, skin?
   poly(brand, 2, 16, 2 + signShift, 10, 101 + signShift, 10, 101, 16)
   poly('#ffffff30', 2, 16, 2 + signShift, 10, 101 + signShift, 10, 101, 16)
   box(2, 16, 99, 22, brand)
-  box(2, 37, 99, 2, frame)
+  box(2, 37, 100, 2, cornice)
   if (winter) {
     box(2, 12, 101, 4, '#f4f9ff', 2)
     for (let i = 0; i < 12; i++)

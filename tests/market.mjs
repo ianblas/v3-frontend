@@ -103,13 +103,8 @@ test('walking and seated scale use resource demand and keep hash variation out o
   assert.equal(transactionScale({ used: 21000, gas: 900000 }), transactionScale({ gas: 21000 }))
 })
 
-test('storefront perspective tapers toward the street on every row', () => {
-  for (const left of [-112, -221, -222, -387]) {
-    const layout = marketLayout(left)
-    const expected = layout.columns === 2 ? [6, 2] : [6, 4, 2]
-    for (let i = 0; i < capacity; i++)
-      assert.equal(layout.roofShift(i), expected[i % expected.length])
-  }
+test('two and three bay blocks use the same roof projection', () => {
+  for (const left of [-112, -221, -222, -387]) assert.equal(marketLayout(left).roofShift, 4)
 })
 
 test('market hover covers the entire strip and aisles, excluding pavement and gardens below', () => {
@@ -129,7 +124,7 @@ test('market hover covers the entire strip and aisles, excluding pavement and ga
   }
 })
 
-test('market lots vary slightly without moving on redraw or shifting the paving', () => {
+test('market rows share a foundation without moving on redraw or shifting the paving', () => {
   for (const chain of ['eth', 'btc', 'ltc']) {
     for (const left of [-112, -365]) {
       const layout = marketLayout(left, chain)
@@ -140,7 +135,7 @@ test('market lots vary slightly without moving on redraw or shifting the paving'
         assert.ok(Math.abs(door.y - layout.rowY(i)) <= 7)
         if (i % layout.columns) {
           assert.equal(layout.rowY(i), layout.rowY(i - 1))
-          assert.ok(Math.abs(door.y - layout.door(i - 1).y) >= 4)
+          assert.equal(door.y, layout.door(i - 1).y)
         }
       }
     }
@@ -211,5 +206,16 @@ test('neighboring signs meet without resizing shops or spanning the next row', (
         assert.ok(b.y > a.aisleY)
       }
     }
+  }
+})
+
+test('the outside wall continues past the pane but its logo remains visible', () => {
+  for (const left of [-112, -180, -222, -224, -320, -387]) {
+    const layout = marketLayout(left)
+    const unit = layout.width / layout.columns / 112
+    const first = layout.door(0).x - left
+    const wall = first - 54 * unit
+    assert.ok(wall < -2 && wall > -4)
+    for (const logo of [40, 31]) assert.ok(first - logo * unit >= 10.5)
   }
 })

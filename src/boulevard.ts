@@ -164,7 +164,7 @@ export function district(
     group.zIndex = y
     depth.addChild(group)
     fronts.push(group)
-    const shop = facade(v, theme, mirrored, layout.roofShift(i), skin)
+    const shop = facade(v, theme, mirrored, layout.roofShift, skin)
     const unit = pitch / 112
     group.hitArea = { contains: (x: number, y: number) => shop.contains(x / unit + 56, y) }
     group.eventMode = 'static'
@@ -209,7 +209,6 @@ export function district(
       mirrored,
       matrix,
       !!v.nft,
-      v.id,
     )
     group.on('pointertap', () => pick('house:' + v.id))
     group.on('pointerover', () => {

@@ -12,7 +12,6 @@ export function shopWindows(
   mirrored: boolean,
   matrix: boolean,
   nft: boolean,
-  id: string,
 ) {
   const sash = new Container()
   sash.x = -56 * unit
@@ -89,7 +88,7 @@ export function shopWindows(
     const rail = new Container()
     // The underside of the existing sign is the lamp housing. Only the
     // paper scallops project below it, with a single folded edge for depth.
-    rail.position.set(51.5, frontY(38.5 + signOffset(id)))
+    rail.position.set(51.5, frontY(38.5 + signOffset))
     if (mirrored) rail.scale.x = -1
     const base = new Graphics()
     base.rect(-49.5, -1, 99, 2.2).fill(trim)

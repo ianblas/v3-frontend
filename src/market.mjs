@@ -11,31 +11,28 @@ export const top = 69
 // street has room for full-width signs. Coordinates mirror with the pane.
 export function marketLayout(left = -112, chain = 'eth') {
   const columns = left <= -222 ? 3 : 2
-  const edge = Math.max(left, 122 - columns * 118 - 30)
+  const edge = left
   const step = Math.min(128, (marketLotEnd - edge) / columns)
   // The sign spans 99 of 112 texture units. Pack by its physical width,
   // keeping the full texture scale for the artwork, doors and logo overlays.
   const frontage = (step * 99) / 112
-  const first = edge + step / 2
+  // Let the outer wall run past the crop on either street. Leave enough
+  // inset for the 21px logo, even on the narrowest three-column layout.
+  const first = edge + (51 * step) / 112
   const rowY = (i) => top + Math.floor(i / columns) * pitch + 90 * facadeScale
-  // Anchor variation to the lot so changes in occupants never move a door.
-  // Only compute offsets for lots actually drawn, not during camera updates.
+  // Every tenant shares its row's foundation and projection. Stagger whole
+  // blocks slightly without moving any shop when an occupant changes.
   const offsets = []
   function offset(i) {
-    if (offsets[i] == null) {
-      let dy = (identity(i + ':' + chain) % 11) - 5
-      if (i % columns && Math.abs(dy - offset(i - 1)) < 3) dy += dy < 0 ? 5 : -5
-      offsets[i] = dy
-    }
-    return offsets[i]
+    const row = Math.floor(i / columns)
+    return (offsets[row] ??= (identity(row + ':' + chain) % 9) - 4)
   }
   return {
     columns,
     edge,
     width: columns * step,
     rowY,
-    // Column zero is the outside edge on both mirrored streets.
-    roofShift: (i) => 6 - (4 * (i % columns)) / (columns - 1),
+    roofShift: 4,
     height: (count) => top + Math.ceil(count / columns) * pitch + 8,
     door: (i) => ({
       x: first + frontage * (i % columns),
