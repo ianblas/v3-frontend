@@ -1,3 +1,4 @@
+import { canvasHover } from './canvasHover.mjs'
 import { Application, Container, Sprite, TilingSprite, type FederatedPointerEvent } from 'pixi.js'
 import { boulevardBus } from './boulevard'
 import { courtyard, streetTile, tileWidth, type Theme } from './boulevardArt'
@@ -24,6 +25,7 @@ export async function platforms(
     resolution: Math.min(devicePixelRatio, 2),
     backgroundAlpha: 0,
   })
+  const releaseHover = canvasHover(app.canvas, app.renderer.events.features)
   host.appendChild(app.canvas)
   const scene = new Container()
   app.stage.addChild(scene)
@@ -93,6 +95,7 @@ export async function platforms(
     slots.forEach((slot, i) => slot.draw(data[i].block, ((i + 0.5) * h) / (3 * scale) - 143))
   })
   return () => {
+    releaseHover()
     observer.disconnect()
     for (const { bus } of slots) bus.interior.destroy()
     app.destroy({ removeView: true, releaseGlobalResources: false }, { children: true })

@@ -161,7 +161,7 @@ export function district(
     const { x, y } = layout.door(i)
     group.position.set(x, y - 90 * facadeScale)
     group.scale.y = facadeScale
-    group.zIndex = y
+    group.zIndex = layout.depth(i)
     depth.addChild(group)
     fronts.push(group)
     const shop = facade(v, theme, mirrored, layout.roofShift, skin)
@@ -231,7 +231,7 @@ export function district(
       if (!group.visible) return
       showActivity(shopLevel(chain, item), leadAge, time, motion)
       if (active && !halo) {
-        // Keep the outline above adjacent eaves without lifting the shop over its neighbors.
+        // Tuck the outline behind any closer facade at the shared seam.
         halo = picture(
           depth,
           shop.outline(),
@@ -240,7 +240,7 @@ export function district(
           121 * unit,
           109 * facadeScale,
         )
-        halo.zIndex = layout.rowY(i) + 8
+        halo.zIndex = group.zIndex + 0.1
         halo.eventMode = 'none'
         halo.visible = group.renderable
       }

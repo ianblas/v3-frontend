@@ -369,12 +369,6 @@
   function minimize(key: string) {
     minimized = [...minimized, key]
   }
-  const focus = $derived.by(() => {
-    const active: Partial<Record<Chain, string>> = {}
-    for (const k of stack)
-      if (k.includes(':tx:') && !minimized.includes(k)) active[views[k].chain] = views[k].initial
-    return active
-  })
   function title(key: string) {
     return aliases[key] || originalTitle(key)
   }
@@ -1127,7 +1121,11 @@
                 locate: locator?.chain === c ? locator : undefined,
                 highlights:
                   highlights[
-                    stack.filter((k) => k.startsWith(c + ':bus:') && highlights[k]).at(-1) ?? ''
+                    stack
+                      .filter(
+                        (k) => k.startsWith(c + ':bus:') && !minimized.includes(k) && highlights[k],
+                      )
+                      .at(-1) ?? ''
                   ],
                 focus:
                   tracing[
@@ -1136,9 +1134,7 @@
                         (k) => k.startsWith(c + ':bus:') && !minimized.includes(k) && tracing[k],
                       )
                       .at(-1) ?? ''
-                  ] ||
-                  focus[c] ||
-                  '',
+                  ] || '',
                 archive: feeds[c]?.archive ?? archives[c] ?? [],
                 browse: (on) => (lookingBack[c] = on),
                 inspect: (block, id) =>

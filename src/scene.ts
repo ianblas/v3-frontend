@@ -1,3 +1,4 @@
+import { canvasHover } from './canvasHover.mjs'
 import type { Network } from './mods/types'
 import { layers } from './mods/layers'
 import { visualMask } from './mods/visuals.mjs'
@@ -114,6 +115,7 @@ export async function street(
     autoDensity: true,
     background: pavement.concrete,
   })
+  const releaseHover = canvasHover(app.canvas, app.renderer.events.features)
   host.appendChild(app.canvas)
   const resize = new ResizeObserver(() => {
     if (host.clientWidth && host.clientHeight) app.resize()
@@ -150,6 +152,7 @@ export async function street(
       firstFrame = undefined
   })
   return () => {
+    releaseHover()
     app.stop()
     resize.disconnect()
     layer?.dispose()
@@ -209,12 +212,14 @@ function streetLayer(
   }
   function clearPointer() {
     pointer = cursor = undefined
+    hovered = seatHover = ''
+    hoverBus = -1
     onRoad(false)
   }
-  host.addEventListener('pointerenter', trackPointer)
-  host.addEventListener('pointermove', trackPointer)
-  host.addEventListener('pointerleave', clearPointer)
-  host.addEventListener('pointercancel', clearPointer)
+  app.canvas.addEventListener('pointerover', trackPointer)
+  app.canvas.addEventListener('pointermove', trackPointer)
+  app.canvas.addEventListener('pointerleave', clearPointer)
+  app.canvas.addEventListener('pointercancel', clearPointer)
   window.addEventListener('blur', clearPointer)
   let oldRegistry: Controls['registry'] | undefined,
     marketHead: Block | null = null
@@ -541,7 +546,12 @@ function streetLayer(
     )
     const mouseX = worldX - BUS_X
     const mouseY =
-      cursor && !preview && !controls.linkHot && Math.abs(mouseX) <= 52
+      cursor &&
+      !preview &&
+      !controls.linkHot &&
+      !hovered &&
+      Math.abs(mouseX) <= 52 &&
+      !exchange.at(worldX, cursor.y / scale + offset)
         ? cursor.y / scale + offset
         : -Infinity
     if (previousOffset !== offset || w !== oldW || H !== oldH) {
@@ -1033,7 +1043,10 @@ function streetLayer(
         transfer.size,
         transfer.to === -1 ? 'Included · #' + live?.block.height : 'Changing position',
       )
-    const under = cursor && !preview ? exchange.at(worldX, cursor.y / scale + offset) : undefined
+    const under =
+      cursor && !preview && !controls.linkHot && !hovered
+        ? exchange.at(worldX, cursor.y / scale + offset)
+        : undefined
     if (live && under) {
       marker.hide()
       const name = stores[shops.slot(under.rider)]?.name
@@ -1401,10 +1414,10 @@ function streetLayer(
     if (!showPeek) hovered = ''
   }
   function dispose() {
-    host.removeEventListener('pointerenter', trackPointer)
-    host.removeEventListener('pointermove', trackPointer)
-    host.removeEventListener('pointerleave', clearPointer)
-    host.removeEventListener('pointercancel', clearPointer)
+    app.canvas.removeEventListener('pointerover', trackPointer)
+    app.canvas.removeEventListener('pointermove', trackPointer)
+    app.canvas.removeEventListener('pointerleave', clearPointer)
+    app.canvas.removeEventListener('pointercancel', clearPointer)
     window.removeEventListener('blur', clearPointer)
     peek.remove()
     signs.destroy()
