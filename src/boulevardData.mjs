@@ -71,6 +71,19 @@ export function shopLevel(chain, item) {
   return item.share >= 0.15 ? 4 : item.share >= 0.05 ? 3 : item.share >= 0.01 ? 2 : 1
 }
 
+// Match the pane thresholds. Missing activity (including LTC) is neutral.
+const sizes = [0.84, 0.88, 0.93, 0.97, 1]
+export function shopSize(level) {
+  return sizes[level] ?? 1
+}
+
+export function easeShopSize(size, target, elapsed, motion, held) {
+  if (size == null) return target
+  if (held) return size
+  if (!motion || Math.abs(target - size) < 0.001) return target
+  return size + (target - size) * (1 - Math.exp(-5 * Math.max(0, Math.min(0.1, elapsed))))
+}
+
 export function shopReading(chain, item, inventory, head) {
   const count = item.count
   if (chain === 'ltc') return 'Project activity unavailable'

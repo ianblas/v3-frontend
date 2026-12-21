@@ -71,6 +71,19 @@ export function shopWindows(
     cores.reverse()
   }
   sash.addChild(glass)
+  // A folded canvas shade over the entrance, clear of the glass and sign.
+  // Its hem unrolls with the facade. No new textures for intermediate sizes.
+  const shade = new Graphics()
+  shade.position.set(55, 62)
+  shade.poly([-14, 0, 14, 0, 17, 7, -17, 7]).fill(trim)
+  shade.rect(-17, 7, 34, 2).fill({ color: trim, alpha: 0.85 })
+  for (const side of [-1, 1]) {
+    shade
+      .poly([side * 3, 0, side * 8, 0, side * 10, 7, side * 4, 7])
+      .fill(matrix ? 0x83ffbf : 0xffedc8)
+  }
+  shade.rect(-17, 7, 34, 1).fill({ color: 0x181721, alpha: 0.22 })
+  sash.addChild(shade)
   let marquee: ReturnType<typeof mountMarquee> | undefined
   function mountMarquee() {
     const rail = new Container()
@@ -96,12 +109,22 @@ export function shopWindows(
     desired = -1,
     nextStep = 0,
     lastFrame = -1
-  return (target: number | null, leadAge: number | undefined, time: number, motion: boolean) => {
+  return (
+    target: number | null,
+    leadAge: number | undefined,
+    time: number,
+    motion: boolean,
+    size: number,
+  ) => {
     sash.visible = target != null
     if (target == null) {
       level = desired = -1
       return
     }
+    const extension = Math.max(0, Math.min(1, (size - 0.88) / 0.12))
+    shade.visible = extension > 0
+    if (shade.visible) shade.scale.set(0.78 + extension * 0.22, extension * 0.72)
+    glass.alpha = 0.5 + extension * 0.5
     if (desired !== target) {
       desired = target
       // Don't flicker on brief dips at a threshold.

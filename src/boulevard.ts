@@ -8,7 +8,14 @@ import { Container, FillGradient, Graphics, Sprite, Text, TilingSprite, Texture 
 import { courtyard, streetTile, tileLeft, tileWidth, type Theme } from './boulevardArt'
 import { marketLayout, marketIndex, facadeScale } from './market.mjs'
 import { facade, type Shop } from './storefront'
-import { storefronts, shopReading, shopLevel, busiestShop } from './boulevardData.mjs'
+import {
+  storefronts,
+  shopReading,
+  shopLevel,
+  shopSize,
+  easeShopSize,
+  busiestShop,
+} from './boulevardData.mjs'
 import { cabin } from './cabin'
 import { smooth } from './fleet.mjs'
 import { doorOpening } from './crowd.mjs'
@@ -109,6 +116,8 @@ export function district(
   pick: (id: string) => void,
   shops: Shop[],
   marquee: (id: string | undefined, time: number, motion: boolean) => number,
+  sizes: Map<string, number>,
+  resizeSign: (index: number, scale: number) => void,
   skin?: Skin,
 ) {
   const matrix = theme === 'Matrix'
@@ -156,6 +165,10 @@ export function district(
     openings.fill(0)
   }
   const fronts: Container[] = []
+  const tenants = new Set(shops.map((shop) => shop.id))
+  for (const id of sizes.keys()) if (!tenants.has(id)) sizes.delete(id)
+  let held = false
+
   const panels = shops.map((v, i) => {
     const group = new Container()
     const { x, y } = layout.door(i)
@@ -193,6 +206,8 @@ export function district(
       entry.addChild(leaf)
       return { leaf, sign }
     })
+    let size = sizes.get(v.id)
+    let previousTime: number | undefined
     let lastOpen = -1
     doors.push((open) => {
       if (lastOpen === open) return
@@ -226,9 +241,20 @@ export function district(
       motion: boolean,
       leadAge: number | undefined,
     ) => {
-      group.visible = group.y + 100 * facadeScale > offset && group.y < offset + height
+      const level = shopLevel(chain, item)
+      const next = easeShopSize(size, shopSize(level), time - (previousTime ?? time), motion, held)
+      // Anchor the actual threshold, so paths and depth sorting never move.
+      if (previousTime == null || size !== next) {
+        size = next
+        sizes.set(v.id, next)
+        group.scale.set(next, facadeScale * next)
+        group.y = y - 90 * group.scale.y
+        resizeSign(i, next)
+      }
+      previousTime = time
+      group.visible = y + 10 * group.scale.y > offset && group.y < offset + height
       if (!group.visible) return
-      showActivity(shopLevel(chain, item), leadAge, time, motion)
+      showActivity(level, leadAge, time, motion, next)
       if (active && !halo) halo = picture(group, shop.outline(), 0, 50, 121 * unit, 109)
       if (halo) halo.visible = active
     }
@@ -275,7 +301,9 @@ export function district(
     focus: string,
     time: number,
     motion: boolean,
+    holdSize: boolean,
   ) {
+    held = holdSize || hover >= 0
     if (old?.pool !== live?.pool || old?.buses !== live?.buses || oldHead !== head) {
       lastFocus = ''
       origin = -1
