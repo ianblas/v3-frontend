@@ -72,7 +72,7 @@ export function shopWindows(
   }
   sash.addChild(glass)
   // A folded canvas shade over the entrance, clear of the glass and sign.
-  // Its hem unrolls with the facade. No new textures for intermediate sizes.
+  // The hem extends as the panes light up. The building stays fixed.
   const shade = new Graphics()
   shade.position.set(55, 62)
   shade.poly([-14, 0, 14, 0, 17, 7, -17, 7]).fill(trim)
@@ -105,26 +105,17 @@ export function shopWindows(
     sash.addChild(rail)
     return { rail, bulbs }
   }
+  let extension = 0
   let level = -1,
     desired = -1,
     nextStep = 0,
     lastFrame = -1
-  return (
-    target: number | null,
-    leadAge: number | undefined,
-    time: number,
-    motion: boolean,
-    size: number,
-  ) => {
+  return (target: number | null, leadAge: number | undefined, time: number, motion: boolean) => {
     sash.visible = target != null
     if (target == null) {
       level = desired = -1
       return
     }
-    const extension = Math.max(0, Math.min(1, (size - 0.88) / 0.12))
-    shade.visible = extension > 0
-    if (shade.visible) shade.scale.set(0.78 + extension * 0.22, extension * 0.72)
-    glass.alpha = 0.5 + extension * 0.5
     if (desired !== target) {
       desired = target
       // Don't flicker on brief dips at a threshold.
@@ -138,6 +129,14 @@ export function shopWindows(
       level += Math.sign(target - level)
       nextStep = time + 0.09
     }
+    const goalExtent = level < 2 ? 0 : level === 2 ? 0.4 : level === 3 ? 0.75 : 1
+    const travel = step * 0.35
+    extension = immediate
+      ? goalExtent
+      : extension + Math.max(-travel, Math.min(travel, goalExtent - extension))
+    shade.visible = extension > 0
+    if (shade.visible) shade.scale.set(0.78 + extension * 0.22, extension * 0.72)
+    glass.alpha = 0.5 + extension * 0.5
     const brightness = [0, 0.46, 0.62, 0.95, 1][level]
     for (let k = 0; k < panes.length; k++) {
       const lamp = panes[k],

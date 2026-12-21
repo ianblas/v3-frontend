@@ -40,6 +40,22 @@ export function marketLayout(left = -112, chain = 'eth') {
     }),
   }
 }
+// Recess a short party wall behind both facades. Its ends tuck under the
+// outer posts even on market stalls, whose fronts are narrower than shops.
+export function partyWalls(layout, count) {
+  const walls = []
+  const unit = layout.width / layout.columns / 112
+  for (let i = 0; i + 1 < count; i++) {
+    if ((i + 1) % layout.columns === 0) continue
+    const a = layout.door(i)
+    const b = layout.door(i + 1)
+    const base = Math.min(a.y, b.y) - 2
+    const top = Math.max(a.y, b.y) - 57 * facadeScale
+    walls.push({ i, x: a.x + 37 * unit, width: 29 * unit, base, top })
+  }
+  return walls
+}
+
 // Keep the entire project strip stable, including gaps and aisles.
 // Distances from the outside edge are identical in either orientation.
 export function overMarket(layout, count, view, camera, distance, y) {

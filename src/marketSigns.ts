@@ -11,15 +11,9 @@ export function marketSigns(host: HTMLElement, mirrored: boolean) {
   layer.ariaHidden = 'true'
   host.appendChild(layer)
   const pictures = new Map<string, { img: HTMLImageElement; y: number; url: string }>()
-  // DOM logos scale about the same threshold as their Pixi facade.
-  const signs: (HTMLImageElement | undefined)[] = []
-  function resize(index: number, scale: number) {
-    const img = signs[index]
-    if (img) img.style.transform = 'scale(' + scale + ')'
-  }
   function visible(offset: number, height: number) {
     for (const { img, y, url } of pictures.values()) {
-      if (!img.hasAttribute('src') && y + 37 > offset && y < offset + height) img.src = url
+      if (!img.hasAttribute('src') && y + 22 > offset && y < offset + height) img.src = url
     }
   }
   function update(
@@ -28,7 +22,6 @@ export function marketSigns(host: HTMLElement, mirrored: boolean) {
     offset: number,
     height: number,
   ) {
-    signs.length = 0
     const keep = new Set(items.map((item) => item.id + '|' + item.logo))
     for (const [url, { img }] of pictures)
       if (!keep.has(url)) {
@@ -59,10 +52,11 @@ export function marketSigns(host: HTMLElement, mirrored: boolean) {
       const door = layout.door(index)
       picture.y = door.y - (90 - frontY(27 + signOffset(id))) * facadeScale - 10.5
       const img = picture.img
-      signs[index] = img
-      const dx = logoOffset(mirrored) * (layout.width / layout.columns / 112) - 10.5
-      img.style.left = (mirrored ? -door.x : door.x) + dx + 'px'
-      img.style.transformOrigin = -dx + 'px ' + (door.y - picture.y) + 'px'
+      img.style.left =
+        (mirrored ? -door.x : door.x) +
+        logoOffset(mirrored) * (layout.width / layout.columns / 112) -
+        10.5 +
+        'px'
       img.style.top = picture.y + 'px'
       img.style.backgroundColor = logo.startsWith('/art/')
         ? '#' + color.toString(16).padStart(6, '0')
@@ -77,7 +71,6 @@ export function marketSigns(host: HTMLElement, mirrored: boolean) {
   return {
     picture: (shop: Shop) => pictures.get(shop.id + '|' + shop.logo)?.img,
     move,
-    resize,
     update,
     destroy: () => layer.remove(),
   }

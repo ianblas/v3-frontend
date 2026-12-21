@@ -290,7 +290,6 @@ function streetLayer(
   app.canvas.addEventListener('wheel', wheel, { passive: false })
   app.canvas.addEventListener('touchstart', touch, { passive: true })
   app.canvas.addEventListener('touchmove', move, { passive: true })
-  const shopSizes = new Map<string, number>()
   const signs = marketSigns(host, mirrored)
   const signal = streetSignal(host, chain, mirrored, () => pick('bus:0'))
   const scrollButton = document.createElement('button')
@@ -590,8 +589,6 @@ function streetLayer(
         pick,
         stores,
         marquee,
-        shopSizes,
-        signs.resize,
         skin,
       )
       signs.update(stores, shops.layout, offset, H)
@@ -611,11 +608,6 @@ function streetLayer(
       selected,
       time,
       options.motion,
-      !!cursor &&
-        worldX >= layout.edge &&
-        worldX <= layout.edge + layout.width &&
-        cursor.y / scale + offset >= top &&
-        cursor.y / scale + offset <= districtHeight,
     )
     const activeBus: number | undefined = live?.seats.assignments.get(selected)
     const house = districtState.hover
@@ -1307,13 +1299,13 @@ function streetLayer(
           const targets: StreetTarget[] = [...parking.targets()]
           shops.fronts.forEach((group, i) => {
             const shop = stores[i]
-            if (!shop || group.y > offset + H || group.y + 100 * group.scale.y < offset) return
+            if (!shop || group.y > offset + H || group.y + 125 < offset) return
             targets.push({
               key: 'shop:' + shop.id,
               kind: 'shop',
               x: group.x,
               y: group.y + 50 * group.scale.y,
-              width: (shops.layout.width / shops.layout.columns - 6) * group.scale.x,
+              width: shops.layout.width / shops.layout.columns - 6,
               height: 100 * group.scale.y,
               color: '#' + shop.color.toString(16).padStart(6, '0'),
               nodes: [group],

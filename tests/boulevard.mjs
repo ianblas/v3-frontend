@@ -179,24 +179,3 @@ test('only a new leader sweeps the marquee and each bulb peaks once in order', (
   assert.equal(clock('uniswap', 81.5, false), Infinity)
   assert.equal(clock('uniswap', 81.6, true), Infinity)
 })
-
-import { shopSize, easeShopSize } from '../src/boulevardData.mjs'
-test('house sizes follow pane activity and leave missing data at full size', () => {
-  const sizes = [0, 0.005, 0.02, 0.06, 0.2].map((share) =>
-    shopSize(shopLevel('eth', { count: share * 1000, share })),
-  )
-  assert.deepEqual(sizes, [0.84, 0.88, 0.93, 0.97, 1])
-  assert.equal(shopSize(null), 1)
-})
-test('house resizing holds under inspection, honors reduced motion and settles', () => {
-  assert.equal(easeShopSize(undefined, 0.93, 0, true, false), 0.93)
-  assert.equal(easeShopSize(1, 0.84, 0.1, true, true), 1)
-  assert.equal(easeShopSize(1, 0.84, 0.1, false, false), 0.84)
-  let size = 0.84
-  for (let i = 0; i < 100; i++) {
-    const next = easeShopSize(size, 1, 1 / 60, true, false)
-    assert.ok(next >= size && next <= 1)
-    size = next
-  }
-  assert.equal(size, 1)
-})
