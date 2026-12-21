@@ -1,5 +1,5 @@
 import type { Extension, Preferences } from './sdk'
-import { validateNeeds } from './services.mjs'
+import { sceneCapabilities, validateNeeds } from './services.mjs'
 import { validate } from './manifest.mjs'
 import type { Mod } from './types'
 // Local build inputs only. Review the full folder before putting it here.
@@ -14,11 +14,7 @@ for (const [path, mod] of Object.entries(files)) {
   const code = Object.keys(mod.hooks)
   const provides = Object.keys(mod.provide ?? {})
   validateNeeds(mod)
-  if (mod.sceneApi !== undefined) {
-    if (mod.sceneApi !== 1 || !provides.includes('txstreet.lane@1'))
-      throw Error('Invalid lane scene API for ' + id)
-    code.push('scene@1')
-  }
+  code.push(...sceneCapabilities(provides, mod.sceneApi))
   if (provides.length) code.push('services')
   for (const host of mod.hosts ?? []) {
     const u = new URL(host)

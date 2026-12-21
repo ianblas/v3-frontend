@@ -592,7 +592,7 @@
         {#if !inlinePage && section === 'Stats' && customStats.length}
           <h3 class="sectionTitle">Mod stats</h3>
           {#each customStats as item}
-            <div class="metric modMetric">
+            <div class="metric modMetric" data-chain={chain} data-mod-id={item.id}>
               <span title={item.id}>{item.label}</span>
               {#if item.name !== item.label}<small title={item.id}>· {item.name}</small>{/if}
               <b>{item.value}</b>

@@ -1,5 +1,5 @@
 import { validate } from '../manifest.mjs'
-import { validateNeeds } from '../services.mjs'
+import { sceneCapabilities, validateNeeds } from '../services.mjs'
 
 // Also serialized into the isolated reviewer. Do not call a hook to discover it.
 export function describe(mod) {
@@ -79,8 +79,7 @@ export function browserMod(source, info) {
     if (!['https:', 'wss:'].includes(url.protocol) || url.origin !== host)
       throw Error('Declare secure origins in hosts.')
   }
-  if (sceneApi !== undefined && (sceneApi !== 1 || !provides.includes('txstreet.lane@1')))
-    throw Error('Invalid lane scene API.')
+  const scene = sceneCapabilities(provides, sceneApi)
   if ((code.includes('street') || code.includes('fetchHead')) && !manifest.network)
     throw Error('Declare the network in manifest.network.')
   if (code.includes('decodePool') && !manifest.provider) throw Error('Declare manifest.provider.')
@@ -114,7 +113,7 @@ export function browserMod(source, info) {
   }
   return {
     ...manifest,
-    code: [...code, ...(provides.length ? ['services'] : []), ...(sceneApi ? ['scene@1'] : [])],
+    code: [...code, ...(provides.length ? ['services'] : []), ...scene],
     source,
     controls,
     provides,

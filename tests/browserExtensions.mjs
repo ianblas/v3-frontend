@@ -69,6 +69,28 @@ test('approval covers exact code, metadata and origin and never upgrades old per
     assert.equal(await loadApproved(saved, () => false), undefined)
   }
 })
+test('a redundant sceneApi on a layer survives review, restore and activation without a renderer claim', async () => {
+  const text = source.replace('  hooks:{', '  sceneApi:1, provide:{}, hooks:{start(){},')
+  const item = await trusted(text)
+  assert.equal(item.mod.source, text)
+  assert.deepEqual(item.mod.code, ['start', 'layer'])
+  assert.deepEqual(replacements(item.mod), [])
+  const [saved] = restore(JSON.stringify({ installed: [item] }), []).installed
+  assert.deepEqual(saved, item)
+  assert.ok((await loadApproved(saved, () => true)).hooks.layer)
+  await assert.rejects(
+    reviewSource(text.replace('sceneApi:1', 'sceneApi:2')),
+    /Unsupported sceneApi/,
+  )
+})
+test('only a lane provider that opts in advertises Scene API 1', async () => {
+  const renderer = source.replace('  hooks:{', "  provide:{'txstreet.lane@1':()=>{}}, hooks:{")
+  assert.ok(!(await reviewSource(renderer)).code.includes('scene@1'))
+  const mod = await reviewSource(renderer.replace('provide:', 'sceneApi:1, provide:'))
+  assert.ok(mod.code.includes('scene@1'))
+  assert.deepEqual(restoreBrowserMod(mod), mod)
+  assert.deepEqual(replacements(mod), ['txstreet.lane@1'])
+})
 test('review is isolated, real hooks and declared core overrides activate only on approval', async () => {
   const code =
     source.slice(0, source.indexOf('  hooks:')) +
