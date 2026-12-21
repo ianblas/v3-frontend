@@ -16,7 +16,6 @@ header.addEventListener('focusout', (e) => {
 const pickers = Array.from(document.querySelectorAll<HTMLElement>('.pick'))
 const swap = document.querySelector<HTMLButtonElement>('.swap')!
 const launch = document.querySelector<HTMLAnchorElement>('.launch')!
-const tour = document.querySelector<HTMLAnchorElement>('.tour')!
 const mobile = matchMedia('(max-width:759px)')
 const selection = pickers.map(
   (el) => el.querySelector<HTMLElement>('[aria-pressed=true]')!.dataset.id!,
@@ -46,7 +45,6 @@ function update() {
   swap.disabled = !selection[1]
   const path = '/v/' + (mobile.matches ? selection[0] : selection.filter(Boolean).join('-'))
   launch.href = path
-  tour.href = path + '?tour=1'
 }
 pickers.forEach((el, index) => {
   const btn = el.querySelector('button')!
@@ -116,10 +114,9 @@ document.addEventListener('keydown', (e) => {
 })
 
 const canvas = document.querySelector<HTMLCanvasElement>('.scene canvas')
-const playback = document.querySelector<HTMLButtonElement>('.playback')
-if (canvas && playback) {
+if (canvas) {
   void import('./drive')
-    .then(({ mountDrive }) => mountDrive(canvas, playback))
+    .then(({ mountDrive }) => mountDrive(canvas))
     .catch(() => {
       /* Keep the static street and working launcher. */
     })

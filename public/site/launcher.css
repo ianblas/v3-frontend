@@ -75,7 +75,6 @@ header {
 header .wrap,
 nav,
 nav a,
-.tour,
 .select,
 .select span,
 .choices button,
@@ -592,7 +591,7 @@ li small {
 .hero {
   position: relative;
   isolation: isolate;
-  height: min(62.59vw, 1000px);
+  height: min(55.52vw, 887px);
   background: linear-gradient(#b5e4ff, #d9f2ff 69%);
 }
 .scene,
@@ -735,38 +734,6 @@ li small {
 .launch svg {
   width: clamp(16px, 1.4vw, 22px);
 }
-.tour,
-.playback {
-  font-weight: 600;
-  min-height: 40px;
-  font-size: 14px;
-  gap: 7px;
-}
-.tour {
-  width: fit-content;
-  margin-top: 10px;
-}
-.playback {
-  display: flex;
-  align-items: center;
-  position: absolute;
-  top: 19px;
-  right: 5%;
-  border-radius: 24px;
-  background: #ffffff75;
-  padding: 0 16px;
-  z-index: 1;
-}
-.home header {
-  pointer-events: none;
-}
-.home header :is(a, button) {
-  pointer-events: auto;
-}
-.playback.playing .play,
-.playback:not(.playing) .pause {
-  display: none;
-}
 .guide > p {
   color: var(--muted);
   margin-top: 10px;
@@ -794,31 +761,17 @@ li small {
     grid-template-columns: 1fr 30px 1fr 0.76fr;
     gap: 3px;
   }
-  .tour {
-    margin-top: 4px;
-  }
-  .playback,
-  .tour {
-    font-size: 13px;
-  }
   .home header .wrap {
     height: 64px;
   }
-  .playback {
-    top: 12px;
-  }
 }
 @media (max-width: 900px) and (min-width: 760px) {
-  .playback {
-    right: 2%;
-    padding: 0 10px;
-  }
   .pitch p {
     font-size: 15px;
     margin: 0.75em 0;
   }
   .pitch {
-    top: 36%;
+    top: 38%;
   }
   .pick img {
     width: 20px;
@@ -903,22 +856,11 @@ li small {
     top: calc(100% + 6px);
     width: 184px;
   }
-  .tour {
-    margin: 8px auto 0;
-  }
   .scene {
     position: relative;
     order: 1;
-    height: min(69vw, 436px);
-    margin-top: -4px;
-  }
-  .playback {
-    right: auto;
-    top: auto;
-    bottom: min(43vw, 270px);
-    left: 5%;
-    padding: 0 12px;
-    font-size: 12px;
+    height: min(61.2vw, 387px);
+    margin-top: max(-12vw, -75px);
   }
 }
 @media (max-width: 385px) {

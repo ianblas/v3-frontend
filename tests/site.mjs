@@ -140,7 +140,8 @@ test('the street and explorer discard conflicting parent history and cap recent 
 test('the launcher keeps a static fallback and loads animation only on the homepage', () => {
   const home = html('/')
   assert(home.includes('<canvas hidden>'))
-  assert(home.includes('Play street preview') && home.includes('/site/boulevard.webp'))
+  assert(home.includes('/site/boulevard.webp'))
+  assert.doesNotMatch(home, /class="(?:playback|tour)"|Take a quick tour|Play street preview/)
   assert(!home.includes('<video'))
   assert(!html('/explorer').includes('/site/boulevard.webp'))
   assert(!html('/explorer').includes('<canvas'))

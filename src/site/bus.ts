@@ -1,5 +1,4 @@
-import { paintPassenger } from '../passengerV3.mjs'
-import { guestExample } from '../../characters/examples.mjs'
+import { paintPassenger, palettes, traits } from '../passengerV3.mjs'
 import { painter } from '../arcadeArt'
 
 // All artwork uses the same flat fills and character edition as the streets.
@@ -11,17 +10,17 @@ export function sheet(w: number, h: number, scale = 1) {
   g.scale(scale, scale)
   return g
 }
-function rider(
-  g: CanvasRenderingContext2D,
-  ticket: number | string,
-  x: number,
-  y: number,
-  size: number,
-) {
+// A ticket is generated once for each character, independent of animation frames.
+export function randomTicket() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(32)), (v) =>
+    v.toString(16).padStart(2, '0'),
+  ).join('')
+}
+function rider(g: CanvasRenderingContext2D, ticket: string, x: number, y: number, size: number) {
   g.save()
   g.translate(x - size / 2, y - size / 2)
   g.scale(size / 64, size / 64)
-  paintPassenger(g, typeof ticket === 'string' ? ticket : ticket.toString(16).padStart(64, '0'))
+  paintPassenger(g, ticket)
   g.restore()
 }
 export function coach() {
@@ -69,24 +68,26 @@ export function coach() {
   g.roundRect(96, 267, 508, 304, 29)
   g.clip()
   rect(96, 267, 508, 304, '#44556d')
-  for (const [ticket, x, y, d] of [
-    [77, 152, 309, 124],
-    [16, 246, 316, 140],
-    [guestExample(25, 1, 0), 346, 320, 140],
-    [22, 454, 316, 144],
-    [15, 549, 313, 132],
-    [63, 160, 403, 153],
-    [24, 276, 396, 160],
-    [41, 408, 397, 154],
-    [50, 539, 399, 166],
-    [72, 179, 490, 192],
-    [32, 346, 485, 209],
-    [28, 521, 490, 192],
+  const driver = randomTicket()
+  for (const [x, y, d] of [
+    [152, 309, 124],
+    [246, 316, 140],
+    [346, 320, 140],
+    [454, 316, 144],
+    [549, 313, 132],
+    [160, 403, 153],
+    [276, 396, 160],
+    [408, 397, 154],
+    [539, 399, 166],
+    [179, 490, 192],
+    [521, 490, 192],
   ] as const)
-    rider(g, ticket, x, y, d)
+    rider(g, randomTicket(), x, y, d)
+  rider(g, driver, 346, 485, 209)
   oval(346, 595, 85, 51, ink)
   oval(346, 597, 70, 38, '#475069')
-  for (const x of [283, 408]) oval(x, 558, 18, 15, '#f6c395')
+  const hands = '#' + palettes.skin[traits(driver).skin].toString(16).padStart(6, '0')
+  for (const x of [283, 408]) oval(x, 558, 18, 15, hands)
   g.restore()
   rect(215, 615, 270, 83, '#e29319', 18)
   rect(215, 620, 270, 77, ink, 16)

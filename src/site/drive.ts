@@ -3,7 +3,7 @@ import { paintShop, type Shop } from '../shopArt'
 import { paintPassenger } from '../passengerV3.mjs'
 import { venues } from '../venues.mjs'
 import { officialOrigin } from '../snapshotCache.mjs'
-import { coach, sheet } from './bus'
+import { coach, randomTicket, sheet } from './bus'
 
 const fallback = [
   venues.eth[1],
@@ -61,9 +61,7 @@ function storefront(s: Shop) {
 }
 
 function walker(index: number) {
-  const ticket = Array.from(crypto.getRandomValues(new Uint8Array(32)), (v) =>
-    v.toString(16).padStart(2, '0'),
-  ).join('')
+  const ticket = randomTicket()
   const direction = index % 2 === 0 ? 1 : -1
   const pose = index % 3 === 0 ? (direction > 0 ? 3 : 0) : 6
   const frames = [0, 1, 2].map((step) => {
@@ -97,10 +95,10 @@ function streetscape(canvas: HTMLCanvasElement) {
   const lots = new Map<number, HTMLCanvasElement>()
   function draw(seconds: number) {
     const t = seconds * 0.096
-    const scale = canvas.height / 992
+    const scale = canvas.height / 880
     const w = canvas.width / scale
     const left = w < 1585 ? 1585 - w : (1585 - w) / 2
-    ctx.setTransform(scale, 0, 0, scale, -left * scale, 0)
+    ctx.setTransform(scale, 0, 0, scale, -left * scale, -64 * scale)
     ctx.clearRect(left, 0, w, 992)
     // Distant silhouettes move more slowly than the block in front of them.
     const start = Math.floor((left - t * 22) / 115)
@@ -140,11 +138,12 @@ function streetscape(canvas: HTMLCanvasElement) {
     }
     // The foot of every flat cutout is anchored to the same ground plane.
     // Only position and uniform scale change, never the slope of a facade.
-    const pitch = 0.344
-    const first = Math.floor(t / pitch)
+    // Geometric spacing keeps the gap proportional to each shop as it recedes.
+    const progress = seconds / 3
+    const first = Math.floor(progress)
     for (const n of lots.keys()) if (n < first - 7) lots.delete(n)
-    for (let i = first - 7; i <= first + 2; i++) {
-      const z = 1.016 + t - i * pitch
+    for (let i = first - 7; i <= first + 4; i++) {
+      const z = 1.25 ** (progress - i)
       if (z > 2.61 || z < 0.49) continue
       const cx = x - 1040 / z
       if (cx + 178 / z < left) continue
@@ -161,9 +160,9 @@ function streetscape(canvas: HTMLCanvasElement) {
       if (i % 3 === 0 && z < 1.52) {
         ctx.save()
         ctx.globalAlpha *= Math.min(1, (1.52 - z) * 6)
-        rect(111, -112, 11, 109, '#715441')
-        leaves(115, -112, 50)
-        leaves(138, -83, 30)
+        rect(109, -194, 9, 187, '#715441')
+        leaves(113, -194, 35)
+        leaves(88, -182, 21)
         ctx.restore()
       }
       rect(-108, -3, 220, 10, '#47556942')
@@ -190,6 +189,10 @@ function streetscape(canvas: HTMLCanvasElement) {
       ctx.drawImage(person.frames[step], -32, -63, 64, 64)
       ctx.restore()
     }
+    // Recede toward the vanishing point with the wheels, body and shadow together.
+    ctx.translate(x, h)
+    ctx.scale(0.53, 0.53)
+    ctx.translate(-x, -h)
     oval(x, 916, 335, 24, '#293442')
     for (const wheel of [x - 212, x + 212]) {
       rect(wheel - 61, 766, 122, 154, '#1d2334', 30)
@@ -224,12 +227,11 @@ function streetscape(canvas: HTMLCanvasElement) {
   }
 }
 
-export function mountDrive(canvas: HTMLCanvasElement, button: HTMLButtonElement) {
+export function mountDrive(canvas: HTMLCanvasElement) {
   const scene = streetscape(canvas)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
     ?.saveData
-  let enabled = !reduced.matches && !saveData
   let visible = false,
     frame = 0,
     elapsed = 0,
@@ -258,9 +260,7 @@ export function mountDrive(canvas: HTMLCanvasElement, button: HTMLButtonElement)
   }
   function sync() {
     cancelAnimationFrame(frame)
-    button.classList.toggle('playing', enabled)
-    button.setAttribute('aria-label', (enabled ? 'Pause' : 'Play') + ' street preview')
-    if (enabled && visible && !document.hidden) {
+    if (!reduced.matches && !saveData && visible && !document.hidden) {
       last = performance.now()
       frame = requestAnimationFrame(tick)
     }
@@ -268,15 +268,7 @@ export function mountDrive(canvas: HTMLCanvasElement, button: HTMLButtonElement)
   resize()
   canvas.hidden = false
   host.querySelector('img')!.hidden = true
-  button.hidden = false
-  button.onclick = () => {
-    enabled = !enabled
-    sync()
-  }
-  reduced.onchange = () => {
-    enabled = !reduced.matches && !saveData
-    sync()
-  }
+  reduced.onchange = sync
   document.addEventListener('visibilitychange', sync)
   new ResizeObserver(resize).observe(host)
   new IntersectionObserver(([entry]) => {

@@ -38,7 +38,7 @@ function selector(side, selected) {
 
 const intro = `<section class="hero" aria-labelledby="headline">
   <div class="scene" aria-hidden="true">
-    <img src="/site/boulevard.webp" width="1585" height="992" fetchpriority="high" alt="">
+    <img src="/site/boulevard.webp" width="1585" height="880" fetchpriority="high" alt="">
     <canvas hidden></canvas>
   </div>
   <div class="pitch">
@@ -48,12 +48,7 @@ const intro = `<section class="hero" aria-labelledby="headline">
       ${selector(0, 'eth')}<button type="button" class="swap" aria-label="Swap streets" title="Swap streets">${swap}</button>${selector(1, 'btc')}
       <a class="launch" href="${defaultStreet}" aria-label="Launch visualizer"><span>Launch<span class="long-label"> visualizer</span></span> ${arrow}</a>
     </div>
-    <a class="tour" href="${defaultStreet}?tour=1">${icon('M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM10 8l6 4-6 4z')}Take a quick tour</a>
   </div>
-  <button class="playback" type="button" hidden aria-label="Play street preview">
-    <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><path class="play" d="M4 2v12L14 8z"/><path class="pause" d="M3 2h3.5v12H3zm6.5 0H13v12H9.5z"/></svg>
-    <span class="play">Play drive</span><span class="pause">Pause drive</span>
-  </button>
 </section>
 <section class="wrap guide">
   <h2>How the street works</h2>
