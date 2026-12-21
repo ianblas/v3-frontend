@@ -1,3 +1,4 @@
+import type { Network } from './mods/types'
 import type { Skin } from './mods/sdk'
 import { confirmedMap } from './cabinTiles'
 import { confirmedTrim } from './fleet.mjs'
@@ -69,8 +70,15 @@ function crossing(layer: Container, theme: Theme, mirrored: boolean) {
 
 const empty = new Set<string>()
 const rows = new Map()
-function vehicle(parent: Container, theme: Theme, chain: Chain, mirrored: boolean, skin?: Skin) {
-  const bus = boulevardBus(parent, chain, mirrored, theme, skin)
+function vehicle(
+  parent: Container,
+  theme: Theme,
+  chain: Chain,
+  mirrored: boolean,
+  skin?: Skin,
+  network?: Network,
+) {
+  const bus = boulevardBus(parent, chain, mirrored, theme, skin, network)
   bus.body.pivot.set(0, 142)
   bus.brakes.visible = false
   const info = new Container()
@@ -130,7 +138,7 @@ function vehicle(parent: Container, theme: Theme, chain: Chain, mirrored: boolea
           y: bus.body.y - 142 + height / 2,
           width: 104,
           height,
-          color: chain === 'btc' ? '#f2a445' : '#6e9adc',
+          color: network?.color ?? (chain === 'btc' ? '#f2a445' : '#6e9adc'),
           nodes: [bus.body, info],
           occupants: current.rows,
           seat: (id: string) => bus.interior.tile(id) ?? bus.interior.position(id),
@@ -162,12 +170,19 @@ function vehicle(parent: Container, theme: Theme, chain: Chain, mirrored: boolea
           ((b.used / b.limit) * 100).toFixed(1) +
           '% full'
         summary.scale.x = Math.min(1, 148 / summary.getLocalBounds().width)
-        const txs = chain === 'eth' ? b.rows : b.rows.slice(1)
+        const txs = network || chain === 'eth' ? b.rows : b.rows.slice(1)
         const rates = txs.map((t) => t.fee).filter(Number.isFinite)
         const mid = blockRate(chain, b, undefined)
-        typical = mid == null ? 'Median fee unavailable' : 'Median ' + rate(mid) + ' ' + unit(chain)
+        typical =
+          mid == null
+            ? 'Median fee unavailable'
+            : 'Median ' +
+              rate(mid) +
+              ' ' +
+              (network ? (network.feeUnit ?? 'fee/unit') : unit(chain))
         const peak = rates.reduce((a, b) => Math.max(a, b), 0)
-        highest = 'Peak ' + rate(peak) + ' ' + unit(chain)
+        highest =
+          'Peak ' + rate(peak) + ' ' + (network ? (network.feeUnit ?? 'fee/unit') : unit(chain))
         highlights = new Map(
           txs
             .filter((t) => t.fee === peak && peak > 0 && peak !== mid)
@@ -217,7 +232,7 @@ function vehicle(parent: Container, theme: Theme, chain: Chain, mirrored: boolea
   }
 }
 
-export function depot(scene: Container, chain: Chain, mirrored: boolean) {
+export function depot(scene: Container, chain: Chain, mirrored: boolean, network?: Network) {
   const layer = new Container()
   scene.addChild(layer)
   let yard: Container | undefined
@@ -264,7 +279,8 @@ export function depot(scene: Container, chain: Chain, mirrored: boolean) {
         const t = Math.max(0, progress)
         const pose = parkingPose(i, t)
         if (pose.y + 155 * pose.scale < offset || pose.y - 155 * pose.scale > offset + h) continue
-        const v = pool[shown] ?? (pool[shown] = vehicle(layer, theme, chain, mirrored, skin))
+        const v =
+          pool[shown] ?? (pool[shown] = vehicle(layer, theme, chain, mirrored, skin, network))
         v.show(b, i, t, inspect, maps)
         shown++
       }

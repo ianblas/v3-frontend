@@ -23,7 +23,7 @@ for (const [path, mod] of Object.entries(files)) {
   }
   if (!code.length || id !== path.split('/').at(-2) || native.has(id))
     throw Error('Invalid code mod ' + path)
-  if ((mod.hooks.street || mod.hooks.fetchHead) && !mod.manifest.network)
+  if ((mod.hooks.street || mod.hooks.fetchHead || mod.hooks.fetchStreet) && !mod.manifest.network)
     throw Error('Missing network for ' + id)
   if (mod.hooks.decodePool && !mod.manifest.provider) throw Error('Missing provider for ' + id)
   if (mod.hooks.theme && mod.hooks.theme.id !== id) throw Error('Theme id must match ' + id)

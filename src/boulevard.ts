@@ -1,3 +1,4 @@
+import type { Network } from './mods/types'
 import type { Skin } from './mods/sdk'
 import { shopWindows } from './shopWindows'
 import { hoverColor } from './highlights.mjs'
@@ -429,12 +430,22 @@ export function boulevardBus(
   mirrored: boolean,
   theme: Theme,
   skin?: Skin,
+  network?: Network,
 ) {
   const matrix = theme === 'Matrix',
     winter = theme === 'Holiday'
+  const paint = network
+    ? [1, 1.3, 0.68].map((factor) =>
+        [1, 3, 5].reduce(
+          (n, i) =>
+            n * 256 +
+            Math.min(255, Math.round(parseInt(network.color.slice(i, i + 2), 16) * factor)),
+          0,
+        ),
+      )
+    : busPaint[chain]
   const [base, rail, deep] =
-    skin?.colors?.(chain) ??
-    (matrix ? [0x008552, 0x53ed98, 0x00512f] : busPaint[chain]).map(streetPaint)
+    skin?.colors?.(chain) ?? (matrix ? [0x008552, 0x53ed98, 0x00512f] : paint).map(streetPaint)
   const dark = matrix ? 0x032619 : 0x202934
   const glass = matrix ? 0x095c3b : 0x42576a
   const paper = matrix ? 0x81efa5 : 0xffefc9
@@ -509,7 +520,7 @@ export function boulevardBus(
     } else {
       const logo = lettering(body, 0, y, size * 1.72, mirrored, fill)
       roofLogos.push({ logo, y })
-      logo.text = chain === 'btc' ? '₿' : 'Ł'
+      logo.text = network ? (network.glyph ?? chain[0].toUpperCase()) : chain === 'btc' ? '₿' : 'Ł'
     }
   }
   if (chain === 'arb' || chain === 'base') {

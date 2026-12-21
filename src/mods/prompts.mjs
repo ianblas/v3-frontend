@@ -1,13 +1,17 @@
-export const browserInstructions = `Return one complete TypeScript code block. Import { defineMod } from '../../src/mods/sdk'. Use export default defineMod({ manifest, hooks }) with api: 1, id, name, author, version and description.
+export const browserInstructions = `Return one complete TypeScript code block. Import { defineMod } from '../../src/mods/sdk'. Use export default defineMod({ manifest, hooks }) with api: 1, id, name, author, version, description.
 
-Use direct hooks or services in single and split views. hooks.layer() returns { update(frame) } per pane. frame.time is in seconds. frame.stat(label, value) adds a Data → Stats row. frame.hideHoverPaths() hides routes per frame.
+Use hooks or services for single and split views. Coins use manifest.network + hooks.fetchStreet. hooks.layer() returns { update(frame) }. frame.time uses seconds. frame.stat(label, value) → Data → Stats. frame.hideHoverPaths() hides routes.
 
-Declare core overrides and clean up on disable. [SDK](https://raw.githubusercontent.com/txstreet/v3-mods/main/AGENTS.md)`
+Declare replacements and clean up. [SDK](https://raw.githubusercontent.com/txstreet/v3-mods/main/AGENTS.md)`
 
 export function codePrompt(idea, source) {
   return [
     'Build this TxStreet mod.',
     idea.trim(),
+    /\b(?:coin|network|chain|blockchain)s?\b|\b(?:new|native|another|custom) street\b|\bstreet for\b/i.test(
+      idea,
+    ) &&
+      'For a new coin use manifest.network {symbol,name,color,relay,feeUnit,sizeUnit} and async hooks.fetchStreet(network,signal,prefs) returning {block:{id,parent,height,timestamp,used,limit,rows},pending,stats?}. Rows have {id,fee,size,activity?}. Use Unix seconds, fee per size unit and real browser-readable data. Pass null for unavailable pending. TxStreet provides the picker, renderer and inspectors. See Native coins in the SDK.',
     source &&
       'Adapt https://github.com/txstreet/v3-frontend/tree/main/extensions/' +
         source +

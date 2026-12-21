@@ -12,6 +12,9 @@
   import PoolComparison from './PoolComparison.svelte'
   import RollupPrototype from './RollupStreet.svelte'
   import ModLibrary from './mods/ModLibrary.svelte'
+  import NativeData from './mods/NativeData.svelte'
+  import { observeStreet, type StreetFeed } from './mods/streets'
+  import type { Network as Coin } from './mods/types'
   import NetworkBoard from './mods/NetworkBoard.svelte'
   import { activeMods, running } from './mods/store'
   import { services } from './mods/core'
@@ -423,7 +426,22 @@
       return $running.find((m) => m.manifest.id === key.slice(5))?.manifest.name ?? 'Mod tool'
     if (key === 'mods') return 'Mod library'
     if (key === 'studio') return 'Quick rule'
-    if (key.startsWith('network:')) return key.slice(8).toUpperCase() + ' · Mod network'
+    if (key.startsWith('network:')) {
+      const [symbol, target] = key.slice(8).split('~')
+      if (!target) return symbol.toUpperCase() + ' · Mod network'
+      const [kind, id] = target.split('/')
+      return (
+        symbol.toUpperCase() +
+        ' · ' +
+        (kind === 'height'
+          ? 'Block #' + id
+          : kind === 'tx'
+            ? 'Tx ' + short(decodeURIComponent(id))
+            : kind === 'shop'
+              ? 'Activity · ' + id
+              : id)
+      )
+    }
     const v = views[key]
     if (v.data) return names[v.chain] + ' · ' + v.data.replaceAll('_', ' ').replaceAll('~', '/')
     if (v.address)
@@ -613,9 +631,21 @@
       }
       const cached = forecasts[c],
         limit = options[c]
-      if (cached?.inventory === p && cached.pins === followed[c] && cached.block === b && cached.limit === limit) return cached
+      if (
+        cached?.inventory === p &&
+        cached.pins === followed[c] &&
+        cached.block === b &&
+        cached.limit === limit
+      )
+        return cached
       const projections = $services.get('txstreet.forecast@1')(c, p, b, limit)
-      const { pool, buses } = $services.get('txstreet.inventory@1')(c, p, projections, b.baseFee, followed[c])
+      const { pool, buses } = $services.get('txstreet.inventory@1')(
+        c,
+        p,
+        projections,
+        b.baseFee,
+        followed[c],
+      )
       const backlog = Math.max(0, p.ids.length - projections.reduce((n, bus) => n + bus.count, 0))
       return (forecasts[c] = {
         inventory: p,
@@ -645,7 +675,30 @@
   let earlyCity = $state(false)
   let comparisonSupported = $state(false)
   let discovered = $state.raw<Source[]>([])
-  const modNetworks = $derived($activeMods.flatMap((m) => (m.network ? [m.network] : [])))
+  const adapters = $derived($running.filter((m) => m.manifest.network && m.hooks.fetchStreet))
+  const coins = $derived<Record<string, Coin>>(
+    Object.fromEntries(adapters.map((m) => [m.manifest.network!.symbol, m.manifest.network!])),
+  )
+  const modNetworks = $derived(
+    $activeMods.flatMap((m) => (m.network && !coins[m.network.symbol] ? [m.network] : [])),
+  )
+  let feeds = $state.raw<Record<string, StreetFeed>>({})
+  function inspectCoin(c: string, target: string) {
+    raise('network:' + c + '~' + target)
+  }
+  function selectCoin(symbol: string) {
+    if (!coins[symbol]) return raise('network:' + symbol)
+    if (!visible.includes(symbol as Street)) choose(0, symbol as Street)
+    dismiss('mods')
+  }
+  function coinPick(c: string, id: string) {
+    const head = feeds[c]?.archive[0]
+    if (!head) return
+    if (id.startsWith('bus:')) inspectCoin(c, 'height/' + (head.height + 1 + Number(id.slice(4))))
+    else if (id === 'confirmed') inspectCoin(c, 'height/' + head.height)
+    else if (id.startsWith('house:')) inspectCoin(c, 'shop/' + id.slice(6))
+    else inspectCoin(c, 'tx/' + encodeURIComponent(id.replace(/^confirmed:/, '')))
+  }
   const sources = $derived<Source[]>([...discovered, ...additionalSources($activeMods)])
   // Stop a removed or updated feed even when the settings window is closed.
   $effect(() => {
@@ -804,7 +857,9 @@
           : [],
       ),
     ]
-    return Object.fromEntries(chains.map((c) => [c, compileFeatures(c, on, custom)]))
+    return Object.fromEntries(
+      [...chains, ...Object.keys(coins)].map((c) => [c, compileFeatures(c as Chain, on, custom)]),
+    )
   })
 
   onMount(() => {
@@ -865,10 +920,18 @@
     }
   }
   const RollupStreet = rollupsEnabled ? RollupPrototype : null
-  const streetNames = { ...names, arb: 'Arbitrum One', base: 'Base' }
+  const streetNames = $derived({
+    ...names,
+    arb: 'Arbitrum One',
+    base: 'Base',
+    ...Object.fromEntries(Object.values(coins).map((n) => [n.symbol, n.name])),
+  })
   function readStreets() {
-    const pair = streetsFromPath(location.pathname) as Street[]
-    if (!rollupsEnabled && /^\/v\/.*(?:arb|base)/i.test(location.pathname))
+    const pair = streetsFromPath(location.pathname, rollupsEnabled, Object.keys(coins)) as Street[]
+    if (
+      !rollupsEnabled &&
+      /^\/v\/(?:[a-z0-9]+-)?(?:arb|arbi|arbitrum|base)(?:-|$)/i.test(location.pathname)
+    )
       history.replaceState(
         history.state,
         '',
@@ -879,6 +942,69 @@
   let pair = $state<Street[]>(readStreets())
   let narrow = $state(innerWidth < 760)
   const visible = $derived(narrow ? [pair[0]] : pair)
+  // Browser extensions finish loading after the initial URL is parsed.
+  $effect(() => {
+    const symbols = Object.keys(coins)
+    untrack(() => {
+      const remaining = pair.filter((c) => isRollup(c) || chains.includes(c) || symbols.includes(c))
+      if (remaining.length !== pair.length) {
+        pair = remaining.length ? remaining : ['eth', 'btc']
+        history.replaceState(
+          history.state,
+          '',
+          '/v/' + pair.join('-') + location.search + location.hash,
+        )
+        window.dispatchEvent(new Event('txstreetroute'))
+      } else if (symbols.length && location.pathname.startsWith('/v/')) {
+        const restored = readStreets()
+        if (restored.join() !== pair.join()) pair = restored
+      }
+    })
+  })
+  const subscriptions = new Map<string, { stop: () => void; read: unknown; prefs: string }>()
+  $effect(() => {
+    const wanted = new Set<string>(visible)
+    for (const key of stack) if (key.startsWith('network:')) wanted.add(key.slice(8).split('~')[0])
+    for (const [id, sub] of subscriptions) {
+      const mod = adapters.find((m) => m.manifest.network!.symbol === id)
+      if (
+        !wanted.has(id) ||
+        !mod ||
+        mod.hooks.fetchStreet !== sub.read ||
+        JSON.stringify(mod.prefs) !== sub.prefs
+      ) {
+        sub.stop()
+        subscriptions.delete(id)
+        untrack(() => {
+          const next = { ...feeds }
+          delete next[id]
+          feeds = next
+        })
+      }
+    }
+    for (const mod of adapters) {
+      const id = mod.manifest.network!.symbol
+      if (wanted.has(id) && !subscriptions.has(id)) {
+        const stop = untrack(() =>
+          observeStreet(
+            mod,
+            (state) => {
+              feeds = { ...feeds, [id]: state }
+            },
+            $services.get('txstreet.seating@1'),
+          ),
+        )
+        subscriptions.set(id, {
+          stop,
+          read: mod.hooks.fetchStreet,
+          prefs: JSON.stringify(mod.prefs),
+        })
+      }
+    }
+  })
+  onMount(() => () => {
+    for (const sub of subscriptions.values()) sub.stop()
+  })
   let launched = $state('')
   const world = $derived($running.find((m) => m.hooks.app && m.manifest.id === launched))
   $effect(() => {
@@ -898,17 +1024,32 @@
       return visible
     },
     get heads() {
-      return current
+      return {
+        ...current,
+        ...Object.fromEntries(Object.entries(feeds).map(([c, f]) => [c, f.archive[0] ?? null])),
+      }
     },
     get pools() {
-      return pools
+      return {
+        ...pools,
+        ...Object.fromEntries(Object.entries(feeds).map(([c, f]) => [c, f.live?.pool ?? null])),
+      }
     },
     get streets() {
-      return streets
+      return {
+        ...streets,
+        ...Object.fromEntries(Object.entries(feeds).map(([c, f]) => [c, f.live])),
+      }
     },
-    inspect: lookup,
+    inspect: (c, id) =>
+      coins[c]
+        ? inspectCoin(c, 'tx/' + encodeURIComponent(id))
+        : chains.includes(c as Chain) && lookup(c as Chain, id),
     address: inspectAddress,
-    block: (c, b) => open(c, '', 'Overview', b),
+    block: (c, b) =>
+      coins[c]
+        ? inspectCoin(c, 'height/' + b.height)
+        : chains.includes(c as Chain) && open(c as Chain, '', 'Overview', b),
     open: (id) => raise('tool:' + id),
     launch: (id) => (launched = id),
   }
@@ -943,7 +1084,7 @@
     }
   })
   $effect(() => {
-    if (pair.some(isRollup))
+    if (pair.some((c) => isRollup(c) || coins[c]))
       document.title = pair.map((c) => streetNames[c]).join(' & ') + ' | TxStreet'
   })
   let panes = $state<HTMLElement>()
@@ -996,13 +1137,19 @@
     let all = true
     for (const c of visible) {
       if (isRollup(c)) continue
-      const state = readyState(frames[c], noBlock[c], noPool[c], expired)
+      const state = readyState(
+        frames[c],
+        !!feeds[c]?.error || noBlock[c],
+        !!feeds[c] || noPool[c],
+        expired,
+      )
       const labels = c === 'eth' && !registryReady && state.ready
       startup.report(c, labels ? 'Loading projects…' : state.label, state.state)
       if (!state.ready || labels) all = false
     }
     if (all) void startup.reveal()
   })
+  const noWatches: string[] = []
   function mountStreet(host: HTMLDivElement, index: number) {
     let stopped = false,
       dispose: (() => void) | undefined
@@ -1019,6 +1166,7 @@
               },
               index === 1,
               (c) => ({
+                network: coins[c],
                 single: !canLink,
                 linkHot: linkHover || linkFocus,
                 roadHover: roadHover[0] || roadHover[1],
@@ -1028,7 +1176,7 @@
                 skin,
                 mods: $running,
                 features: active[c],
-                watch: followed[c],
+                watch: followed[c] ?? noWatches,
                 spotlight,
                 locate: locator?.chain === c ? locator : undefined,
                 highlights:
@@ -1045,20 +1193,25 @@
                   ] ||
                   focus[c] ||
                   '',
-                archive: archives[c],
+                archive: feeds[c]?.archive ?? archives[c] ?? [],
                 browse: (on) => (lookingBack[c] = on),
-                inspect: (block, id) => open(c, id, 'Overview', block),
-                head: current[c],
-                estimate: estimates[c],
+                inspect: (block, id) =>
+                  coins[c]
+                    ? inspectCoin(c, id ? 'tx/' + encodeURIComponent(id) : 'height/' + block.height)
+                    : open(c, id, 'Overview', block),
+                head: feeds[c]?.archive[0] ?? current[c] ?? null,
+                estimate: feeds[c]?.rate ?? estimates[c],
                 price: prices[c],
-                live: streets[c],
+                live: feeds[c]?.live ?? streets[c],
               }),
               (c, id) =>
-                id.startsWith('confirmed')
-                  ? open(c, id.slice(10))
-                  : id.startsWith('house:')
-                    ? open(c, id)
-                    : pending(c, id),
+                coins[c]
+                  ? coinPick(c, id)
+                  : id.startsWith('confirmed')
+                    ? open(c, id.slice(10))
+                    : id.startsWith('house:')
+                      ? open(c, id)
+                      : pending(c, id),
               lanes,
               toggleLink,
               (on) => (linkHover = on),
@@ -1227,16 +1380,21 @@
     aria-label={visible.map((c) => streetNames[c]).join(' and ') + ' transaction visualizer'}
   >
     {#each visible as c, i (i)}
-      <section style:--accent={coinColor[c]}>
+      <section style:--accent={coins[c]?.color ?? coinColor[c]}>
         {#snippet picker(block: Block | null, message: string)}
           <StreetPicker
             chain={c}
             other={visible[1 - i]}
             names={streetNames}
+            nativeCoins={coins}
             networks={modNetworks}
-            openNetwork={(symbol) => raise('network:' + symbol)}
+            openNetwork={selectCoin}
             {block}
-            feeText={isRollup(c) ? undefined : feeReadings[c]}
+            feeText={coins[c]
+              ? (feeds[c]?.rate ?? message)
+              : isRollup(c)
+                ? undefined
+                : feeReadings[c]}
             status={message}
             label={visible.length === 1 ? 'Street' : i ? 'Right street' : 'Left street'}
             choose={(coin) => choose(i, coin)}
@@ -1260,8 +1418,21 @@
               />{/key}{/if}
         {:else}
           <div class={{ headData: true, reverse: i === 0 && visible.length === 2 }}>
-            {@render picker(current[c], status[c])}
-            {#key c}{@render network(c)}{/key}
+            {#if coins[c]}
+              {@render picker(
+                feeds[c]?.archive[0] ?? null,
+                feeds[c]?.error ??
+                  (feeds[c]?.live ? 'No estimate' : feeds[c] ? 'Blocks only' : 'Connecting…'),
+              )}
+              {#key c}<NativeData
+                  network={coins[c]}
+                  feed={feeds[c]}
+                  open={(target) => inspectCoin(c, target)}
+                />{/key}
+            {:else}
+              {@render picker(current[c], status[c])}
+              {#key c}{@render network(c)}{/key}
+            {/if}
           </div>
           {#if Lane}
             <div class="canvas"><Lane chain={c} mirrored={i === 1} host={modHost} /></div>
@@ -1287,7 +1458,9 @@
                   {/each}
                 </div>
               {/if}
-              {#if !current[c]}
+              {#if coins[c] && !feeds[c]?.archive[0]}
+                <div class="waiting">{feeds[c]?.error ?? 'Connecting…'}</div>
+              {:else if !coins[c] && !current[c]}
                 <div class="waiting">{status[c]}</div>
               {/if}
             </div>
@@ -1543,7 +1716,7 @@
           compact
           openTool={modHost.open}
           launch={modHost.launch}
-          openNetwork={(symbol) => raise('network:' + symbol)}
+          openNetwork={selectCoin}
           openData={() => {
             settingsTab = 'Data'
             raise('settings')
@@ -1553,7 +1726,15 @@
     {:else}
       {const n = $derived(modNetworks.find((n) => n.symbol === key.slice(8)))}
       {const adapter = $derived($running.find((m) => n && m.manifest.network?.symbol === n.symbol))}
-      {#if key.startsWith('tool:') && $running.some((m) => m.manifest.id === key.slice(5) && m.hooks.tool)}
+      {const symbol = $derived(key.slice(8).split('~')[0])}
+      {#if key.startsWith('network:') && coins[symbol]}
+        <NativeData
+          network={coins[symbol]}
+          feed={feeds[symbol]}
+          target={key.split('~')[1] ?? 'data/Stats'}
+          open={(target) => inspectCoin(symbol, target)}
+        />
+      {:else if key.startsWith('tool:') && $running.some((m) => m.manifest.id === key.slice(5) && m.hooks.tool)}
         <Slot area="tool" id={key.slice(5)} />
       {:else if n && adapter?.hooks.street}
         <Slot area="street" id={adapter.manifest.id} network={n} />
@@ -1578,7 +1759,15 @@
     <div class="studio">
       <div class="surfaceSheet">
         <h4>Quick display filter</h4>
-        <p>Use a saved rule to highlight transactions by fee or size. For custom behavior, <a href="/mods?tab=create" target="_blank" rel="noreferrer">create a mod ↗</a>.</p>
+        <p>
+          Use a saved rule to highlight transactions by fee or size. For custom behavior, <a
+            href="/mods?tab=create"
+            target="_blank"
+            rel="noreferrer"
+          >
+            create a mod ↗
+          </a>.
+        </p>
       </div>
       <div class="surfaceSheet">
         <h4>Try the example or paste a rule</h4>

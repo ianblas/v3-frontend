@@ -59,7 +59,9 @@ export function streetSignal(host: HTMLElement, chain: Chain, mirrored: boolean,
               chain.toUpperCase() +
               ' block ' +
               number,
-            'Estimated transfer fee (' + size + ') ' + (estimate ?? 'unavailable'),
+            !['eth', 'btc', 'ltc'].includes(chain)
+              ? 'Median rate ' + (estimate ?? 'unavailable')
+              : 'Estimated transfer fee (' + size + ') ' + (estimate ?? 'unavailable'),
             available ? 'Inclusion is not guaranteed' : 'Projection unavailable',
           ].join(' · ')
           button.setAttribute('aria-label', button.title)

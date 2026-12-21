@@ -1,3 +1,4 @@
+import type { Network } from './mods/types'
 import { layers } from './mods/layers'
 import { visualMask } from './mods/visuals.mjs'
 import type { Skin, Running, StreetTarget } from './mods/sdk'
@@ -37,6 +38,7 @@ import { POOL } from './motion.mjs'
 import { plainStyle, type Rider, type Chain, type Pipeline } from './features'
 
 type Controls = {
+  network?: Network
   single: boolean
   linkHot: boolean
   roadHover: boolean
@@ -122,7 +124,8 @@ export async function street(
   app.ticker.add(() => {
     const chain = getChain()
     if (!chain || !host.clientWidth) return
-    if (layer?.chain !== chain) {
+    const state = controls(chain)
+    if (layer?.chain !== chain || layer.network !== state.network) {
       layer?.dispose()
       layer = streetLayer(
         app,
@@ -134,9 +137,9 @@ export async function street(
         toggle,
         hover,
         road,
+        state.network,
       )
     }
-    const state = controls(chain)
     layer.update(state)
     if (
       firstFrame &&
@@ -164,6 +167,7 @@ function streetLayer(
   toggle: () => void,
   hover: (on: boolean) => void,
   road: (on: boolean) => void,
+  network?: Network,
 ) {
   const scene = new Container()
   let skin: Skin | undefined
@@ -181,7 +185,14 @@ function streetLayer(
   scene.addChild(fleetLayer)
   let matrix = false
   let shops: ReturnType<typeof district>
-  let stores: Shop[] = venues[chain]
+  let stores: Shop[] = network
+    ? (network.shops ?? [{ id: 'network', name: network.name }]).map((shop) => ({
+        id: shop.id,
+        name: shop.name,
+        icon: shop.icon ?? network.glyph ?? shop.name[0],
+        color: parseInt((shop.color ?? network.color).slice(1), 16),
+      }))
+    : venues[chain]
   let marketDirty = true
   let pointer: { x: number; y: number } | undefined
   let cursor: { x: number; y: number } | undefined
@@ -224,7 +235,7 @@ function streetLayer(
   const lookupTile = (index: number, id: string) => cabins.get(index)?.tile(id)
   function ensure(count: number) {
     while (buses.length < count) {
-      const bus = boulevardBus(fleetLayer, chain, mirrored, theme, skin)
+      const bus = boulevardBus(fleetLayer, chain, mirrored, theme, skin, network)
       buses.push(bus)
       bus.body.eventMode = 'static'
       bus.body.cursor = 'pointer'
@@ -243,7 +254,7 @@ function streetLayer(
     }
   }
 
-  const parking = depot(scene, chain, mirrored)
+  const parking = depot(scene, chain, mirrored, network)
   let arrival = -Infinity
   let historyActive = false
   let release: Controls['browse'] | undefined
@@ -870,14 +881,14 @@ function streetLayer(
       const tile = interior.tile(id)
       const spot = tile ?? interior.position(id)
       if (!row || !spot) {
-        tip(blockTooltip(chain, controls.price, { block }))
+        tip(blockTooltip(chain, controls.price, { block, network }))
         return
       }
       const followed = isFollowed(watch, id, row)
       const color = focusColor(followed)
       const sx = BUS_X + spot.x,
         sy = top + spot.y
-      const coinbase = chain !== 'eth' && block.rows[0]?.id === id
+      const coinbase = !network && chain !== 'eth' && block.rows[0]?.id === id
       tip(
         transactionTooltip(
           chain,
@@ -887,6 +898,7 @@ function streetLayer(
           stores[shops.slot(row)]?.name,
           row.fee,
           coinbase,
+          network,
         ),
       )
       if (tile) {
@@ -936,6 +948,7 @@ function streetLayer(
               name,
               tile?.rate ?? row.fee,
               false,
+              network,
             ),
           )
       }
@@ -977,7 +990,12 @@ function streetLayer(
       if (seatHover) markSeat(seatHover, hoverBus)
       if (!showPeek)
         tip(
-          blockTooltip(chain, controls.price, { live, index: hoverBus, signal: controls.estimate }),
+          blockTooltip(chain, controls.price, {
+            live,
+            index: hoverBus,
+            signal: controls.estimate,
+            network,
+          }),
         )
     } else if (activeBus !== undefined && (preview || hovered || focus))
       markSeat(selected, activeBus)
@@ -1034,6 +1052,7 @@ function streetLayer(
               name,
               row.fee,
               false,
+              network,
             ),
           )
       }
@@ -1203,7 +1222,13 @@ function streetLayer(
             ? ''
             : ' · ' +
               Number(r.fee.toPrecision(3)) +
-              (chain === 'eth' ? ' gwei' : chain === 'ltc' ? ' lit/vB' : ' sat/vB')
+              (network
+                ? ' ' + (network.feeUnit ?? 'fee/unit')
+                : chain === 'eth'
+                  ? ' gwei'
+                  : chain === 'ltc'
+                    ? ' lit/vB'
+                    : ' sat/vB')
         const place = stores[shops.slot(r)]?.name
         const route =
           i >= 2 * POOL && i < 3 * POOL
@@ -1306,7 +1331,7 @@ function streetLayer(
               y: bus.body.y + height / 2,
               width: 104,
               height,
-              color: chain === 'btc' ? '#f2a445' : '#6e9adc',
+              color: network?.color ?? (chain === 'btc' ? '#f2a445' : '#6e9adc'),
               nodes: [bus.body],
               occupants: index < 0 ? live.block.rows : live.buses[index]?.ids,
               seat: (id: string) =>
@@ -1392,5 +1417,5 @@ function streetLayer(
     morphs.destroy()
     sheet.destroy()
   }
-  return { chain, update, dispose }
+  return { chain, network, update, dispose }
 }

@@ -13,19 +13,23 @@
     id,
     watch,
     chain,
+    network,
     tx,
     visible,
   }: {
     watch: string[]
     visible: boolean
     id: string
+    network?: import('./mods/types').Network
     chain: Chain
     tx?: Transaction
   } = $props()
   const activity = $derived(
-    tx?.activity === 'coinbase'
-      ? 'Coinbase transaction'
-      : tx && venues[chain][doorway(chain, tx)]?.name,
+    network
+      ? (network.shops?.find((s) => s.id === tx?.activity)?.name ?? network.name + ' transaction')
+      : tx?.activity === 'coinbase'
+        ? 'Coinbase transaction'
+        : tx && venues[chain][doorway(chain, tx)]?.name,
   )
   const name = $derived(
     tx && chain === 'eth'
@@ -63,10 +67,7 @@
 
 <svelte:window onblur={clearPreview} />
 
-<div
-  class="passenger"
-  style:--coin={coinColor[chain]}
->
+<div class="passenger" style:--coin={network?.color ?? coinColor[chain]}>
   <button
     class="portrait"
     style:--focus={focusColor(isFollowed(watch, id, tx))}

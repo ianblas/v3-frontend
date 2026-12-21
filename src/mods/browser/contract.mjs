@@ -29,6 +29,7 @@ const hooks = new Set([
   'rank',
   'estimateGas',
   'fetchHead',
+  'fetchStreet',
   'decodePool',
   'theme',
   'layer',
@@ -80,7 +81,10 @@ export function browserMod(source, info) {
       throw Error('Declare secure origins in hosts.')
   }
   const scene = sceneCapabilities(provides, sceneApi)
-  if ((code.includes('street') || code.includes('fetchHead')) && !manifest.network)
+  if (
+    (code.includes('street') || code.includes('fetchHead') || code.includes('fetchStreet')) &&
+    !manifest.network
+  )
     throw Error('Declare the network in manifest.network.')
   if (code.includes('decodePool') && !manifest.provider) throw Error('Declare manifest.provider.')
   if (

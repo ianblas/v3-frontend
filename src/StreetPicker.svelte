@@ -11,6 +11,7 @@
     status,
     feeText,
     networks = [],
+    nativeCoins = {},
     openNetwork,
     other,
     names,
@@ -24,6 +25,7 @@
     status: string
     feeText?: string
     networks?: Network[]
+    nativeCoins?: Record<string, Network>
     openNetwork?: (symbol: string) => void
     other?: Street
     names: Record<Street, string>
@@ -80,6 +82,16 @@
   }
 </script>
 
+{#snippet icon(id: Street)}
+  {#if nativeCoins[id]}<span
+      aria-hidden="true"
+      class="glyph"
+      style:background={nativeCoins[id].color}
+    >
+      {nativeCoins[id].glyph ?? id[0].toUpperCase()}
+    </span>
+  {:else}<img style:background={coinColor[id]} src={logo(id)} alt="" />{/if}
+{/snippet}
 <svelte:window onpointerdown={outside} onfocusin={outside} />
 <div class="picker" bind:this={root}>
   <button
@@ -91,7 +103,7 @@
     onclick={() => (expanded ? close() : show(coins.indexOf(chain)))}
     onkeydown={keyboard}
   >
-    <img style:background={coinColor[chain]} src={logo(chain)} alt="" />
+    {@render icon(chain)}
     <span class="coin">
       <span class="name">{names[chain]}</span>
       <b>{chain.toUpperCase()}</b>
@@ -106,7 +118,14 @@
         />
       </svg>
     </span>
-    <small class="coinFee" title={chain === 'eth' ? 'Gas price' : 'Fast fee'}>
+    <small
+      class="coinFee"
+      title={nativeCoins[chain]
+        ? 'Median rate in next block'
+        : chain === 'eth'
+          ? 'Gas price'
+          : 'Fast fee'}
+    >
       {#if isRollup(chain) && block}
         #{block.height.toLocaleString('en-US')}
       {:else}
@@ -131,7 +150,7 @@
             }}
             onkeydown={keyboard}
           >
-            <img style:background={coinColor[coin]} src={logo(coin)} alt="" />
+            {@render icon(coin)}
             <span>{names[coin]}</span><em class="surfaceBadge">
               {coin === 'arb' || coin === 'base' ? 'L2' : coin.toUpperCase()}
             </em>
@@ -182,7 +201,7 @@
             }}
             onkeydown={keyboard}
           >
-            <img style:background={coinColor[coin]} src={logo(coin)} alt="" />
+            {@render icon(coin)}
             Split with {names[coin]}
             <strong aria-hidden="true">+</strong>
           </button>
@@ -235,7 +254,7 @@
   .trigger:focus-visible {
     outline-offset: -3px;
   }
-  .trigger img {
+  .trigger :is(img, .glyph) {
     grid-row: span 2;
     width: 25px;
     height: 25px;
@@ -271,7 +290,16 @@
   svg {
     color: var(--muted);
   }
-  img {
+  .glyph {
+    display: grid;
+    place-items: center;
+    color: white;
+    font-size: 14px;
+    font-weight: 750;
+    text-shadow: 0 1px 2px #0005;
+  }
+  img,
+  .glyph {
     width: 25px;
     height: 25px;
     border-radius: 50%;
@@ -328,7 +356,7 @@
   .menu [aria-checked='true'] {
     color: var(--link);
   }
-  .menu img {
+  .menu :is(img, .glyph) {
     width: 23px;
     height: 23px;
   }
@@ -349,7 +377,7 @@
     .coin {
       font-size: 14px;
     }
-    .trigger img {
+    .trigger :is(img, .glyph) {
       width: 25px;
       height: 25px;
     }
@@ -363,7 +391,7 @@
       font-size: 14px;
       gap: 4px;
     }
-    .trigger img {
+    .trigger :is(img, .glyph) {
       width: 22px;
       height: 22px;
     }

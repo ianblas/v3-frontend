@@ -121,6 +121,10 @@ export function projects(registry, pool, head, watch, previous = []) {
   })
 }
 export function marketIndex(chain, shops) {
+  if (!venues[chain]) {
+    const ids = new Map(shops.map((s, i) => [s.id, i]))
+    return (row) => ids.get(row.activity) ?? 0
+  }
   const slots = new Map(
     shops.map((s, i) => [s.address ?? addresses[venues.eth.findIndex((v) => v.id === s.id)], i]),
   )

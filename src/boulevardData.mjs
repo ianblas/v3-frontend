@@ -32,11 +32,12 @@ export function storefronts(
     if (i >= 0) counts[i]++
   }
   const total = lastBlock || chain === 'btc' ? rows.length : (pool?.ids.length ?? 0)
-  let unit = {
-    eth: 'pending',
-    btc: pool?.detailed ? 'priced transactions' : 'projection 1',
-    ltc: 'in pool',
-  }[chain]
+  let unit =
+    {
+      eth: 'pending',
+      btc: pool?.detailed ? 'priced transactions' : 'projection 1',
+      ltc: 'in pool',
+    }[chain] ?? 'pending'
   if (lastBlock) unit = 'last block'
   else if (!pool) unit = 'No pool data'
   else if (!available) unit = 'No projection'

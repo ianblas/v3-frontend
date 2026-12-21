@@ -60,6 +60,7 @@
     }
   }
   let enabledPaste = $state(false)
+  let newStreet = $state('')
   let replyBox = $state<HTMLTextAreaElement>()
   let checking: AbortController | undefined
   function cancelReview() {
@@ -249,6 +250,7 @@
       message =
         item.mod.name + ($library.paused ? ' enabled. Resume mods to see changes.' : ' enabled.')
       enabledPaste = !!item.mod.source
+      newStreet = item.mod.code?.includes('fetchStreet') ? (item.mod.network?.symbol ?? '') : ''
       pending = undefined
     } catch (e) {
       fail(e)
@@ -458,7 +460,14 @@
   {#if message}<div role="status" class="notice">{message}</div>{/if}
   {#if enabledPaste}
     <div class="actions">
-      {#if !compact && !safeMode && !$library.paused}<a class="cta" href="/v/eth-btc">
+      {#if newStreet && openNetwork && !safeMode && !$library.paused}
+        <button class="primary" onclick={() => openNetwork?.(newStreet)}>
+          Open {newStreet.toUpperCase()} street
+        </button>
+      {:else if !compact && !safeMode && !$library.paused}<a
+          class="cta"
+          href={'/v/' + (newStreet || 'eth-btc')}
+        >
           Open street ↗
         </a>{/if}
       <button onclick={() => change('Installed')}>Manage installed mods</button>
@@ -528,7 +537,7 @@
           every {pending.mod.provider.pollMs / 1000}s.
         </p>{/if}
       {#if pending.mod.network}<p>
-          Opening {pending.mod.network.name} sends block requests to
+          Opening {pending.mod.network.name} uses data from
           <b>{pending.mod.network.relay}</b>.
         </p>{/if}
       {#if pending.mod.network || pending.mod.provider}<p>
@@ -627,6 +636,12 @@
                 >
                   Open network
                 </button>
+              {:else if m.network && m.code?.includes('fetchStreet')}<a
+                  class="cta"
+                  href={'/v/' + m.network.symbol}
+                >
+                  Open street ↗
+                </a>
               {:else if m.provider && openData}<button class="primary" onclick={openData}>
                   Choose source
                 </button>
@@ -666,7 +681,9 @@
             id={m.id}
           />{/if}
         {#if active && m.network}<p>
-            Open the coin menu and choose {m.network.name} under Mod networks.
+            Open the coin menu and choose {m.network.name}{m.code?.includes('fetchStreet')
+              ? ' in either lane'
+              : ' under Mod networks'}.
           </p>{/if}
         {#if active && m.provider}<p>Select this source under Settings → Data → Ethereum.</p>{/if}
       </div>

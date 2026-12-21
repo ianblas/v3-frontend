@@ -1,8 +1,8 @@
 export const rollupsEnabled = import.meta.env?.VITE_ROLLUPS === '1'
 const supported = ['eth', 'btc', 'ltc']
 const rollups = ['arb', 'base']
-export function streetsFromPath(path, enableRollups = rollupsEnabled) {
-  const match = /^\/v\/([a-z]+(?:-[a-z]+)?)\/?$/i.exec(path)
+export function streetsFromPath(path, enableRollups = rollupsEnabled, registered = []) {
+  const match = /^\/v\/([a-z][a-z0-9]{1,9}(?:-[a-z][a-z0-9]{1,9})?)\/?$/i.exec(path)
   const coins =
     match?.[1]
       .toLowerCase()
@@ -11,10 +11,10 @@ export function streetsFromPath(path, enableRollups = rollupsEnabled) {
   if (
     !coins.length ||
     new Set(coins).size !== coins.length ||
-    coins.some((c) => !supported.includes(c) && !rollups.includes(c))
+    coins.some((c) => !supported.includes(c) && !rollups.includes(c) && !registered.includes(c))
   )
     return ['eth', 'btc']
-  const visible = enableRollups ? coins : coins.filter((c) => supported.includes(c))
+  const visible = enableRollups ? coins : coins.filter((c) => !rollups.includes(c))
   return visible.length ? visible : ['eth', 'btc']
 }
 export function changeStreet(pair, side, coin, narrow) {

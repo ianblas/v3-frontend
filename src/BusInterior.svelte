@@ -10,6 +10,7 @@
   let {
     view = $bindable(),
     chain,
+    network,
     ids,
     matches,
     rows,
@@ -23,6 +24,7 @@
     load,
   }: {
     view: { x: number; y: number; z: number }
+    network?: import('./mods/types').Network
     chain: Chain
     ids: string[]
     matches: string[]
@@ -68,6 +70,8 @@
   const tx = $derived(selected && rows.get(selected.id))
   const selectedColor = $derived(focusColor(selected && isFollowed(watch, selected.id, tx)))
   function name(r: Transaction) {
+    if (network)
+      return network.shops?.find((s) => s.id === r.activity)?.name ?? network.name + ' transaction'
     if (eth) return describe(r, $registry)
     if (confirmed && r.id === ids[0]) return 'Coinbase transaction'
     return (
@@ -75,7 +79,9 @@
       (chain === 'ltc' ? 'Litecoin transaction' : 'Bitcoin transaction')
     )
   }
-  const size = (c: Cell) => c.size.toLocaleString('en-US') + (eth ? ' gas' : ' vB')
+  const size = (c: Cell) =>
+    c.size.toLocaleString('en-US') +
+    (network ? ' ' + (network.sizeUnit ?? 'units') : eth ? ' gas' : ' vB')
   function point(cell?: Cell) {
     current = cell
     trace(cell?.id ?? '')
@@ -200,9 +206,11 @@
           : confirmed
             ? 'Gas limit'
             : 'Estimated gas'
-        : 'Virtual size'}<small>
+        : network
+          ? (network.sizeUnit ?? 'units')
+          : 'Virtual size'}<small>
         Fee rank <i style:background={'linear-gradient(90deg,' + colors.join(',') + ')'}></i>
-        {unit(chain)} ↑
+        {network ? (network.feeUnit ?? 'fee/unit') : unit(chain)} ↑
       </small>
     </span>
     <div>
@@ -274,7 +282,10 @@
     <button class="manifest" style:--focus={selectedColor} onclick={() => inspect(tx!.id)}>
       <span class="large"><RiderSprite id={tx.id} /></span>
       <span class="detail"><b>{name(tx)}</b><small>{short(tx.id)}</small></span>
-      <span class="cost">{rate(price(tx))} {unit(chain)}<small>{size(selected)}</small></span>
+      <span class="cost">
+        {rate(price(tx))}
+        {network ? (network.feeUnit ?? 'fee/unit') : unit(chain)}<small>{size(selected)}</small>
+      </span>
     </button>
     <div class="hint">
       {match ? matches.length.toLocaleString() + ' matches · ' : ''}{missing

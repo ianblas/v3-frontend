@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DataToggle from './DataToggle.svelte'
   import { relayBase } from './relayBase.mjs'
   import { modStats } from './mods/stats.mjs'
   import { onMount, tick } from 'svelte'
@@ -439,7 +440,11 @@
             points={series[item.id] ?? []}
           />{/if}
         <small>
-          {item.id === 'pending' && pool?.reconnecting ? 'Reconnecting' : item.id === 'pending' && !pool ? 'Blocks only' : item.label}{item.id === 'load'
+          {item.id === 'pending' && pool?.reconnecting
+            ? 'Reconnecting'
+            : item.id === 'pending' && !pool
+              ? 'Blocks only'
+              : item.label}{item.id === 'load'
             ? ' · ' + (block.limit ? Math.round((100 * block.used) / block.limit) + '%' : '—')
             : ''}
         </small>
@@ -460,50 +465,7 @@
       </button>{/if}
   </div>
   <div class="tools" bind:this={root}>
-    <button
-      class="toggle"
-      bind:this={trigger}
-      aria-label={name + ' data'}
-      title={name + ' recent blocks and activity'}
-      aria-expanded={expanded}
-      onclick={toggle}
-    >
-      <svg
-        width="16"
-        height="16"
-        viewBox="0 0 20 20"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.8"
-        aria-hidden="true"
-      >
-        <rect x="2" y="2" width="6" height="6" rx="1" /><rect
-          x="12"
-          y="2"
-          width="6"
-          height="6"
-          rx="1"
-        /><rect x="2" y="12" width="6" height="6" rx="1" /><rect
-          x="12"
-          y="12"
-          width="6"
-          height="6"
-          rx="1"
-        />
-      </svg>
-      <span>Data</span>
-      <svg
-        width="12"
-        height="12"
-        viewBox="0 0 12 12"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.8"
-        aria-hidden="true"
-      >
-        <path d="M1 4l5 5 5-5" />
-      </svg>
-    </button>
+    <DataToggle bind:trigger {name} {expanded} {toggle} />
     {#if expanded}
       {@render content(tab, false)}
     {/if}
@@ -526,7 +488,13 @@
           class={{ surfaceBadge: true, live: !!pool?.stream, warning: !pool }}
           title={pool ? feed + ' · ' + new Date(pool.at).toLocaleTimeString() : unavailable}
         >
-          {pool ? (pool.reconnecting ? 'Reconnecting' : pool.stream ? 'Live' : 'Snapshot') : 'Blocks only'}
+          {pool
+            ? pool.reconnecting
+              ? 'Reconnecting'
+              : pool.stream
+                ? 'Live'
+                : 'Snapshot'
+            : 'Blocks only'}
         </span>
       </div>
     {/if}
@@ -747,8 +715,7 @@
     text-overflow: ellipsis;
     overflow: hidden;
   }
-  .readings button:hover,
-  .toggle:hover {
+  .readings button:hover {
     background: var(--selected);
   }
   .readings .more {
@@ -761,28 +728,6 @@
   .tools {
     position: relative;
     flex: none;
-  }
-  .toggle {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 14px;
-    font-weight: 550;
-    height: 100%;
-    padding: 5px clamp(7px, 2cqw, 20px);
-    border-radius: 0;
-    background: transparent;
-    color: var(--ink);
-  }
-  .toggle svg:last-child {
-    color: var(--muted);
-  }
-  .toggle[aria-expanded='true'] {
-    box-shadow: inset 0 -2px var(--link);
-    background: var(--selected);
-  }
-  .toggle[aria-expanded='true'] svg:last-child {
-    transform: rotate(180deg);
   }
   .panel {
     right: 6px;
@@ -846,24 +791,11 @@
     border: 1px solid var(--rule);
   }
   @container (max-width:670px) {
-    .toggle {
-      font-size: 14px;
-      padding-inline: 9px;
-      gap: 6px;
-    }
     .readings button {
       font-size: 13px;
     }
   }
   @container (max-width:535px) {
-    .toggle {
-      font-size: 14px;
-      gap: 4px;
-      padding-inline: 6px;
-    }
-    .toggle svg:first-child {
-      display: none;
-    }
     .readings .reading {
       font-size: 12px;
       padding-inline: 5px;
