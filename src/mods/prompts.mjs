@@ -1,11 +1,13 @@
 import { sampleEffect } from './effects.mjs'
 const repo = 'https://raw.githubusercontent.com/txstreet/v3-frontend/main'
+// Pin the paste grammar to the verified release so cached branch URLs cannot
+// silently teach a different set of commands. Update with the next grammar change.
+const effectReference =
+  'https://raw.githubusercontent.com/txstreet/v3-frontend/bc456ef7fc27c0d7e04759743e91cd28b012b700/src/mods/effects.mjs'
 export function chatPrompt(idea) {
   return [
     'Make this TxStreet street effect: ' + idea.trim(),
-    'Use the paste API below. It works without browsing. Optional source: ' +
-      repo +
-      '/src/mods/effects.mjs',
+    'Use the paste API below. It works without browsing. Optional source: ' + effectReference,
     'Adapt this valid example. Arguments are fresh lowercase-hyphen-id, name, interval seconds (1–3600), target (transaction for people, block for buses, shop, signal or scenery), fx callback. One random visible target across both streets per interval.',
     sampleEffect,
     'Only literal calls: fx.path(color,seconds,width,x1,y1,x2,y2,... up to 32 xy pairs) draws a fading polyline, fx.ring(color,seconds,radius), fx.burst(color,seconds,count), fx.hide(seconds) for people, fx.dot or fx.line(color,seconds,x1,y1,x2,y2,width). Colors "#RRGGBB", radius 1–160, count 1–32, xy relative to target, right/down positive, ±400 (path ±1200), width 0.5–24. Calls run together. fx.at(seconds) sets start for following calls. Each lasts 0.05–10s and finishes by next interval. Max 24 calls and 64 particles. No other JS, imports, JSON, HTML or setup.',
