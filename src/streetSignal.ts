@@ -55,7 +55,7 @@ export function streetSignal(host: HTMLElement, chain: Chain, mirrored: boolean,
           fee.textContent = estimate ?? 'Fee —'
           const size = chain === 'eth' ? '21,000 gas' : '140 vB'
           button.title = [
-            (available ? 'Open projected ' : 'Upcoming ') +
+            (available ? 'Open pending ' : 'Upcoming ') +
               chain.toUpperCase() +
               ' block ' +
               number,

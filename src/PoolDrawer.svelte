@@ -47,7 +47,7 @@
   let mapTab = $state(true)
   let query = $state(''),
     limit = $state(40),
-    sort = $state('Projected order'),
+    sort = $state('Pending order'),
     filter = $state('')
   const openingSlot = $derived(initial.startsWith('bus:') ? Number(initial.slice(4)) : -1)
   let mapView = $state({ x: 0, y: 0, z: 1 })
@@ -124,7 +124,7 @@
               (!q || [key, title, r?.from, r?.to].some((x) => x?.toLowerCase().includes(q)))
             )
           })
-    if (sort === 'Projected order') return found
+    if (sort === 'Pending order') return found
     return [...found].sort((a, b) => {
       const x = data.get(a),
         y = data.get(b)
@@ -269,7 +269,7 @@
     {:else}
       {#if stats && base != null}
         <div class="metrics">
-          <div>Projected base fee<strong>{rate(base)} gwei</strong></div>
+          <div>Estimated base fee<strong>{rate(base)} gwei</strong></div>
           <div>
             Median effective tip<strong>
               {stats.median == null ? '—' : rate(stats.median)} gwei
@@ -286,7 +286,7 @@
           Estimated gas {Math.round(block.limit * bus.load).toLocaleString()} / {block.limit.toLocaleString()}
         </div>
       {:else}
-        <p>Projected size <b>{Math.round(bus.load * 1e6).toLocaleString()} vB</b></p>
+        <p>Estimated size <b>{Math.round(bus.load * 1e6).toLocaleString()} vB</b></p>
         {#if 'median' in bus && bus.median != null}<p>
             Median fee <b>{rate(Number(bus.median))} {unit(chain)}</b>
           </p>{/if}
@@ -339,7 +339,7 @@
           unlock more transactions.
         </p>
       {:else if !roster.length}<p>
-          The provider reports the projected block size without assigning transaction IDs. Search
+          The provider reports the estimated block size without assigning transaction IDs. Search
           the full pool to find a transaction.
         </p>{/if}
     {/if}
@@ -394,7 +394,7 @@
           <b>{projected.count.toLocaleString()} tx ↗</b>
         </button>
       {/each}
-      {#if backlog > 0}<p>Outside projected blocks <b>{backlog.toLocaleString()} tx</b></p>{/if}
+      {#if backlog > 0}<p>Outside pending blocks <b>{backlog.toLocaleString()} tx</b></p>{/if}
       {#if eth && pool.rows.length > 0}
         <div class="meta">
           The street hides very low fee caps, stale entries and long nonce gaps. This list and block
@@ -432,7 +432,7 @@
       />
       {#if eth || details.length}
         <select aria-label="Sort transactions" bind:value={sort}>
-          <option value="Projected order">{bus ? 'Projected order' : 'Default order'}</option>
+          <option value="Pending order">{bus ? 'Pending order' : 'Default order'}</option>
           <option value="Price">{eth && !bus ? 'Gas price ↓' : 'Fee rate ↓'}</option>
           <option value="Value">Value ↓</option>
           {#if eth}<option value="Estimated gas">Estimated gas ↓</option>

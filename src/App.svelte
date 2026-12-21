@@ -1756,7 +1756,7 @@
           </label>
           <label>
             <span>
-              Always show transactions in projected blocks<small>
+              Always show transactions in pending blocks<small>
                 Otherwise reveal them on hover or when transactions arrive
               </small>
             </span>
@@ -1786,12 +1786,12 @@
           </div>
         </div>
         <div class="surfaceSheet">
-          <h4>Maximum projected blocks</h4>
+          <h4>Maximum pending blocks</h4>
           {#each chains as c}
             <label>
               <span>{names[c]} · {options[c]}</span>
               <input
-                aria-label={names[c] + ' projected block limit'}
+                aria-label={names[c] + ' pending block limit'}
                 type="range"
                 min="1"
                 max={c === 'eth' ? 100 : 30}

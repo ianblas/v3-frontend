@@ -438,6 +438,7 @@ h3 {
   padding: 42px 0;
 }
 .build p {
+  max-width: 58ch;
   margin: 10px 0 16px;
 }
 .build a:not(.guests) {
@@ -499,6 +500,48 @@ li a {
 li svg,
 li small {
   color: var(--mint);
+}
+.help {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 6%;
+  padding: 44px 0;
+  border-bottom: 1px solid var(--line);
+}
+.help details + details {
+  border-top: 1px solid var(--line);
+}
+.help summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 15px 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+.help summary::-webkit-details-marker {
+  display: none;
+}
+.help summary:after {
+  content: '+';
+  font-size: 22px;
+  font-weight: 400;
+}
+.help details[open] summary:after {
+  content: '−';
+}
+.help summary:hover, .help a, .help summary:after {
+  color: var(--mint);
+}
+.help p {
+  max-width: 65ch;
+  color: var(--muted);
+  padding-bottom: 20px;
+}
+.help a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 @media (min-width: 1635px) {
   .scene {
@@ -605,7 +648,7 @@ li small {
     display: none;
   }
   .pitch {
-    padding: 34px 0 20px;
+    padding: 24px 0 8px;
     text-align: center;
   }
   .kicker,
@@ -719,15 +762,22 @@ li small {
   .build {
     padding: 30px 0;
   }
-  .guests {
+  .build .guests {
     display: none;
   }
   .build a:not(.guests) {
     font-size: 14px;
     margin-right: 10px;
   }
+  .help {
+    display: block;
+    padding: 28px 0 16px;
+  }
+  .help h2 {
+    margin-bottom: 10px;
+  }
   footer div {
-    gap: 15px;
+    gap: 12px 18px;
   }
   .article {
     padding: 36px 0;
@@ -742,7 +792,27 @@ li small {
 }
 @media (max-width: 455px) {
   .controls {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 8px;
+    gap: 6px;
+  }
+  .long-label {
+    display: none;
+  }
+  .launch, .select {
+    padding: 0 10px;
+    gap: 5px;
+  }
+  .launch svg {
+    width: 18px;
+  }
+  .select span {
+    gap: 5px;
+  }
+  .build a:not(.guests) {
+    min-height: 44px;
+    margin-right: 6px;
+    gap: 3px;
   }
   .choices {
     width: 100%;

@@ -87,7 +87,7 @@ export function shopReading(chain, item, inventory, head) {
     : chain === 'btc'
       ? inventory?.detailed
         ? 'priced pending transactions'
-        : 'first projected block'
+        : 'first pending block'
       : 'observed pending pool'
   const pct =
     item.share > 0 && item.share < 0.0001 ? '<0.01%' : Number((item.share * 100).toFixed(2)) + '%'

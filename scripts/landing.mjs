@@ -45,7 +45,7 @@ const intro = `<section class="hero" aria-labelledby="headline">
   <div class="wrap pitch">
     <div class="kicker"><i></i> Live transaction visualizer</div>
     <h1 id="headline">The blockchain<br><em>in motion.</em></h1>
-    <p>Every person is a transaction. Every bus is a block. Watch them move through Bitcoin, Ethereum and Litecoin in real time.</p>
+    <p>Each person is a transaction. Each bus is a block. Watch Bitcoin, Ethereum and Litecoin in real time.</p>
     <div class="hero-actions">
     <a class="tour" href="${defaultStreet}?tour=1">${icon('M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM10 8l6 4-6 4z')}Take a quick tour</a>
     <button class="playback" type="button" hidden aria-label="Play street preview">
@@ -58,20 +58,37 @@ const intro = `<section class="hero" aria-labelledby="headline">
 <section class="wrap dock" aria-label="Launch the visualizer">
   <div class="controls">
     ${selector(0, 'eth')}<button type="button" class="swap" aria-label="Swap streets" title="Swap streets">${swap}</button>${selector(1, 'btc')}
-    <a class="launch" href="${defaultStreet}">Launch visualizer ${arrow}</a>
+    <a class="launch" href="${defaultStreet}" aria-label="Launch visualizer"><span>Launch<span class="long-label"> visualizer</span></span> ${arrow}</a>
   </div>
 </section>
 <section class="wrap guide">
   <h2>How the street works</h2>
   <div class="stops">
-    <div><div class="drawing">${passengers([2])}</div><h3>Transactions</h3><p>Each transaction gets a character based on its ID. Select one to see its fees, value and status.</p></div>
-    <div><div class="drawing">${passengers([1, 7, 5])}</div><h3>The mempool</h3><p>The crowd shows pending transactions. Higher fees can help a transaction board sooner.</p></div>
-    <div><div class="drawing"><img src="/site/bus.svg" alt="" width="92" height="64"></div><h3>Blocks</h3><p>Waiting buses are estimates. When a block arrives, the bus leaves with the transactions actually included.</p></div>
+    <div><div class="drawing">${passengers([2])}</div><h3>Transactions</h3><p>A transaction’s ID gives it its look. Select a character to see the fee and value, then follow it to confirmation.</p></div>
+    <div><div class="drawing">${passengers([1, 7, 5])}</div><h3>The mempool</h3><p>The crowd is waiting for space in a block. A higher fee can move a transaction closer to the front.</p></div>
+    <div><div class="drawing"><img src="/site/bus.svg" alt="" width="92" height="64"></div><h3>Blocks</h3><p>Select a bus to see its transaction map. The lineup is a prediction until the network confirms the block.</p></div>
   </div>
 </section>
 <section class="wrap build">
-  <div><h2>Make the street yours</h2><p>Try a new theme, add a tool or create your own mod.</p><a href="/mods">Explore mods ${arrow}</a><a href="/mods?tab=create">Create a mod ${arrow}</a></div>
+  <div><h2>Make the street yours</h2><p>Add a stat, change the scenery or build a whole new street. Describe your idea and get a prompt for your coding agent.</p><a href="/mods">Explore mods ${arrow}</a><a href="/mods?tab=create">Create a mod ${arrow}</a></div>
   <a class="guests" href="/mods" aria-label="Explore street mods">${passengers([9, 8])}</a>
+</section>
+<section class="wrap help" aria-labelledby="help-title">
+  <h2 id="help-title">Street guide</h2>
+  <div>
+    <details><summary>How do I find my transaction?</summary>
+      <p>Paste the transaction ID into the search bar in the visualizer or <a href="/explorer">open the explorer</a>. Select Follow in the visualizer to keep it on the taskbar after you close its window.</p>
+    </details>
+    <details><summary>Why is a pending transaction missing?</summary>
+      <p>Each node sees a different set of pending transactions. TxStreet also limits the crowd on screen so the street stays responsive. Search by ID to check a transaction directly. Its place on a bus is an estimate.</p>
+    </details>
+    <details><summary>What stays in my browser?</summary>
+      <p>This browser saves preferences, followed transactions and installed mods separately for each site. Looking up a record can send its public address or transaction ID to a data provider. Never enter a seed phrase or private key.</p>
+    </details>
+    <details><summary>How do I recover from a broken mod?</summary>
+      <p>Open <a href="/mods?mods=off">Mods with extensions paused</a>, then disable or remove the mod under Installed. Approved code can access site data and make network requests. Only enable code you trust.</p>
+    </details>
+  </div>
 </section>`
 
 function archive() {
@@ -118,6 +135,6 @@ export function landing(path) {
       <button class="menu" aria-controls="launch-nav" aria-label="Menu" aria-expanded="false">${icon('M3 6h18M3 12h18M3 18h18')}</button>
     </div></header>
     <main>${content}</main>
-    <footer class="wrap">${logo}<div><a href="/d/media">Media</a><a href="/versions">Other versions</a><a href="https://x.com/txstreetCom">X ${external}</a></div></footer>
+    <footer class="wrap">${logo}<div><a href="/d/media">Media</a><a href="/versions">Other versions</a><a href="https://github.com/txstreet/v3-frontend/issues/new">Report a bug ${external}</a><a href="https://x.com/txstreetCom">X ${external}</a></div></footer>
     </div>`
 }

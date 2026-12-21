@@ -59,7 +59,7 @@
   {:else}
     <div class="filters controlTabs">
       <button aria-pressed={!showRecent} onclick={() => (recent = false)}>
-        Projected · {pool?.rows.length ? waiting.length : '—'}
+        Pending · {pool?.rows.length ? waiting.length : '—'}
       </button>
       <button aria-pressed={showRecent} onclick={() => (recent = true)}>
         Confirmed · {included.length}

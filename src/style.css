@@ -122,7 +122,7 @@ footer,
   color: var(--muted);
   font-size: 13px;
 }
-.meter {
+.headData > .meter {
   margin-left: auto;
   min-width: 90px;
   font-size: 14px;
@@ -690,8 +690,8 @@ section:nth-child(2) .snow {
 .lab .headData.reverse {
   flex-direction: row-reverse;
 }
-.lab .headData.reverse .meter,
-.lab .headData.reverse :not(.meter) + .inventory {
+.lab .headData.reverse > .meter,
+.lab .headData.reverse > :not(.meter) + .inventory {
   margin-left: 0;
   margin-right: auto;
 }
@@ -792,7 +792,7 @@ section:nth-child(2) .snow {
   height: 3px;
   margin-top: 2px;
 }
-.lab .headData :not(.meter) + .inventory {
+.lab .headData > :not(.meter) + .inventory {
   margin-left: auto;
 }
 .lab .headData .inventory:disabled {

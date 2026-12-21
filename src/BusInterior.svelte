@@ -297,7 +297,7 @@
   {:else}<p>No matching transactions</p>{/if}
 {:else}
   <div class="capacity">
-    <strong>{Math.round(load * 100)}% projected load</strong>
+    <strong>{Math.round(load * 100)}% estimated load</strong>
     <div>
       {#each Array(20) as _, i}<i class={{ filled: i < Math.round(load * 20) }}></i>{/each}
     </div>

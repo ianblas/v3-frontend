@@ -142,7 +142,7 @@ test('four shop lights compare shares across sample sizes and leave unattributed
   assert.equal(shopLevel('btc', { count: null, share: 0 }), null)
   assert.equal(
     shopReading('btc', { count: 1, share: 0.25 }, { rows: Array(4), ids: Array(1000) }),
-    '25% · 1 of 4 · first projected block',
+    '25% · 1 of 4 · first pending block',
   )
   assert.equal(
     shopReading('eth', { count: 2, share: 0.00005 }, { ids: Array(40000) }),
