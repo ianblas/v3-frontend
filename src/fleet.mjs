@@ -4,6 +4,10 @@ import { clamp } from './model.mjs'
 // including its shadow. One pitch leaves 35 px between adjacent bodies.
 export const PITCH = 334
 export const STOP = 121
+// The pointer may be stationary while the underlying vehicle changes.
+export function overBus(mouseY, top, trim = 0) {
+  return mouseY >= top - 7 && mouseY <= top + 290 - trim
+}
 export const smooth = (t) => {
   t = clamp(t)
   return t * t * (3 - 2 * t)

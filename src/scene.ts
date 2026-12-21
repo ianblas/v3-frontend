@@ -30,7 +30,16 @@ import { marketLayout, overMarket, projects } from './market.mjs'
 import type { Shop } from './storefront'
 import { identity, footsteps } from './crowd.mjs'
 import { BUS_X, seat, confirmedY } from './boarding.mjs'
-import { confirmedTrim, fleet, STOP, PITCH, tailTransitions, smooth, vehicleY } from './fleet.mjs'
+import {
+  confirmedTrim,
+  overBus,
+  fleet,
+  STOP,
+  PITCH,
+  tailTransitions,
+  smooth,
+  vehicleY,
+} from './fleet.mjs'
 import { traffic, type Traffic } from './traffic'
 import { Application, Container, Graphics, Sprite, Text, Texture } from 'pixi.js'
 import type { Block } from './live'
@@ -705,6 +714,7 @@ function streetLayer(
       controls.inspect,
       historyProgress(elapsed),
       options.tileCabins,
+      mouseY,
       confirmedGroup,
       skin,
     )
@@ -725,7 +735,7 @@ function streetLayer(
     // can both move under a stationary pointer.
     hoverBus = -1
     seatHover = ''
-    let historyHit = Number.isFinite(mouseY) ? parking.at(mouseY) : undefined
+    let historyHit = parking.hit
     ensure(visible + 1)
     for (let i = 0; i < buses.length; i++) {
       const bus = buses[i]
@@ -750,7 +760,8 @@ function streetLayer(
       if (!bus.body.visible) continue
       bus.body.position.set(BUS_X, y)
       if (leaving) bus.resize(trim)
-      if (bus.destination && mouseY >= y - 7 && mouseY <= y + 290 - (leaving ? trim : 0)) {
+      const pointed = !!bus.destination && overBus(mouseY, y, leaving ? trim : 0)
+      if (pointed) {
         if (leaving) historyHit = { block: live.block, top: y, interior: bus.interior }
         else hoverBus = index
       }
@@ -792,11 +803,8 @@ function streetLayer(
       const inspecting =
         (asMap ? leaving || options.showMaps : options.roofs) ||
         confirmed ||
-        (!leaving &&
-          (index === hoverBus ||
-            activeBus === index ||
-            matchingBuses.has(index) ||
-            marks.has(index)))
+        pointed ||
+        (!leaving && (activeBus === index || matchingBuses.has(index) || marks.has(index)))
       const boarding = !leaving && (rearDoors.has(index) || stream.arrivals.has(index))
       // Ease automatic cutaways so short gaps between arrivals don't flash the roof.
       const previous = bus.interior.inside.visible ? bus.interior.inside.alpha : 0
@@ -849,12 +857,7 @@ function streetLayer(
           )
       }
       const fill = clamp(leaving ? live.block.used / live.block.limit : slot.load)
-      bus.dashboard(
-        fill,
-        reveal,
-        !leaving && (index === activeBus || index === hoverBus),
-        aggregate,
-      )
+      bus.dashboard(fill, reveal, pointed || (!leaving && index === activeBus), aggregate)
     }
     if (trace.visible) trace.clear()
     trace.visible = false

@@ -1,7 +1,7 @@
 import type { Network } from './mods/types'
 import type { Skin } from './mods/sdk'
 import { confirmedMap } from './cabinTiles'
-import { confirmedTrim } from './fleet.mjs'
+import { confirmedTrim, overBus } from './fleet.mjs'
 import { busCenter, curbX, laneEdge } from './streetLayout.mjs'
 import { Container, Graphics, Text } from 'pixi.js'
 import { boulevardBus } from './boulevard'
@@ -98,19 +98,17 @@ function vehicle(
   info.scale.x = mirrored ? -1 : 1
   let current: Block | undefined, inspect: Inspect
   let down: { block: Block; id: string; x: number; y: number } | undefined
-  let hovered = false,
-    labelHovered = false
+  let labelHovered = false
   let typical = '',
     highest = ''
   let highlights: Map<string, string> | undefined
   for (const node of [bus.body, info]) {
     node.eventMode = 'static'
     node.cursor = 'pointer'
-    node.on('pointerover', () => {
-      hovered = true
-      labelHovered = node === info
-    })
-    node.on('pointerout', () => (labelHovered = hovered = false))
+    if (node === info) {
+      node.on('pointerover', () => (labelHovered = true))
+      node.on('pointerout', () => (labelHovered = false))
+    }
     node.on('pointerdown', (e) => {
       if (!current) return
       const { x, y } = e.getLocalPosition(bus.body)
@@ -151,6 +149,7 @@ function vehicle(
       progress: number,
       open: Inspect,
       maps: boolean,
+      mouseY: number,
       group?: ReadonlySet<string>,
     ) {
       bus.body.visible = info.visible = true
@@ -219,17 +218,14 @@ function vehicle(
         false,
         source,
       )
-      bus.dashboard(b.used / b.limit, 1, hovered, false)
-    },
-    at(y: number) {
-      if (!current || !bus.body.visible) return
-      const top = bus.body.y - 142
-      if (y >= top - 7 && y <= top + 290 - confirmedTrim(current))
-        return { block: current, top, interior: bus.interior }
+      const top = pose.y - 142
+      const pointed = overBus(mouseY, top, trim)
+      bus.dashboard(b.used / b.limit, 1, pointed || labelHovered, false)
+      if (pointed) return { block: b, top, interior: bus.interior }
     },
     hide() {
       bus.body.visible = info.visible = false
-      labelHovered = hovered = false
+      labelHovered = false
     },
     destroy() {
       bus.interior.destroy()
@@ -246,6 +242,7 @@ export function depot(scene: Container, chain: Chain, mirrored: boolean, network
   let pulse: ReturnType<typeof crossing> | undefined
   let key = ''
   const pool: ReturnType<typeof vehicle>[] = []
+  let hit: ReturnType<(typeof pool)[number]['show']>
   function clear() {
     for (const b of pool) b.destroy()
     pool.length = 0
@@ -253,12 +250,8 @@ export function depot(scene: Container, chain: Chain, mirrored: boolean, network
   }
   return {
     targets: () => (layer.visible ? pool.flatMap((bus) => bus.target() ?? []) : []),
-    at(y: number) {
-      if (layer.visible)
-        for (const bus of pool) {
-          const hit = bus.at(y)
-          if (hit) return hit
-        }
+    get hit() {
+      return hit
     },
     draw(
       archive: Block[],
@@ -268,9 +261,11 @@ export function depot(scene: Container, chain: Chain, mirrored: boolean, network
       inspect: Inspect,
       progress: number,
       maps: boolean,
+      mouseY: number,
       groupFor?: (rows: Block['rows']) => ReadonlySet<string>,
       skin?: Skin,
     ) {
+      hit = undefined
       layer.visible = offset < 54 && !!archive.length
       if (!layer.visible) return false
       if (key !== (skin?.id ?? theme)) {
@@ -289,7 +284,7 @@ export function depot(scene: Container, chain: Chain, mirrored: boolean, network
         if (pose.y + 155 * pose.scale < offset || pose.y - 155 * pose.scale > offset + h) continue
         const v =
           pool[shown] ?? (pool[shown] = vehicle(layer, theme, chain, mirrored, skin, network))
-        v.show(b, i, t, inspect, maps, groupFor?.(b.rows))
+        hit = v.show(b, i, t, inspect, maps, mouseY, groupFor?.(b.rows)) ?? hit
         shown++
       }
       for (let i = shown; i < pool.length; i++) pool[i].hide()

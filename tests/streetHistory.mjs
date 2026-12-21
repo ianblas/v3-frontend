@@ -48,7 +48,27 @@ import {
   crossingPulse,
   finishY,
 } from '../src/depotLayout.mjs'
-import { fleet } from '../src/fleet.mjs'
+import { fleet, overBus, STOP, confirmedTrim } from '../src/fleet.mjs'
+
+test('a stationary pointer stays on the painted block through confirmation and depot handoff', () => {
+  const pointer = STOP + 70
+  const block = { used: 40, limit: 100 }
+  assert.ok(overBus(pointer, STOP))
+  for (const age of [0, 0.15, 0.4, 0.75]) {
+    const pose = fleet(age)
+    assert.ok(overBus(pointer, pose.leaving, confirmedTrim(block, age)))
+    assert.ok(!overBus(pointer, pose.front))
+  }
+  const top = fleet(handoff).leaving
+  const trim = confirmedTrim(block)
+  assert.ok(overBus(pointer, top, trim))
+  assert.ok(overBus(pointer, parkingPose(0, 0).y - 142, trim))
+  assert.ok(!overBus(pointer, parkingPose(0, 0.5).y - 142, trim))
+  assert.ok(overBus(top + 60, parkingPose(0, 0).y - 142, trim))
+  assert.ok(!overBus(top + 291 - trim, top, trim))
+  assert.ok(!overBus(-Infinity, top))
+  assert.ok(overBus(pointer, fleet(3).front))
+})
 import { busCenter } from '../src/streetLayout.mjs'
 
 test('confirmed road hands off at full size and always leaves space between buses', () => {

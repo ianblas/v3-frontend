@@ -215,10 +215,8 @@ export function district(
     group.on('pointertap', () => pick('house:' + v.id))
     group.on('pointerover', () => {
       hover = i
-      group.zIndex = hoverDepth
     })
     group.on('pointerout', () => {
-      group.zIndex = normalDepth
       if (hover === i) hover = -1
     })
     return (
@@ -230,6 +228,9 @@ export function district(
       motion: boolean,
       leadAge: number | undefined,
     ) => {
+      // Direct hover and a traced transaction share the same raised facade.
+      const z = active ? hoverDepth : normalDepth
+      if (group.zIndex !== z) group.zIndex = z
       group.visible = group.y + 100 * facadeScale > offset && group.y < offset + height
       if (halo) halo.visible = active && group.visible && group.renderable
       if (!group.visible) return
