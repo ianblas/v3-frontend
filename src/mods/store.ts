@@ -1,4 +1,4 @@
-import { playRequest } from './play.mjs'
+import { playRequest, playSession } from './play.mjs'
 import { resolveMods } from './services.mjs'
 import { native, packaged, preferences } from './native'
 import type { Extension, Running, Preferences } from './sdk'
@@ -28,9 +28,25 @@ function read(): Library {
     return restore('', official)
   }
 }
-const state = writable(read(), (set) => {
+const state = writable(read(), (_, update) => {
   function sync(e: StorageEvent) {
-    if (e.key === key || e.key === null) set(read())
+    if (e.key !== key && e.key !== null) return
+    const next = read()
+    // Preserve loaded modules across unrelated edits from another tab.
+    update((previous) => {
+      for (const row of next.installed) {
+        if (!row.mod.source || !row.enabled) continue
+        const prior = previous.installed.find((x) => x.mod.id === row.mod.id)
+        if (
+          prior?.enabled &&
+          prior.origin === row.origin &&
+          prior.approval === row.approval &&
+          JSON.stringify(prior.mod) === JSON.stringify(row.mod)
+        )
+          row.mod = prior.mod
+      }
+      return next
+    })
   }
   window.addEventListener('storage', sync)
   return () => window.removeEventListener('storage', sync)
@@ -48,9 +64,20 @@ const link = writable(location.href, (set) => {
     window.removeEventListener('txstreetroute', sync)
   }
 })
-export const game = derived([link, state], ([href, s]): { mod?: Mod; error?: string } =>
-  safeMode ? {} : playRequest(new URL(href), playable, s),
+const session = playSession()
+const consent = writable(0)
+type Game = { invitation?: Mod; mod?: Mod; error?: string }
+export const game = derived([link, state, consent], ([href, s]): Game =>
+  session.read(safeMode ? {} : playRequest(new URL(href), playable, s)),
 )
+export function confirmGame(mod: Mod) {
+  if (
+    get(game).invitation !== mod ||
+    playRequest(new URL(location.href), playable, get(state)).mod !== mod
+  )
+    return
+  if (session.confirm(mod)) consent.update((value) => value + 1)
+}
 export function exitGame() {
   const url = new URL(location.href)
   if (!url.searchParams.has('play')) return
@@ -90,7 +117,9 @@ const resolution = derived(
         loader = await import('./browser/direct.mjs')
       } catch {
         if (!canceled)
-          warning.set('TxStreet could not load the mod engine. Save your work and reload this tab. Your mods are still installed.')
+          warning.set(
+            'TxStreet could not load the mod engine. Save your work and reload this tab. Your mods are still installed.',
+          )
         return
       }
       for (const item of missing) {
@@ -133,6 +162,26 @@ export const running = derived([activeMods, state], ([mods, s]) =>
     return code ? [{ ...code, prefs: preferences(code, s.settings[m.id]) } as Running] : []
   }),
 )
+// Defer until the current Svelte/Pixi update is complete. A late error must
+// never disable a newer installation of the same ID.
+export function modFailure(mod: Running, phase: string, error: unknown) {
+  console.error('Mod ' + phase, mod.manifest.id, error)
+  queueMicrotask(() => {
+    if (
+      !get(running).some(
+        (current) => current.hooks === mod.hooks && current.manifest.id === mod.manifest.id,
+      )
+    )
+      return
+    disable(mod.manifest.id)
+    const reason = error instanceof Error ? error.message.slice(0, 180) : 'Check the mod source.'
+    warning.update((prior) =>
+      [prior, mod.manifest.name + ' disabled during ' + phase + '. ' + reason]
+        .filter(Boolean)
+        .join(' '),
+    )
+  })
+}
 export function configure(id: string, key: string, value: string | boolean) {
   const s = get(state),
     entry = s.installed.find((x) => x.mod.id === id),
@@ -177,8 +226,11 @@ export function install(item: Item, approved: string[]) {
 export function disable(id: string, remove = false) {
   if (get(game).mod?.id === id) exitGame()
   const s = get(state)
+  const settings = { ...s.settings }
+  if (remove) delete settings[id]
   commit({
     ...s,
+    settings,
     installed: s.installed
       .filter((x) => !remove || x.mod.id !== id)
       .map((x) => (x.mod.id === id ? { ...x, enabled: false } : x)),

@@ -251,6 +251,8 @@
   let confirming = $state(false)
   async function confirmItem(item: Item) {
     if (confirming) return
+    const reviewed = $library
+    const approved = clashes.map((c: { id: string }) => c.id)
     confirming = true
     try {
       if (item.mod.source) {
@@ -258,10 +260,8 @@
         if (pending !== item) return
         item = { ...item, approval }
       }
-      install(
-        item,
-        clashes.map((c: { id: string }) => c.id),
-      )
+      if (reviewed !== $library) throw Error('The library changed. Check the review again.')
+      install(item, approved)
       message =
         item.mod.name + ($library.paused ? ' enabled. Resume mods to see changes.' : ' enabled.')
       enabledPaste = !!item.mod.source
@@ -280,7 +280,7 @@
     {#if compact}<a href="/mods" target="_blank" rel="noreferrer">Full library ↗</a>{:else}<h1>
         Mod library
       </h1>{/if}
-    {#if picked}<button class="quiet" onclick={pause}>
+    {#if picked || $library.paused}<button class="quiet" onclick={pause}>
         {$library.paused ? 'Resume mods' : 'Pause all'}
       </button>{/if}
     <button
@@ -586,7 +586,12 @@
     )}
     {const Cover = $derived(extension?.hooks.preview)}
     <div class={{ box: true, card: true, visual: !!Cover }}>
-      {#if extension && Cover}<Cover prefs={preferences(extension, $library.settings[m.id])} />{/if}
+      {#if extension && Cover}
+        <svelte:boundary>
+          <Cover prefs={preferences(extension, $library.settings[m.id])} />
+          {#snippet failed()}<span>Preview unavailable</span>{/snippet}
+        </svelte:boundary>
+      {/if}
       <div class="info">
         <div class="meta">
           {#if source === 'bundled' && isFeatured(m.id)}<span class="featured">
@@ -626,7 +631,7 @@
           </p>{/if}
         {#if m.provider}<p>Ethereum mempool · {m.provider.relay}</p>{/if}
         <div class="actions">
-          {#if source === 'bundled' && native.get(m.id)?.play && !safeMode}
+          {#if source === 'bundled' && native.get(m.id)?.play && !safeMode && !$library.paused}
             <a class="cta" href={playPath(m.id, location.pathname)}>Play now</a>
             <button aria-live="polite" onclick={() => copyGame(m.id)}>
               {copiedGame === m.id ? 'Link copied' : 'Copy play link'}

@@ -15,7 +15,7 @@ test('public routes have crawlable content, unique metadata and valid local asse
     assert.equal((page.match(/<title>/g) || []).length, 1)
     assert.equal((page.match(/<h1/g) || []).length, 1)
     assert(page.includes('rel="canonical" href="' + meta.canonical + '"'))
-    assert(page.includes('property="og:url" content="' + origin + path + '"'))
+    assert(page.includes('property="og:url" content="' + meta.canonical + '"'))
     assert(page.includes('name="twitter:card" content="summary_large_image"'))
     assert(page.includes('property="og:image" content="' + origin + '/site/street.jpg"'))
     assert(page.includes('href="/icons/favicon-32x32.png"'))
@@ -171,4 +171,17 @@ test('landing guide links to search and disabled-mod recovery', () => {
     assert.match(footer, /x.com\/txstreetCom/)
   }
   assert.match(home, /aria-label="Launch visualizer"/)
+})
+
+test('network pages are reachable from the launcher without scripting', () => {
+  for (const id of ['btc', 'eth', 'ltc']) {
+    assert(html('/').includes('href="/v/' + id + '"'))
+    assert(html('/v/' + id).includes('#boarding{display:none}'))
+  }
+  for (const pair of ['btc-eth', 'btc-ltc', 'eth-ltc']) {
+    assert(html('/explorer').includes('href="/v/' + pair + '"'))
+    assert(html('/v/' + pair.split('-')[0]).includes('href="/v/' + pair + '"'))
+  }
+  assert(html('/').includes('Live Bitcoin &amp; Ethereum Transaction Visualizer'))
+  assert(!html('/record').includes('Explore networks'))
 })

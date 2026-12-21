@@ -9,14 +9,14 @@ export const networks = { btc: 'Bitcoin', eth: 'Ethereum', ltc: 'Litecoin' }
 export const defaultStreet = '/v/eth-btc'
 export const pages = {
   '/': {
-    title: 'TxStreet | Live Blockchain Transaction Visualizer',
+    title: 'Live Bitcoin & Ethereum Transaction Visualizer | TxStreet',
     description:
-      'Watch Bitcoin, Ethereum and Litecoin transactions board buses as blocks fill up. Compare mempools, explore fees and follow a transaction to confirmation.',
+      'Watch Bitcoin and Ethereum transactions live, side by side. Compare mempools, check fees and follow a transaction into a block. Litecoin is available too.',
   },
   '/mods': {
     title: 'TxStreet Mods | Customize the Blockchain Visualizer',
     description:
-      'Explore TxStreet themes, tools and interactive street mods. Try a starter, import a mod or create your own with the modding guide and AI prompts.',
+      'Play Destruction Mode, install a TxStreet mod or build your own blockchain visualization with TypeScript and a prompt for your coding agent.',
   },
   '/explorer': {
     title: 'Blockchain Explorer | Bitcoin, Ethereum and Litecoin | TxStreet',
@@ -47,7 +47,10 @@ for (const ids of streets) {
   const detail =
     chain === 'eth' ? 'gas fees and smart contract activity' : 'fee rates and block weight'
   pages['/v/' + ids.join('-')] = {
-    title: name + ' Transaction Visualizer | TxStreet',
+    title:
+      name +
+      (ids.length === 1 ? ' Mempool & Transaction Visualizer' : ' Live Transaction Comparison') +
+      ' | TxStreet',
     description:
       ids.length === 1
         ? 'Watch ' +
@@ -94,16 +97,9 @@ export function syncMetadata() {
   const item = readShare(location.pathname)
   const meta = siteMeta(location.pathname)
   const kind = item?.kind === 'tx' ? 'transaction' : item?.kind
-  const title = item
-    ? networks[item.chain] +
-      ' ' +
-      kind +
-      ' ' +
-      item.id.slice(0, 10) +
-      '…' +
-      item.id.slice(-6) +
-      ' | TxStreet'
-    : meta.title
+  const label =
+    item && (item.id.length <= 18 ? item.id : item.id.slice(0, 10) + '…' + item.id.slice(-6))
+  const title = item ? networks[item.chain] + ' ' + kind + ' ' + label + ' | TxStreet' : meta.title
   const description = item
     ? 'Explore ' + networks[item.chain] + ' ' + kind + ' ' + item.id + ' on TxStreet.'
     : meta.description
@@ -131,7 +127,7 @@ export function syncMetadata() {
   }
   set('robots', meta.index ? 'index,follow,max-image-preview:large' : 'noindex,follow')
   set('description', description)
-  set('og:url', meta.url || url)
+  set('og:url', url)
   for (const key of ['og:', 'twitter:']) {
     set(key + 'title', title)
     set(key + 'description', description)

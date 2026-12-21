@@ -6,7 +6,7 @@
 
 <div class="bar">
   <div>
-    <a href="/" aria-label="TxStreet"><img src={$logo} alt="TxStreet" /></a>
+    <a href="/" class="tx-brand" aria-label="TxStreet"><img src={$logo} alt="TxStreet" /></a>
     <AppearanceToggle />
     <a class="street" href="/v/eth-btc">Open street ↗</a>
   </div>

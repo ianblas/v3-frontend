@@ -10,7 +10,7 @@ const external = icon('M5 19 19 5M6 5h13v13')
 const puzzle = icon('M4 5h5a3 3 0 1 1 6 0h4v5a3 3 0 1 1 0 6v4h-5a3 3 0 1 0-6 0H4v-5a3 3 0 1 0 0-6z')
 const swap = icon('M3 8h17l-5-5M21 16H4l5 5')
 const logo =
-  '<a href="/" class="brand"><img width="154" height="36" src="/art/logo_darkmode.svg" alt="TxStreet"></a>'
+  '<a href="/" class="brand tx-brand"><img width="154" height="36" src="/art/logo_darkmode.svg" alt="TxStreet"></a>'
 const links = [
   ['/', 'Visualizer'],
   ['/explorer', 'Explorer'],
@@ -58,7 +58,7 @@ const intro = `<section class="hero" aria-labelledby="headline">
 </section>
 <section class="wrap guide">
   <h2>How the street works</h2>
-  <p>Watch Bitcoin, Ethereum and Litecoin transactions in real time.</p>
+  <p>Watch <a href="/v/btc">Bitcoin</a>, <a href="/v/eth">Ethereum</a> and <a href="/v/ltc">Litecoin</a> transactions in real time.</p>
   <div class="stops">
     <div><div class="drawing">${passengers([2])}</div><h3>Transactions</h3><p>A transaction’s ID gives it its look. Select a character to see the fee and value, then follow it to confirmation.</p></div>
     <div><div class="drawing">${passengers([1, 7, 5])}</div><h3>The mempool</h3><p>The crowd is waiting for space in a block. A higher fee can move a transaction closer to the front.</p></div>

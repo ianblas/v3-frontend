@@ -16,7 +16,8 @@
   import { observeStreet, type StreetFeed } from './mods/streets'
   import type { Network as Coin } from './mods/types'
   import NetworkBoard from './mods/NetworkBoard.svelte'
-  import { activeMods, running, game, exitGame } from './mods/store'
+  import PlayInvite from './mods/PlayInvite.svelte'
+  import { activeMods, running, game, exitGame, warning as modWarning } from './mods/store'
   import { services } from './mods/core'
   import { policyCache } from './mods/policy.mjs'
   import Slot from './mods/Slot.svelte'
@@ -1260,12 +1261,23 @@
 {/snippet}
 <div class="lab" data-theme={skin?.id ?? options.theme}>
   {#each $running as extension (extension.manifest.id)}
-    {#if extension.hooks.start}{#key JSON.stringify(extension.prefs)}<Runtime
-          mod={extension}
-          host={modHost}
-        />{/key}{/if}
+    {#if extension.hooks.start}
+      {#key extension.hooks.start}
+        {#key JSON.stringify(extension.prefs)}
+          <Runtime mod={extension} host={modHost} />
+        {/key}
+      {/key}
+    {/if}
   {/each}
-  {#if $game.error}
+  {#if $game.invitation && !opening}
+    <PlayInvite mod={$game.invitation} />
+  {/if}
+  {#if $modWarning}
+    <div class="gameError" role="alert">{$modWarning}
+      <a href="/mods">Manage mods</a>
+      <button onclick={() => modWarning.set('')}>Dismiss</button>
+    </div>
+  {:else if $game.error}
     <div class="gameError" role="status">{$game.error}
       <button onclick={exitGame}>Dismiss</button>
     </div>
@@ -1287,7 +1299,7 @@
     {/if}
   {/each}
   <header>
-    <a href="/" aria-label="TxStreet home" style="display:flex">
+    <a href="/" aria-label="TxStreet home" class="tx-brand">
       <img src={$logo} alt="TxStreet" class="logo" />
     </a>
     <GlobalSearch

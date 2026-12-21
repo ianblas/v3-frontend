@@ -1,9 +1,43 @@
 import { boarding } from './boarding.mjs'
 import { landing } from './landing.mjs'
-import { defaultStreet, origin, pages, siteMeta } from '../src/site/metadata.mjs'
+import { defaultStreet, networks, origin, pages, siteMeta } from '../src/site/metadata.mjs'
 
 const escape = (value) =>
   value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;')
+// Keep street navigation usable even when WebGL or the app bundle cannot start.
+function related(path) {
+  if (path !== '/explorer' && !path?.startsWith('/v/')) return ''
+  const current = path.slice(3).split('-')
+  const links = Object.keys(pages)
+    .filter((key) => key.startsWith('/v/'))
+    .filter(
+      (key) =>
+        siteMeta(key).canonical === origin + key && siteMeta(path).canonical !== origin + key,
+    )
+    .filter(
+      (key) =>
+        path === '/explorer' ||
+        !key.includes('-') ||
+        key
+          .slice(3)
+          .split('-')
+          .some((id) => current.includes(id)),
+    )
+    .map((key) => {
+      const names = key
+        .slice(3)
+        .split('-')
+        .map((id) => networks[id])
+      const label = names.length === 1 ? names[0] + ' visualizer' : 'Compare ' + names.join(' and ')
+      return `<a href="${key}">${label}</a>`
+    })
+  links.push(
+    path === '/explorer'
+      ? '<a href="/">TxStreet home</a>'
+      : '<a href="/explorer">Blockchain explorer</a>',
+  )
+  return '<nav aria-label="Explore networks">' + links.join(' · ') + '</nav>'
+}
 export function render(template, path) {
   const meta = siteMeta(path)
   const home = landing(meta.path)
@@ -35,6 +69,7 @@ export function render(template, path) {
         }
       : null
   const head = `
+    ${path === '/' ? '<link rel="preload" as="image" href="/site/boulevard.webp" fetchpriority="high">' : ''}
     <title>${title}</title>
     <meta name="description" content="${desc}">
     <meta name="robots" content="${meta.index ? 'index,follow,max-image-preview:large' : 'noindex,follow'}">
@@ -43,7 +78,7 @@ export function render(template, path) {
     <meta property="og:site_name" content="TxStreet">
     <meta property="og:title" content="${title}">
     <meta property="og:description" content="${desc}">
-    ${meta.url ? `<meta property="og:url" content="${meta.url}">` : ''}
+    ${meta.canonical ? `<meta property="og:url" content="${meta.canonical}">` : ''}
     <meta property="og:image" content="${image}">
     <meta property="og:image:alt" content="${alt}">
     <meta property="og:image:width" content="1672">
@@ -58,23 +93,30 @@ export function render(template, path) {
     ${splash ? '<link rel="stylesheet" href="/site/boarding.css">' : ''}
     ${home ? '<link href="/site/launcher.css" rel="stylesheet" id="launcher-style">' : ''}
   `
-  const intro = `<main id="intro" style="max-width:640px;margin:10vh auto;padding:20px;font:16px/1.6 system-ui"><h1>${title.split(' | ')[0]}</h1><p>${desc}</p>${meta.missing ? '<a href="/">TxStreet home</a> · <a href="/v/eth-btc">Open visualizer</a>' : ''}<noscript>Enable JavaScript to explore the live data. <a href="/">TxStreet home</a></noscript></main>`
+  const fallback = splash
+    ? '<noscript><style>#boarding{display:none}body:has(#boarding){overflow:auto;color:white}#intro a{color:#7ee8db}</style></noscript>'
+    : ''
+  const intro = `<main id="intro" style="max-width:640px;margin:10vh auto;padding:20px;font:16px/1.6 system-ui"><h1>${title.split(' | ')[0]}</h1><p>${desc}</p>${related(meta.path)}${meta.missing ? '<a href="/">TxStreet home</a> · <a href="/v/eth-btc">Open visualizer</a>' : ''}<noscript>Enable JavaScript to explore the live data. <a href="/">TxStreet home</a></noscript></main>`
   return template
     .replace('</head>', head + '</head>')
-    .replace('<div id="app"></div>', () => `${splash}<div id="app">${home || intro}</div>`)
+    .replace(
+      '<div id="app"></div>',
+      () => `${fallback}${splash}<div id="app">${home || intro}</div>`,
+    )
 }
 
 export function sitemap() {
   const urls = Object.keys(pages)
     .map(siteMeta)
-    .filter((p) => p.url === p.canonical)
+    .filter((p) => p.index && p.url === p.canonical)
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map((p) => '  <url><loc>' + p.url + '</loc></url>').join('\n')}
 </urlset>\n`
 }
 export const robots =
-  'User-agent: *\nAllow: /\nDisallow: /relay/\nSitemap: ' + origin + '/sitemap.xml\n'
+  'User-agent: *\nAllow: /\nDisallow: /relay/\n' +
+  (siteMeta('/').index ? 'Sitemap: ' + origin + '/sitemap.xml\n' : '')
 export const redirects =
   [
     '/d/home / 301',

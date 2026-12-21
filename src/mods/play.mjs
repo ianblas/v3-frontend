@@ -24,3 +24,24 @@ export function playRequest(url, catalog, library) {
     }
   return { mod }
 }
+
+// A link nominates a game. Only the current tab's confirmation starts it.
+// Discard consent on exit, conflict, pause, or a different invitation.
+export function playSession() {
+  let active
+  let pending
+  return {
+    read(request) {
+      if (request.mod && active === request.mod) return request
+      active = undefined
+      pending = request.mod
+      return pending ? { invitation: pending } : request
+    },
+    confirm(mod) {
+      if (!pending || mod !== pending) return false
+      active = pending
+      pending = undefined
+      return true
+    },
+  }
+}

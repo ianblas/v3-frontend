@@ -734,6 +734,13 @@ li small {
 .launch svg {
   width: clamp(16px, 1.4vw, 22px);
 }
+.guide > p a {
+  color: inherit;
+  text-decoration: none;
+}
+.guide > p a:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}
 .guide > p {
   color: var(--muted);
   margin-top: 10px;

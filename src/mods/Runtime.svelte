@@ -1,12 +1,15 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import type { Running, Host } from './sdk'
+  import { mountHook } from './lifecycle.mjs'
+  import { modFailure } from './store'
   let { mod, host }: { mod: Running; host: Host } = $props()
   onMount(() => {
-    try {
-      return mod.hooks.start?.(host, mod.prefs)
-    } catch (error) {
-      console.error('Could not start', mod.manifest.id, error)
-    }
+    const mounted = mod
+    return mountHook(
+      () => mounted.hooks.start?.(host, mounted.prefs),
+      (error: unknown) => modFailure(mounted, 'startup', error),
+      (error: unknown) => console.error('Mod cleanup', mounted.manifest.id, error),
+    )
   })
 </script>

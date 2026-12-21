@@ -26,7 +26,7 @@
 </script>
 
 <div class="bar">
-  <a href={network ? '/explorer#' + network : '/'} class="brand">
+  <a href={network ? '/explorer#' + network : '/'} class="brand tx-brand">
     <img src={$logo} alt="TxStreet" />
   </a>
   <div class="find">

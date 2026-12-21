@@ -178,6 +178,10 @@ A mod can supply several hooks. Exclusive themes, ranking and gas estimators are
 
 ### Large mods and outside assets
 
+Only bundled games with a play hook can be requested with `?play=<id>`. A link opens a confirmation dialog. Selecting Enable & start runs the game for this visit without installing it. A reload asks again. A URL cannot supply code, load a repository or approve an extension.
+
+A failed start or a thrown street layer initialization or update disables the affected installed mod. Return cleanup from start and dispose each layer’s listeners, timers and graphics. For recovery, open `/mods?mods=off` and remove or disable the problem extension under Installed.
+
 Approved browser mods and bundled extensions run with the frontend’s permissions. The code registry eagerly imports bundled entry modules even while disabled. Keep imports inert and lazy-load large game views and assets when opened. Review dependencies and external services before adding a directory. Declare HTTPS and WSS origins in `hosts`. These are shown before activation. They describe intent and do not sandbox JavaScript. The optional asset helper in `src/mods/assets.mjs` checks declared HTTPS origins and bounds each response. Supply an AbortSignal, revoke object URLs, release GPU textures, and close subscriptions on teardown. A multiplayer mod operates its own server and can consume host heads and pools. It cannot obtain relay credentials from this API.
 
 Use localStorage for preferences only. Put larger application state in a namespaced IndexedDB database. Clear timers, workers and subscriptions on unmount. Do not make requests from per-frame callbacks. A custom BTC strategy can require replanning large inventories on the UI thread. Measure with ?perf=1 before recommending it as a default.

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { playPath, playRequest } from '../src/mods/play.mjs'
+import { playPath, playRequest, playSession } from '../src/mods/play.mjs'
 import { showTour } from '../src/site/tour.mjs'
 
 const mod = { id: 'destruction', name: 'Destruction', exclusive: ['street.pointer'] }
@@ -42,4 +42,24 @@ test('paused and conflicting mods are respected without changing installed choic
   const inactive = { ...library, installed: [{ mod, enabled: false }] }
   assert.equal(request(link, inactive).mod, mod)
   assert.equal(inactive.installed[0].enabled, false)
+})
+
+test('links need explicit, tab-local consent, including after reload or interruption', () => {
+  const link = request('/v/eth?play=destruction')
+  for (const interruption of [
+    {},
+    { error: 'paused' },
+    { error: 'conflict' },
+    { mod: { id: 'other' } },
+  ]) {
+    const session = playSession()
+    assert.equal(session.confirm(mod), false)
+    assert.deepEqual(session.read(link), { invitation: mod })
+    assert.equal(session.confirm({ ...mod }), false)
+    assert.equal(session.confirm(mod), true)
+    assert.equal(session.read(link).mod, mod)
+    assert.equal(playSession().read(link).mod, undefined)
+    session.read(interruption)
+    assert.deepEqual(session.read(link), { invitation: mod })
+  }
 })

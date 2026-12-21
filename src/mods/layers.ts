@@ -1,6 +1,7 @@
 import { Container, Graphics } from 'pixi.js'
 import type { Chain } from '../features'
 import type { Layer, Running, SceneFrame } from './sdk'
+import { modFailure } from './store'
 import { statSource } from './stats.mjs'
 // The scene owns each root and guarantees cleanup on disable, theme change,
 // chain switch, renderer teardown, or a failed callback.
@@ -8,6 +9,7 @@ export function layers(scene: Container, chain: Chain) {
   const roots = new Map<
     string,
     {
+      mod: Running
       key: string
       factory: Running['hooks']['layer']
       root: Container
@@ -40,16 +42,22 @@ export function layers(scene: Container, chain: Chain) {
       root.eventMode = 'none'
       scene.addChild(root)
       try {
+        const layer = mod.hooks.layer(root, chain, mod.prefs, () => root.addChild(new Graphics()))
+        if (typeof layer?.update !== 'function') {
+          layer?.dispose?.()
+          throw Error('A layer must return an update(frame) function.')
+        }
         roots.set(id, {
+          mod,
           key: JSON.stringify(mod.prefs),
           factory: mod.hooks.layer,
           root,
           stats: statSource(chain, mod.manifest),
-          layer: mod.hooks.layer(root, chain, mod.prefs, () => root.addChild(new Graphics())),
+          layer,
         })
       } catch (e) {
         root.destroy({ children: true })
-        console.error('Layer init', id, e)
+        modFailure(mod, 'layer setup', e)
       }
     }
   }
@@ -65,7 +73,7 @@ export function layers(scene: Container, chain: Chain) {
           instance.layer?.update({ ...frame, stat: instance.stats.stat })
         } catch (e) {
           remove(id)
-          console.error('Layer update', id, e)
+          modFailure(instance.mod, 'layer update', e)
         }
     },
     dispose() {
