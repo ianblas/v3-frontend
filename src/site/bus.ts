@@ -1,4 +1,5 @@
-import { paintPassenger, palettes, traits } from '../passengerV3.mjs'
+import { paintPassenger, palettes, species, traits } from '../passengerV3.mjs'
+import { guestExample } from '../../characters/examples.mjs'
 import { painter } from '../arcadeArt'
 
 // All artwork uses the same flat fills and character edition as the streets.
@@ -99,13 +100,15 @@ export function coach() {
   }
   rect(42, 713, 616, 71, '#dfc9a6', 19)
   rect(42, 712, 616, 59, cream, 18)
-  // A little roof stowaway.
-  oval(350, 66, 54, 49, '#29947a')
-  oval(350, 61, 53, 46, '#61c995')
-  oval(328, 62, 12, 19, ink, -0.6)
-  oval(372, 62, 12, 19, ink, 0.6)
-  rect(344, 90, 12, 3, ink, 1)
-  for (const x of [309, 391]) oval(x, 106, 15, 12, '#53bb8c')
+  // Choose one rare from the gallery when the coach is painted.
+  const guest = guestExample(
+    Math.floor(Math.random() * species.length),
+    Math.floor(Math.random() * 4),
+    Math.floor(Math.random() * 9),
+    Math.floor(Math.random() * 256),
+  )
+  oval(350, 119, 48, 5, '#cf964f')
+  rider(g, guest, 350, 63, 124)
   poly('#ed9831', 405, 39, 422, 4, 433, 11)
   poly('#ed9831', 417, 49, 451, 22, 458, 34)
   poly('#ed9831', 422, 61, 462, 50, 463, 61)
