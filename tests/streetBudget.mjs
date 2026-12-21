@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { streetInventory, seating } from '../src/seating.mjs'
 import { poolHistory } from '../src/networkStats.mjs'
+import { cabinMap, pendingMapEnabled } from '../src/cabinMap.mjs'
 import { gasBuses } from '../src/projections.mjs'
 
 test('only ETH rendering is capped, across blocks and through a nonce dependency', () => {
@@ -16,6 +17,15 @@ test('only ETH rendering is capped, across blocks and through a nonce dependency
   assert.equal(street.buses.length, 2)
   assert.equal(street.buses[1].ids.length, 1400)
   assert.equal(street.buses[1].count, 1600)
+  const second = street.buses[1]
+  const options = { tileCabins: true, showMaps: true, roofs: false }
+  assert.equal(pendingMapEnabled(options, second), true)
+  assert.equal(pendingMapEnabled({ ...options, showMaps: false }, second), true)
+  assert.equal(pendingMapEnabled({ ...options, tileCabins: false }, second), false)
+  assert.equal(pendingMapEnabled(options, { count: 1600 }), false)
+  const visible = seating(street.pool, street.buses, 'eth').rows
+  const tiles = cabinMap(second.ids, visible, true, second.base, false, false)
+  assert.deepEqual(new Set(tiles.keys()), new Set(second.ids))
   assert.equal(street.pool.ids.includes('tx3399'), false)
   assert.equal(street.pool.ids.includes('tx3398'), true)
   assert.equal(pool.ids.length, 3400)

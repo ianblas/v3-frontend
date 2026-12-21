@@ -8,6 +8,11 @@ const { halfWidth, top, bottom } = cabinBounds
 const width = 2 * halfWidth,
   height = bottom - top
 
+// The street may filter or cap a roster while count still describes the full forecast.
+export function pendingMapEnabled(options, slot) {
+  return options.tileCabins && !!slot?.ids?.length
+}
+
 export function cabinMap(ids, rows, eth, base, mirrored, matrix, confirmed = false) {
   const measured = confirmed && eth && ids?.every((id) => rows.get(id)?.used > 0)
   // Count-only blocks and incomplete rows must never acquire invented areas.

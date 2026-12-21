@@ -9,6 +9,7 @@ import { exchangeLayer } from './exchangeLayer'
 import { laneLink } from './laneLink'
 import { morphSheet } from './morphSheet'
 import { walkingDiameter } from './tileMorph.mjs'
+import { pendingMapEnabled } from './cabinMap.mjs'
 import { confirmedMap } from './cabinTiles'
 import { streetSignal } from './streetSignal'
 import { pavement } from './streetPaint.mjs'
@@ -798,11 +799,9 @@ function streetLayer(
         leaving && options.tileCabins
           ? confirmedMap(live.block.rows, chain === 'eth', mirrored)
           : undefined
-      const asMap =
-        includedMap ||
-        (!leaving && options.tileCabins && slot.ids && slot.ids.length === passengers)
+      const asMap = includedMap || (!leaving && pendingMapEnabled(options, slot))
       const inspecting =
-        (asMap ? leaving || options.showMaps : options.roofs) ||
+        (options.tileCabins ? leaving || options.showMaps : options.roofs) ||
         confirmed ||
         pointed ||
         (!leaving && (activeBus === index || matchingBuses.has(index) || marks.has(index)))
