@@ -31,17 +31,17 @@
       source: 'Address',
     },
   )
-  const project = $derived(projectInfo(address))
+  const project = $derived($registry[address] && projectInfo(address))
   const grouped = $derived(project?.contracts.length > 1)
   const waiting = $derived(
     Array.from(uniqueCalls(pool?.rows ?? [])).filter(
-      (t) => projectAddress(t.to) === projectAddress(address),
+      (t) => projectAddress(t.to) === (project?.address ?? address),
     ),
   )
   const included = $derived(
     history.flatMap((block) =>
       Array.from(uniqueCalls(block.rows))
-        .filter((t) => projectAddress(t.to) === projectAddress(address))
+        .filter((t) => projectAddress(t.to) === (project?.address ?? address))
         .map((tx) => ({ block, tx })),
     ),
   )

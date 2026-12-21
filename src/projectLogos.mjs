@@ -1,7 +1,7 @@
 // Chain 1 is keyed by contract address, never by the token symbol.
 export function logoFor(entry) {
   const id = entry?.house
-  if (['usdc', 'tether', 'uniswap'].includes(id)) return '/art/' + id + '.png'
+  if (!entry?.reviewedLogo && ['usdc', 'tether', 'uniswap'].includes(id)) return '/art/' + id + '.png'
   const uri = entry?.logoURI
   if (typeof uri !== 'string' || uri.length > 512) return ''
   try {

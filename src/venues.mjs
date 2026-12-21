@@ -1,41 +1,10 @@
+import defaults from '../relay/projects.json' with { type: 'json' }
+import { validate } from './validateRegistry.mjs'
 import curated from '../relay/contracts.json' with { type: 'json' }
 
 // Slot order determines the doorway in the renderer and the walking path.
 export const venues = {
-  eth: [
-    {
-      id: 'usdc',
-      name: 'USDC',
-      note: 'A dollar stablecoin issued by Circle. Activity here tracks direct calls to its Ethereum token contract.',
-      site: 'https://www.circle.com/usdc',
-      color: 0x2973bc,
-      icon: '',
-    },
-    {
-      id: 'tether',
-      name: 'Tether',
-      note: 'USD₮ is a dollar stablecoin issued by Tether. This house tracks direct calls to the Ethereum token contract.',
-      site: 'https://tether.to/',
-      color: 0x198c78,
-      icon: '',
-    },
-    {
-      id: 'uniswap',
-      name: 'Uniswap',
-      note: 'A protocol for swapping tokens and providing liquidity. Other apps also use these contracts, so calls do not identify the app a trader used.',
-      site: 'https://uniswap.org/',
-      color: 0xcb4680,
-      icon: '⇄',
-    },
-    {
-      id: 'weth',
-      name: 'WETH',
-      note: 'Wrapped Ether makes ETH usable as an ERC-20 token. This contract handles wrapping, unwrapping and transfers.',
-      site: 'https://ethereum.org/en/wrapped-eth/',
-      color: 0x7352b9,
-      icon: 'W',
-    },
-  ],
+  eth: [...defaults],
   btc: [
     {
       id: 'taproot',
@@ -71,19 +40,26 @@ export const venues = {
   ],
 }
 // Only reviewed Ethereum addresses can join a project. Never group by token name.
-const members = new Map()
-for (const [address, entry] of Object.entries(curated)) {
-  if (!members.has(entry.house)) members.set(entry.house, [])
-  members.get(entry.house).push({ address, name: entry.name })
-}
 const projectsByAddress = new Map()
-for (const venue of venues.eth) {
-  const contracts = members.get(venue.id) ?? []
-  const address =
-    venue.id === 'uniswap' ? '0x66a9893cc07d91d95644aedd05d03f95e1dba8af' : contracts[0]?.address
-  const project = { ...venue, contracts, address }
-  for (const member of contracts) projectsByAddress.set(member.address, project)
+export const addresses = []
+let revision = 0
+export function installReviewed(data) {
+  validate(data)
+  if (data.revision <= revision) return false
+  const members = new Map(data.projects.map((p) => [p.id, []]))
+  for (const [address, entry] of Object.entries(data.entries))
+    members.get(entry.house).push({ address, name: entry.name })
+  const projects = data.projects.map((p) => ({ ...p, contracts: members.get(p.id) }))
+  // Preserve references held by the renderer. Publish all indexes in one turn.
+  projectsByAddress.clear()
+  for (const project of projects)
+    for (const member of project.contracts) projectsByAddress.set(member.address, project)
+  venues.eth.splice(0, venues.eth.length, ...projects)
+  addresses.splice(0, addresses.length, ...projects.map((p) => p.address))
+  revision = data.revision
+  return true
 }
+installReviewed({ version: 1, chainId: 1, revision: 1, projects: defaults, entries: curated })
 export function projectInfo(address) {
   return projectsByAddress.get(address?.toLowerCase())
 }
@@ -91,7 +67,6 @@ export function projectAddress(address) {
   const id = address?.toLowerCase()
   return projectsByAddress.get(id)?.address ?? id
 }
-export const addresses = venues.eth.map((v) => projectAddress(members.get(v.id)?.[0].address))
 // Providers may replay events during reconnect. Rows without an id are independent.
 export function* uniqueCalls(rows) {
   const seen = new Set()

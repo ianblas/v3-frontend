@@ -454,6 +454,9 @@ function streetLayer(
           next.some(
             (v, i) =>
               stores[i]?.id !== v.id ||
+              stores[i]?.address !== v.address ||
+              stores[i]?.color !== v.color ||
+              stores[i]?.icon !== v.icon ||
               stores[i]?.nft !== v.nft ||
               stores[i]?.logo !== v.logo ||
               stores[i]?.name !== v.name,

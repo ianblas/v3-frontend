@@ -152,7 +152,9 @@ import { projectInfo, projectAddress, doorway } from '../src/venues.mjs'
 import { directCounts } from '../src/market.mjs'
 test('reviewed Ethereum destinations share one door, activity count and pin across confirmations', () => {
   const members = Object.keys(curated).filter((id) => curated[id].house === 'uniswap')
-  assert.equal(members.length, 6)
+  assert.equal(members.length, 7)
+  assert.ok(members.includes('0x7a250d5630b4cf539739df2c5dacb4c659f2488d'))
+  assert.ok(members.includes('0x66a9893cc07d91d95644aedd05d03f95e1dba8af'))
   const rows = members.map((to, i) => ({ id: String(i), to: to.toUpperCase() }))
   const pool = { rows, ids: rows.map((r) => r.id) }
   const shops = projects(curated, pool, null, [members[3]])
@@ -163,9 +165,9 @@ test('reviewed Ethereum destinations share one door, activity count and pin acro
     assert.equal(doorway('eth', row), doorway('eth', rows[0]))
     assert.equal(projectAddress(row.to), shops[0].address)
   }
-  assert.equal(directCounts(rows).get(shops[0].address), 6)
-  assert.equal(storefronts('eth', pool, null, shops, slot)[0].count, 6)
-  assert.equal(storefronts('eth', null, { rows }, shops, slot)[0].count, 6)
+  assert.equal(directCounts(rows).get(shops[0].address), members.length)
+  assert.equal(storefronts('eth', pool, null, shops, slot)[0].count, members.length)
+  assert.equal(storefronts('eth', null, { rows }, shops, slot)[0].count, members.length)
   assert.equal(projectInfo('0x' + 'f'.repeat(40)), undefined)
   assert.equal(slot({}), -1)
 })
@@ -181,6 +183,15 @@ test('replayed calls do not inflate panes and replacement snapshots retire the p
     assert.equal(directCounts(rows).get(projectAddress(to)), 1)
     assert.equal(storefronts('eth', pool, null, shops, slot)[slot(old)].count, 1)
   }
+})
+
+test('ONDO has a reviewed door and a lookalike USDT has none', () => {
+  const to = '0xfaba6f8e4a5e8ab82f62fe7c39859fa577269be3'
+  assert.equal(projectInfo(to).id, 'ondo')
+  assert.equal(projectInfo(to).site, 'https://docs.ondo.foundation/ondo-token')
+  assert.ok(doorway('eth', { to }) >= 0)
+  assert.equal(doorway('btc', { to }), -1)
+  assert.equal(doorway('eth', { to: '0x2195095137dddd449d65b8fa39852f5b772c5c1e' }), -1)
 })
 
 test('neighboring signs meet without resizing shops or spanning the next row', () => {

@@ -18,7 +18,7 @@ test('Ethereum storefronts count direct recipients across the entire reconciled 
   const houses = storefronts('eth', { rows, ids: ['a', 'b', 'c', 'd', 'e'] })
   assert.deepEqual(
     houses.map((h) => h.count),
-    [2, 0, 1, 0],
+    [2, 0, 1, 0, 0],
   )
   assert.deepEqual(houses[0], { count: 2, share: 0.4, unit: 'pending' })
   assert.equal(storefronts('eth', { rows: [], ids: [] })[0].count, 0)

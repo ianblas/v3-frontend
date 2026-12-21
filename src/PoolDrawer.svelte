@@ -97,6 +97,7 @@
   const landed = $derived(comparison?.landed ?? null)
   let missingOnly = $state(false)
   const top = $derived.by(() => {
+    void $registry
     const counts = new Map<string, number>()
     if (eth)
       for (const t of details) {

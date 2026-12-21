@@ -20,7 +20,10 @@
   let category = $state('All')
   let query = $state(''),
     limit = $state(40)
-  const counts = $derived(directCounts((pool ?? head)?.rows ?? []))
+  const counts = $derived.by(() => {
+    void $registry
+    return directCounts((pool ?? head)?.rows ?? [])
+  })
   const all = $derived(
     Object.entries($registry)
       .filter(([id]) => projectAddress(id) === id)
@@ -28,7 +31,7 @@
         id,
         ...c,
         name: projectInfo(id)?.name ?? c.name,
-        follow: following.includes(id),
+        follow: following.some(value => projectAddress(value) === id),
         count: counts.get(id) ?? 0,
       }))
       .sort(

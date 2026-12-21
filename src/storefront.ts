@@ -90,10 +90,6 @@ function paint(shop: Shop, theme: Theme, mirrored: boolean, shift: number, skin?
     winter = theme === 'Holiday',
     matrix = theme === 'Matrix'
   const brands: Record<string, string> = {
-    usdc: '#1356cc',
-    tether: '#008263',
-    uniswap: '#e61e79',
-    weth: '#7140b9',
     taproot: '#078570',
     inscription: '#d44726',
     'op-return': '#186cc2',

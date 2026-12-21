@@ -1,5 +1,5 @@
 {
   "version": 1,
-  "include": ["/snapshot/eth", "/snapshot/btc"],
+  "include": ["/snapshot/eth", "/snapshot/btc", "/snapshot/reviewed"],
   "exclude": []
 }
