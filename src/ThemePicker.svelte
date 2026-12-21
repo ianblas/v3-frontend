@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { library, activeMods, disable, install } from './mods/store'
+  import { library, activeMods, disable, install, running } from './mods/store'
   import { native } from './mods/native'
   const active = $derived($activeMods.find((m) => m.code?.includes('theme')))
-  const custom = $derived(active ? native.get(active.id)?.hooks.theme : undefined)
+  const custom = $derived($running.find((m) => m.manifest.id === active?.id)?.hooks.theme)
   const installed = $derived($library.installed.filter((x) => x.mod.code?.includes('theme')))
   const themes = ['Default', 'Holiday', 'Matrix'] as const
   let { theme = $bindable() }: { theme: (typeof themes)[number] } = $props()
@@ -46,7 +46,12 @@
         </button>
       {/each}
       {#each installed as item}
-        {const skin = $derived(native.get(item.mod.id)?.hooks.theme)}
+        {const skin = $derived(
+          native.get(item.mod.id)?.hooks.theme ??
+            (item.approval && item.mod.source
+              ? { name: item.mod.name, swatch: '#6d899b' }
+              : undefined),
+        )}
         {#if skin}
           <button
             disabled={$library.paused}

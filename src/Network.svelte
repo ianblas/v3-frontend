@@ -1,5 +1,6 @@
 <script lang="ts">
   import { relayBase } from './relayBase.mjs'
+  import { modStats } from './mods/stats.mjs'
   import { onMount, tick } from 'svelte'
   import type { Block } from './live'
   import type { Pool } from './mempool'
@@ -166,6 +167,7 @@
     } catch {}
   })
   const eth = $derived(chain === 'eth')
+  const customStats = $derived($modStats.filter((item) => item.chain === chain))
   const rates = $derived(block.rows.map((t) => t.fee).filter(Number.isFinite))
   const history = $derived(observedStats(recent, cache[chain]))
   const number = (v: number | null | undefined, suffix = '') =>
@@ -587,6 +589,16 @@
               Reset
             </button>
           </div>{/if}
+        {#if !inlinePage && section === 'Stats' && customStats.length}
+          <h3 class="sectionTitle">Mod stats</h3>
+          {#each customStats as item}
+            <div class="metric modMetric">
+              <span title={item.id}>{item.label}</span>
+              {#if item.name !== item.label}<small title={item.id}>· {item.name}</small>{/if}
+              <b>{item.value}</b>
+            </div>
+          {/each}
+        {/if}
         {#each metrics as item, i (item.id)}
           {#if item.group !== metrics[i - 1]?.group}<h3 class="sectionTitle">
               {item.group}
@@ -808,6 +820,15 @@
   }
   .metric {
     border-top: 1px solid var(--rule);
+  }
+  .modMetric {
+    overflow-wrap: anywhere;
+  }
+  .modMetric small {
+    max-width: 35%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
   .metric b {
     color: var(--ink);

@@ -1,20 +1,6 @@
-export const assistants = [
-  { name: 'ChatGPT', url: 'https://chatgpt.com/', query: 'q' },
-  { name: 'Claude', url: 'https://claude.ai/new', query: 'q' },
-  { name: 'Gemini', url: 'https://gemini.google.com/app', query: '' },
-]
+export const browserInstructions = `Read the [TxStreet SDK](https://raw.githubusercontent.com/txstreet/v3-frontend/main/AGENTS.md#browser-installation) and support single and split streets.
 
-// Build only on an explicit click. Never truncate the idea to fit a URL.
-export function launchURL(assistant, prompt) {
-  if (!assistant.query) return assistant.url
-  const url = new URL(assistant.url)
-  url.searchParams.set(assistant.query, prompt)
-  return url.href.length <= 2000 ? url.href : assistant.url
-}
-
-export const browserInstructions = `Use the [browser API](https://raw.githubusercontent.com/txstreet/v3-frontend/main/AGENTS.md#browser-installation) and support single and split streets.
-
-Return one complete TypeScript code block I can paste into Mods → Create. Import { defineMod } from '../../src/mods/sdk' and use export default defineMod({ manifest, hooks }) with hooks.layer(root, chain, prefs, graphics).`
+Return one complete TypeScript code block I can paste into Mods → Create. Import { defineMod } from '../../src/mods/sdk' and use export default defineMod({ manifest, hooks }). Choose the hooks or services the idea needs. Declare core replacements and clean up on disable.`
 
 export function codePrompt(idea, source) {
   return [

@@ -18,7 +18,7 @@ if (mode === 'check' && !file) {
     ['public/llms.txt', 'llms.txt'],
     ['mods/PULL_REQUEST_TEMPLATE.md', '.github/PULL_REQUEST_TEMPLATE.md'],
     ['src/mods/manifest.mjs', 'manifest.mjs'],
-    ...['sdk.ts', 'assets.mjs', 'types.ts', 'services.mjs'].map((f) => [
+    ...['sdk.ts', 'assets.mjs', 'types.ts', 'services.mjs', 'visuals.mjs'].map((f) => [
       'src/mods/' + f,
       'src/mods/' + f,
     ]),

@@ -28,9 +28,21 @@ export function restore(raw, official) {
           // A promoted mod can keep its enabled state only if its payload matches.
           // Changed network permissions need a fresh decision, even for a release.
           const unchanged = !builtin || JSON.stringify(builtin) === JSON.stringify(row.mod)
+          const approval =
+            !builtin && typeof row.approval === 'string' && /^[a-f0-9]{64}$/.test(row.approval)
+              ? row.approval
+              : undefined
           const enabled =
-            row.enabled === true && unchanged && !collisions(library.installed, mod).length
-          library.installed.push({ origin: builtin ? 'bundled' : origin, mod, enabled })
+            row.enabled === true &&
+            unchanged &&
+            (!!builtin || !!approval) &&
+            !collisions(library.installed, mod).length
+          library.installed.push({
+            origin: builtin ? 'bundled' : origin,
+            mod,
+            enabled,
+            ...(approval ? { approval } : {}),
+          })
         } catch {
           /* Skip only the malformed installation. */
         }

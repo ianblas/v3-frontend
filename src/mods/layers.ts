@@ -1,12 +1,19 @@
 import { Container, Graphics } from 'pixi.js'
 import type { Chain } from '../features'
 import type { Layer, Running, SceneFrame } from './sdk'
+import { statSource } from './stats.mjs'
 // The scene owns each root and guarantees cleanup on disable, theme change,
 // chain switch, renderer teardown, or a failed callback.
 export function layers(scene: Container, chain: Chain) {
   const roots = new Map<
     string,
-    { key: string; factory: Running['hooks']['layer']; root: Container; layer?: Layer }
+    {
+      key: string
+      factory: Running['hooks']['layer']
+      root: Container
+      layer?: Layer
+      stats: ReturnType<typeof statSource>
+    }
   >()
   function remove(id: string) {
     const instance = roots.get(id)
@@ -16,6 +23,7 @@ export function layers(scene: Container, chain: Chain) {
     } catch (e) {
       console.error('Layer cleanup', id, e)
     }
+    instance.stats.dispose()
     instance.root.destroy({ children: true })
     roots.delete(id)
   }
@@ -36,6 +44,7 @@ export function layers(scene: Container, chain: Chain) {
           key: JSON.stringify(mod.prefs),
           factory: mod.hooks.layer,
           root,
+          stats: statSource(chain, mod.manifest),
           layer: mod.hooks.layer(root, chain, mod.prefs, () => root.addChild(new Graphics())),
         })
       } catch (e) {
@@ -46,14 +55,14 @@ export function layers(scene: Container, chain: Chain) {
   }
   let last: Running[] | undefined
   return {
-    update(mods: Running[], frame: SceneFrame) {
+    update(mods: Running[], frame: Omit<SceneFrame, 'stat'>) {
       if (last !== mods) {
         sync(mods)
         last = mods
       }
       for (const [id, instance] of roots)
         try {
-          instance.layer?.update(frame)
+          instance.layer?.update({ ...frame, stat: instance.stats.stat })
         } catch (e) {
           remove(id)
           console.error('Layer update', id, e)

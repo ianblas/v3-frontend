@@ -1,7 +1,6 @@
-import { browserExtension } from './browser/host'
 import { resolveMods } from './services.mjs'
 import { native, packaged, preferences } from './native'
-import type { Running, Preferences } from './sdk'
+import type { Extension, Running, Preferences } from './sdk'
 import featured from '../../extensions/featured.json'
 import { writable, derived, get } from 'svelte/store'
 import { activate } from './manifest.mjs'
@@ -37,31 +36,61 @@ const state = writable(read(), (set) => {
 })
 export const library = { subscribe: state.subscribe }
 export const safeMode = new URLSearchParams(location.search).get('mods') === 'off'
-const resolution = derived(state, (s) =>
-  resolveMods(s.installed.filter((x) => x.enabled).map((x) => x.mod)),
+const manager = location.pathname.replace(/\/$/, '') === '/mods'
+const loaded = new WeakMap<Mod, Extension>()
+function implementation(mod: Mod): Extension | undefined {
+  if (!mod.source) return native.get(mod.id)
+  // Keep the standalone manager available even if a mod breaks the street.
+  if (manager) return { manifest: mod, hooks: {}, settings: mod.controls }
+  return loaded.get(mod)
+}
+
+const resolution = derived(
+  state,
+  (s, set: (result: ReturnType<typeof resolveMods>) => void) => {
+    const enabled = s.installed.filter((x) => x.enabled)
+    const result = resolveMods(enabled.map((x) => x.mod))
+    const missing = enabled.filter(
+      (x) => x.mod.source && !loaded.has(x.mod) && result.ready.includes(x.mod),
+    )
+    if (safeMode || manager || s.paused || !missing.length) {
+      set(result)
+      return
+    }
+    let canceled = false
+    // Resolve providers and consumers together, including after cross-tab changes.
+    set(resolveMods(enabled.filter((x) => !x.mod.source || loaded.has(x.mod)).map((x) => x.mod)))
+    void (async () => {
+      for (const item of missing) {
+        if (canceled) return
+        try {
+          const { loadApproved } = await import('./browser/direct.mjs')
+          const extension = await loadApproved(item, () => !canceled)
+          if (canceled) return
+          loaded.set(item.mod, extension)
+        } catch (e) {
+          if (canceled) return
+          disable(item.mod.id)
+          warning.set(
+            item.mod.name +
+              ' disabled. ' +
+              (e instanceof Error ? e.message : 'Reload and review the mod.'),
+          )
+          return
+        }
+      }
+      if (!canceled) set(result)
+    })()
+    return () => {
+      canceled = true
+    }
+  },
+  resolveMods([]),
 )
 export const suspended = derived(resolution, (r) => r.missing as Map<string, string[]>)
 export const activeMods = derived([state, resolution], ([s, result]) =>
   safeMode || s.paused ? [] : (result.ready as Mod[]),
 )
-const local = new WeakMap<Mod, ReturnType<typeof browserExtension>>()
-function implementation(mod: Mod) {
-  if (!mod.source) return native.get(mod.id)
-  if (!local.has(mod))
-    local.set(
-      mod,
-      browserExtension(mod, (reason) => {
-        queueMicrotask(() => {
-          const item = get(state).installed.find((x) => x.mod.id === mod.id)
-          if (item?.enabled && item.mod.source === mod.source) {
-            disable(mod.id)
-            warning.set(mod.name + ' disabled. ' + reason)
-          }
-        })
-      }),
-    )
-  return local.get(mod)
-}
 export const running = derived([activeMods, state], ([mods, s]) =>
   mods.flatMap((m) => {
     const code = implementation(m)
@@ -96,6 +125,7 @@ export function saveRepo(input: string, remove = false) {
 }
 export function install(item: Item, approved: string[]) {
   const s = get(state)
+  if (item.mod.source && !item.approval) throw Error('Review this extension first.')
   const existing = s.installed.find((x) => x.mod.id === item.mod.id)
   if (existing && existing.origin !== item.origin)
     throw Error('A different source owns this mod ID.')

@@ -27,13 +27,7 @@ test('mod starters generate usable files and refuse collisions and invalid paths
 
 import { validateNeeds, changes } from '../src/mods/services.mjs'
 import { conflicts } from '../src/mods/manifest.mjs'
-import {
-  browserInstructions,
-  codePrompt,
-  repairPrompt,
-  assistants,
-  launchURL,
-} from '../src/mods/prompts.mjs'
+import { browserInstructions, codePrompt, repairPrompt } from '../src/mods/prompts.mjs'
 import { fracture, kick, fall, launch } from '../extensions/destruction/physics.mjs'
 
 test('resource ownership and the renderer handshake are symmetric and code only', () => {
@@ -74,7 +68,7 @@ test('switching one feed reports transitive impact, resumption and optional fall
   assert.equal(changes([engine], [engine, policy]).warnings.length, 2)
   assert.equal(changes([engine, policy], [engine, policy]).warnings.length, 0)
 })
-test('the site, guide, repair flow and assistant buttons use the same portable prompt', () => {
+test('the site, guide and repair flow use the same portable prompt', () => {
   const guide = creatorGuide()
   assert.ok(guide.includes(browserInstructions))
   assert.ok(guide.includes('export type SceneFrame'))
@@ -90,13 +84,8 @@ test('the site, guide, repair flow and assistant buttons use the same portable p
   const repair = repairPrompt('example error')
   assert.match(repair, /example error/)
   for (const prompt of [fresh, remix, repair]) assert.ok(prompt.endsWith(browserInstructions))
-  for (const assistant of assistants) {
-    for (const prompt of [fresh, remix]) {
-      const link = new URL(launchURL(assistant, prompt))
-      assert.equal(link.searchParams.get('q'), assistant.name === 'Gemini' ? null : prompt)
-    }
-    assert.equal(launchURL(assistant, 'a'.repeat(2500)), assistant.url)
-  }
+  assert.ok(fresh.includes('hooks or services'))
+  assert.ok(!fresh.includes('with hooks.layer('))
 })
 test('irregular fragments cover all the original painted area', () => {
   for (const [w, h, c, r] of [

@@ -12,6 +12,8 @@ The bundled registry and extension library are release snapshots from v3-registr
 
 [Create a mod](https://txstreet-beta.pages.dev/mods?tab=create) by describing it to an agent. Paste the TypeScript response, review it and enable it. **Add repo** opens a public repository’s `index.ts` or a direct TypeScript file in the same review box.
 
+**Only enable code you trust.** Review reads declarations in isolation. After confirmation, a mod runs with page access and can change displayed data, read site storage and contact external services. Use [safe mode](https://txstreet-beta.pages.dev/mods?mods=off) to disable a problem mod.
+
 See the [creator guide](AGENTS.md#browser-installation) for the browser API and [v3-mods](https://github.com/txstreet/v3-mods) for submissions. Use `npm run mods:new -- my-id` to scaffold a bundled extension. Run `npm run check:mods` and `npm run mods:pack -- ../txstreet-mods` to prepare a standalone library snapshot in a new folder. Preview a submitted directory with `npm run mods:adopt -- path/to/extension` before approving it.
 
 ## Browse the explorer

@@ -1,14 +1,89 @@
 import { validate } from '../manifest.mjs'
+import { validateNeeds } from '../services.mjs'
 
-// All browser extensions share this restricted metadata contract.
-export function browserMod(source, { manifest, settings = {} }) {
+// Also serialized into the isolated reviewer. Do not call a hook to discover it.
+export function describe(mod) {
+  if (!mod?.manifest || !mod.hooks || typeof mod.hooks !== 'object')
+    throw Error('Use defineMod({ manifest, hooks }).')
+  for (const [key, fn] of Object.entries(mod.hooks))
+    if (key !== 'theme' && typeof fn !== 'function') throw Error('Expected a function for ' + key)
+  if ('theme' in mod.hooks && mod.hooks.theme?.id !== mod.manifest.id)
+    throw Error('The theme id must match the mod id.')
+  for (const [key, service] of Object.entries(mod.provide ?? {}))
+    if (key.startsWith('txstreet.') && typeof service !== 'function')
+      throw Error('Expected a function for ' + key)
+  return {
+    ...mod.manifest,
+    code: Object.keys(mod.hooks),
+    controls: mod.settings ?? {},
+    provides: Object.keys(mod.provide ?? {}),
+    requires: mod.requires ?? [],
+    optional: mod.optional ?? [],
+    exclusive: mod.exclusive ?? [],
+    hosts: mod.hosts ?? [],
+    sceneApi: mod.sceneApi,
+  }
+}
+
+const hooks = new Set([
+  'rank',
+  'estimateGas',
+  'fetchHead',
+  'decodePool',
+  'theme',
+  'layer',
+  'decoration',
+  'start',
+  'toolbar',
+  'overlay',
+  'record',
+  'settings',
+  'app',
+  'tool',
+  'street',
+  'preview',
+])
+export function browserMod(source, info) {
   if (typeof source !== 'string' || !source.length || source.length > 98304)
     throw Error('Invalid extension source.')
+  const {
+    code,
+    controls: settings = {},
+    provides = [],
+    requires = [],
+    optional = [],
+    exclusive = [],
+    hosts = [],
+    sceneApi,
+    ...manifest
+  } = info
   validate(manifest)
-  if (manifest.network || manifest.provider || manifest.website)
-    throw Error(
-      'Use just api, id, name, author, description and version in the browser extension manifest.',
+  for (const list of [code, provides, requires, optional, exclusive, hosts])
+    if (
+      !Array.isArray(list) ||
+      list.length > 64 ||
+      list.some((x) => typeof x !== 'string') ||
+      new Set(list).size !== list.length
     )
+      throw Error('Invalid hook, service or host list.')
+  if (!code.every((k) => hooks.has(k)) || (!code.length && !provides.length))
+    throw Error('Use a documented hook or provide a service.')
+  validateNeeds({
+    provide: Object.fromEntries(provides.map((k) => [k, true])),
+    requires,
+    optional,
+    exclusive,
+  })
+  for (const host of hosts) {
+    const url = new URL(host)
+    if (!['https:', 'wss:'].includes(url.protocol) || url.origin !== host)
+      throw Error('Declare secure origins in hosts.')
+  }
+  if (sceneApi !== undefined && (sceneApi !== 1 || !provides.includes('txstreet.lane@1')))
+    throw Error('Invalid lane scene API.')
+  if ((code.includes('street') || code.includes('fetchHead')) && !manifest.network)
+    throw Error('Declare the network in manifest.network.')
+  if (code.includes('decodePool') && !manifest.provider) throw Error('Declare manifest.provider.')
   if (
     !settings ||
     typeof settings !== 'object' ||
@@ -37,80 +112,38 @@ export function browserMod(source, { manifest, settings = {} }) {
       controls[key] = { initial, label, choices }
     else throw Error('Use a boolean or a list of choices for ' + key + '.')
   }
-  return { ...manifest, code: ['layer'], source, controls }
-}
-export function restoreBrowserMod({ source, controls, code, ...manifest }) {
-  return browserMod(source, { manifest, settings: controls })
+  return {
+    ...manifest,
+    code: [...code, ...(provides.length ? ['services'] : []), ...(sceneApi ? ['scene@1'] : [])],
+    source,
+    controls,
+    provides,
+    requires,
+    optional,
+    exclusive,
+    hosts,
+  }
 }
 
-// Treat even interpreter output as untrusted. Never dispatch an arbitrary method,
-// style, node or resource from the guest to Pixi.
-const arities = {
-  moveTo: 2,
-  lineTo: 2,
-  circle: 3,
-  ellipse: 4,
-  rect: 4,
-  roundRect: 5,
-  quadraticCurveTo: 4,
-  bezierCurveTo: 6,
-  closePath: 0,
-}
-export function checkedFrame(output) {
-  if (
-    !output ||
-    !Array.isArray(output.hide) ||
-    output.hide.length > 64 ||
-    !output.hide.every((x) => typeof x === 'string' && x.length <= 160)
-  )
-    throw Error('Invalid hidden transaction list.')
-  if (!Array.isArray(output.layers) || output.layers.length > 8)
-    throw Error('Use at most eight graphics layers.')
-  let count = 0
-  const layers = output.layers.map((commands) => {
-    if (commands === null) return null
-    if (!Array.isArray(commands) || (count += commands.length) > 1024)
-      throw Error('Too many drawing commands. Clear graphics each frame.')
-    return commands.map((row) => {
-      if (!Array.isArray(row)) throw Error('Invalid drawing command.')
-      const [op, ...a] = row
-      if (op === 'stroke' || op === 'fill') {
-        const style = a[0]
-        let color = style?.color ?? style
-        if (typeof color === 'string' && /^#[\da-f]{6}$/i.test(color))
-          color = parseInt(color.slice(1), 16)
-        const alpha = style?.alpha ?? 1,
-          width = style?.width ?? 1
-        if (
-          !Number.isInteger(color) ||
-          color < 0 ||
-          color > 0xffffff ||
-          !Number.isFinite(alpha) ||
-          !Number.isFinite(width) ||
-          width < 0 ||
-          width > 100
-        )
-          throw Error('Use a numeric RGB color and valid width and alpha.')
-        return [
-          op,
-          { color, alpha: Math.max(0, Math.min(1, alpha)), ...(op === 'stroke' ? { width } : {}) },
-        ]
-      }
-      if (
-        typeof op !== 'string' ||
-        !Object.hasOwn(arities, op) ||
-        a.length !== arities[op] ||
-        !a.every((n) => Number.isFinite(n) && Math.abs(n) <= 1e6)
-      )
-        throw Error('Unsupported or invalid graphics command.')
-      if (
-        (op === 'circle' && (a[2] < 0 || a[2] > 4096)) ||
-        (op === 'ellipse' && a.slice(2).some((r) => r < 0 || r > 4096)) ||
-        (op === 'roundRect' && (a[4] < 0 || a[4] > 4096))
-      )
-        throw Error('Invalid radius.')
-      return [op, ...a]
-    })
+export function restoreBrowserMod({ source, code, ...info }) {
+  return browserMod(source, {
+    ...info,
+    code: code.filter((k) => k !== 'services' && k !== 'scene@1'),
+    sceneApi: code.includes('scene@1') ? 1 : undefined,
   })
-  return { hide: output.hide, layers }
+}
+
+export function replacements(mod) {
+  return [
+    ...(mod.provides ?? []).filter((k) => k.startsWith('txstreet.')),
+    ...(mod.code ?? []).filter((k) => ['rank', 'estimateGas', 'theme'].includes(k)),
+  ]
+}
+
+// Pin the user's decision to this exact source, origin, permissions and runtime.
+// A saved mod from the former interpreter has no direct-access approval.
+export async function approvalFor(mod, origin) {
+  const data = new TextEncoder().encode(JSON.stringify(['direct-v1', origin, mod]))
+  const digest = await crypto.subtle.digest('SHA-256', data)
+  return Array.from(new Uint8Array(digest), (n) => n.toString(16).padStart(2, '0')).join('')
 }

@@ -1,4 +1,5 @@
 import { layers } from './mods/layers'
+import { visualMask } from './mods/visuals.mjs'
 import type { Skin, Running, StreetTarget } from './mods/sdk'
 import type { laneScroll } from './laneScroll.mjs'
 import { blockTooltip, transactionTooltip } from './blockHover.mjs'
@@ -168,6 +169,7 @@ function streetLayer(
   let skin: Skin | undefined
   let previousMods = false
   const extensions = layers(scene, chain)
+  const visuals = visualMask()
   app.stage.addChild(scene)
   const link = laneLink(app.stage, mirrored, toggle, hover)
   const lane = lanes.lane(mirrored ? 1 : 0)
@@ -827,6 +829,11 @@ function streetLayer(
     }
     if (trace.visible) trace.clear()
     trace.visible = false
+    // Resolve mod visibility before generating route geometry. Tile selection
+    // and the transaction's hit target are independent of the route.
+    let seatPath: (() => void) | undefined
+    let walkingPath: (() => void) | undefined
+    let tileOutline: (() => void) | undefined
     seatOutline.visible = false
     let showPeek = false
     function tip(title: string, x?: number, y?: number) {
@@ -883,8 +890,10 @@ function streetLayer(
         ),
       )
       if (tile) {
-        trace.visible = true
-        trace.rect(sx - tile.w / 2, sy - tile.h / 2, tile.w, tile.h).stroke({ color, width: 1.7 })
+        tileOutline = () => {
+          trace.visible = true
+          trace.rect(sx - tile.w / 2, sy - tile.h / 2, tile.w, tile.h).stroke({ color, width: 1.7 })
+        }
         marker.show(BUS_X - 84, sy, 20 / scale, 0, matrix, id, followed)
       } else outline(id, sx, sy, spot.diameter, color)
     }
@@ -904,14 +913,16 @@ function streetLayer(
         )
       const sx = BUS_X + spot.x,
         sy = y + spot.y
-      trace.visible = true
-      if (districtState && districtState.origin >= 0)
-        drawTrace(trace, 355, y + 64, origin, undefined, matrix, color)
-      trace
-        .moveTo(355, y + 64)
-        .lineTo(BUS_X, y + 64)
-        .lineTo(sx, sy)
-        .stroke({ color, width: 2.5 })
+      seatPath = () => {
+        trace.visible = true
+        if (districtState.origin >= 0)
+          drawTrace(trace, 355, y + 64, origin, undefined, matrix, color)
+        trace
+          .moveTo(355, y + 64)
+          .lineTo(BUS_X, y + 64)
+          .lineTo(sx, sy)
+          .stroke({ color, width: 2.5 })
+      }
       if (seatHover === id) {
         const row = live.seats.rows.get(id)
         const name = row && stores[shops.slot(row)]?.name
@@ -939,7 +950,10 @@ function streetLayer(
         return
       }
       if (tile) {
-        trace.rect(sx - tile.w / 2, sy - tile.h / 2, tile.w, tile.h).stroke({ color, width: 1.7 })
+        tileOutline = () => {
+          trace.visible = true
+          trace.rect(sx - tile.w / 2, sy - tile.h / 2, tile.w, tile.h).stroke({ color, width: 1.7 })
+        }
         if (seatHover === id && !preview) {
           // Magnify beside the cabin so the pointer still sees the fee cell.
           marker.show(
@@ -1082,8 +1096,7 @@ function streetLayer(
       p.body.alpha = position.alpha * (spotlighted ? 1 : fade)
       p.body.zIndex = y
       p.shade.visible = x < curbX + 12 && !matrix
-      const style =
-        live && chain !== 'eth' && !('vsize' in r) ? plainStyle : features.decorate(r)
+      const style = live && chain !== 'eth' && !('vsize' in r) ? plainStyle : features.decorate(r)
       const matches = houseFilter && shops.slot(r) === districtState.hover
       const highlighted = highlights?.has(r.id)
       const active = preview ? spotlighted : focus === r.id || hovered === r.id
@@ -1096,8 +1109,10 @@ function streetLayer(
         selected === r.id &&
         (districtState.origin >= 0 || doorY !== undefined)
       ) {
-        trace.visible = true
-        drawTrace(trace, x, y, origin, doorY, matrix, focusColor(tracked))
+        walkingPath = () => {
+          trace.visible = true
+          drawTrace(trace, x, y, origin, doorY, matrix, focusColor(tracked))
+        }
       }
       if (houseFilter && !matches && !active && !tracked && !highlighted) p.body.alpha *= 0.32
       if (p.halo.visible) p.halo.clear()
@@ -1223,8 +1238,11 @@ function streetLayer(
         location || (lastY != null || projection != null ? 'Locating…' : 'Not on live street'),
       )
     }
+    visuals.reset()
     if (controls.mods.length || previousMods)
       extensions.update(controls.mods, {
+        hideVisual: visuals.hideVisual,
+        hideHoverPaths: visuals.hideHoverPaths,
         chain,
         time,
         camera,
@@ -1335,6 +1353,14 @@ function streetLayer(
         mirrored,
       })
     previousMods = controls.mods.length > 0
+    if (!visuals.hides('hoverPaths')) {
+      seatPath?.()
+      walkingPath?.()
+    }
+    if (!visuals.hides('tileOutlines')) tileOutline?.()
+    if (!preview && visuals.hides('tilePortraits')) marker.hide()
+    const visibility = visuals.hides('hoverTooltips') ? 'hidden' : ''
+    if (peek.style.visibility !== visibility) peek.style.visibility = visibility
     shops.animateDoors()
     morphs.flush()
     sheet.flush()

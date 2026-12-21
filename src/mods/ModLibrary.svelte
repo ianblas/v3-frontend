@@ -7,6 +7,7 @@
     isFeatured,
     library,
     activeMods,
+    running,
     warning,
     install,
     disable,
@@ -18,7 +19,8 @@
   import { collisions } from './manifest.mjs'
   import { loadSource } from './repository.mjs'
   import { download } from './author'
-  import { assistants, codePrompt, launchURL, repairPrompt } from './prompts.mjs'
+  import { approvalFor, replacements } from './browser/contract.mjs'
+  import { codePrompt, repairPrompt } from './prompts.mjs'
   import { native, preferences } from './native'
   import ModSettings from './ModSettings.svelte'
   import type { Item, Mod } from './types'
@@ -91,6 +93,11 @@
     await tick()
     replyBox?.focus()
   }
+  async function reviewSaved(m: Mod, source: string) {
+    if (!m.source) return enable(m, source)
+    await openSource(m.source, source)
+    await inspect()
+  }
   let ideaInput = $state<HTMLTextAreaElement>()
   let adding = $state(false),
     input = $state(''),
@@ -128,6 +135,8 @@
   onDestroy(cancelLoad)
   function reset() {
     cancelReview()
+    copied = false
+    clearTimeout(copyTimer)
     enabledPaste = repairCopied = false
     message = error = repair = fallback = ''
     pending = undefined
@@ -189,20 +198,17 @@
     await tick()
     ideaInput?.focus()
   }
-  async function copy(assistant?: (typeof assistants)[number]) {
+  let copied = $state(false)
+  let copyTimer: ReturnType<typeof setTimeout> | undefined
+  onDestroy(() => clearTimeout(copyTimer))
+  async function copy() {
     const text = prompt
     reset()
-    const url = assistant && launchURL(assistant, text)
-    const copied = navigator.clipboard?.writeText(text)
-    if (url) window.open(url, '_blank', 'noopener,noreferrer')
     try {
-      if (!copied) throw Error()
-      await copied
-      message = !assistant
-        ? 'Prompt copied. Paste it into your coding agent.'
-        : url === assistant.url
-          ? 'Paste the copied prompt into ' + assistant.name + '.'
-          : 'Prompt copied as well. Paste it if the chat opens empty.'
+      await navigator.clipboard.writeText(text)
+      if (text !== prompt) return
+      copied = true
+      copyTimer = setTimeout(() => (copied = false), 2500)
     } catch {
       fallback = text
       await tick()
@@ -226,8 +232,16 @@
     review?.focus()
     review?.scrollIntoView({ block: 'nearest' })
   }
-  function confirmItem(item: Item) {
+  let confirming = $state(false)
+  async function confirmItem(item: Item) {
+    if (confirming) return
+    confirming = true
     try {
+      if (item.mod.source) {
+        const approval = await approvalFor(item.mod, item.origin)
+        if (pending !== item) return
+        item = { ...item, approval }
+      }
       install(
         item,
         clashes.map((c: { id: string }) => c.id),
@@ -238,6 +252,8 @@
       pending = undefined
     } catch (e) {
       fail(e)
+    } finally {
+      confirming = false
     }
   }
 </script>
@@ -370,19 +386,10 @@
         placeholder="Describe what should happen, when it happens and what you want to see."
         oninput={() => reset()}></textarea>
       <div class="actions launchers">
-        <button class="primary" disabled={!idea.trim()} onclick={() => copy()}>
-          Copy agent prompt
+        <button class="primary" disabled={!idea.trim()} onclick={copy} aria-live="polite">
+          {copied ? '✓ Copied' : 'Copy prompt'}
         </button>
-        {#each assistants as assistant}
-          <button disabled={!idea.trim()} onclick={() => copy(assistant)}>
-            {assistant.name} ↗
-          </button>
-        {/each}
       </div>
-      <p>
-        ChatGPT and Claude can open with your idea in the URL. For other chats, paste the copied
-        prompt. Leave out private information.
-      </p>
       {#if idea.trim() || fallback}<details open={!!fallback}>
           <summary>{fallback ? 'Copy manually' : 'Preview prompt'}</summary>
           <textarea
@@ -470,8 +477,13 @@
       {#each clashes as c}<p>
           <strong>{c.name}</strong> will be disabled due to {c.effects.join(', ')}.
         </p>{/each}
-      {#each pending.mod.provides ?? [] as key}<p>
-          <b>{key.startsWith('txstreet.') ? 'Replaces core service' : 'Provides'}</b>
+      {#if replacements(pending.mod).length}
+        <p role="alert" class="notice bad">
+          <strong>Changes core behavior</strong> · {replacements(pending.mod).join(', ')}
+        </p>
+      {/if}
+      {#each (pending.mod.provides ?? []).filter((k) => !k.startsWith('txstreet.')) as key}<p>
+          <b>Provides</b>
           {key}
         </p>{/each}
       {#each pending.mod.requires ?? [] as key}<p>Requires {key}</p>{/each}
@@ -490,10 +502,13 @@
       {#each plan?.warnings ?? [] as note}<p>{note}</p>{/each}
       {#if pending.mod.source}
         <p>{pending.mod.description}</p>
-        <p>
-          This extension runs in an isolated worker. It can draw over the street and temporarily
-          hide transaction sprites. Its source and settings are saved on this device.
+        <p role="alert" class="notice bad">
+          <strong>Full access to TxStreet.</strong> This code can change the page and displayed data,
+          read your saved site data and send it elsewhere. Only enable code you trust. Review checks declarations
+          and cannot verify what the code will do.
         </p>
+        <p>Declared hooks · {pending.mod.code?.join(', ')}</p>
+        {#each pending.mod.hosts ?? [] as host}<p>Declared host · {host}</p>{/each}
         <details>
           <summary>Review TypeScript source</summary>
           <pre>{pending.mod.source}</pre>
@@ -523,7 +538,7 @@
       <div class="actions">
         <button
           class="primary"
-          disabled={!!blocked}
+          disabled={!!blocked || confirming}
           onclick={() => pending && confirmItem(pending)}
         >
           {clashes.length ? 'Disable conflicts and enable' : 'Confirm & enable'}
@@ -536,7 +551,7 @@
     {const current = $derived(lookup(m.id))}
     {const installed = $derived(current && current.origin === source && same(current.mod, m))}
     {const active = $derived(installed && current?.enabled)}
-    {const extension = $derived(native.get(m.id))}
+    {const extension = $derived(native.get(m.id) ?? $running.find((x) => x.manifest.id === m.id))}
     {const affected = $derived(
       active && m.provides?.length
         ? changes(
@@ -573,6 +588,9 @@
         <h2>{m.name}</h2>
         <div class="by">{m.author} · v{m.version}</div>
         <p>{m.description}</p>
+        {#if m.source && installed && !current?.approval}
+          <p>Review this saved mod before granting direct access to TxStreet.</p>
+        {/if}
         {#each affected?.lost ?? [] as dependent}<p>
             Disabling this mod will pause <b>{dependent.name}</b>.
           </p>{/each}
@@ -615,8 +633,14 @@
               {:else if !compact}<a class="cta" href="/v/eth-btc">Open street ↗</a>{/if}
             {/if}
           {:else}
-            <button class="primary" onclick={() => enable(m, source)}>
-              {installed ? 'Enable' : current ? 'Review changes' : 'Install & enable'}
+            <button class="primary" onclick={() => reviewSaved(m, source)}>
+              {installed
+                ? m.source
+                  ? 'Review & enable'
+                  : 'Enable'
+                : current
+                  ? 'Review changes'
+                  : 'Install & enable'}
             </button>
           {/if}
           {#if m.source}<button onclick={() => openSource(m.source!, source)}>
