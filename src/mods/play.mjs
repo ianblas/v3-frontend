@@ -13,7 +13,11 @@ export function playRequest(url, catalog, library) {
   const ids = url.searchParams.getAll('play')
   if (!ids.length || !streets.test(url.pathname) || url.searchParams.getAll('mods').includes('off'))
     return {}
-  const mod = ids.length === 1 && catalog.find((item) => item.id === ids[0])
+  return playableGame(ids.length === 1 ? ids[0] : '', catalog, library)
+}
+
+export function playableGame(id, catalog, library) {
+  const mod = catalog.find((item) => item.id === id)
   if (!mod) return { error: 'This game is unavailable in this version of TxStreet.' }
   if (library.paused) return { error: 'Resume mods in the library to play ' + mod.name + '.' }
   const blocked = collisions(library.installed, mod)
@@ -30,7 +34,33 @@ export function playRequest(url, catalog, library) {
 export function playSession() {
   let active
   let pending
+  let local
   return {
+    // A deliberate click inside the visualizer grants consent only for this session.
+    start(id, catalog, library) {
+      const request = playableGame(id, catalog, library)
+      if (request.mod) {
+        local = request.mod
+        active = pending = undefined
+      }
+      return request
+    },
+    stop() {
+      local = active = pending = undefined
+    },
+    current(url, catalog, library) {
+      if (
+        local &&
+        !url.searchParams.has('play') &&
+        !url.searchParams.getAll('mods').includes('off')
+      ) {
+        const request = playableGame(local.id, catalog, library)
+        if (!request.mod) local = undefined
+        return request
+      }
+      local = undefined
+      return this.read(playRequest(url, catalog, library))
+    },
     read(request) {
       if (request.mod && active === request.mod) return request
       active = undefined

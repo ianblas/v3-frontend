@@ -68,17 +68,29 @@ const session = playSession()
 const consent = writable(0)
 type Game = { invitation?: Mod; mod?: Mod; error?: string }
 export const game = derived([link, state, consent], ([href, s]): Game =>
-  session.read(safeMode ? {} : playRequest(new URL(href), playable, s)),
+  safeMode ? {} : session.current(new URL(href), playable, s),
 )
-export function confirmGame(mod: Mod) {
-  if (
-    get(game).invitation !== mod ||
-    playRequest(new URL(location.href), playable, get(state)).mod !== mod
-  )
+export function playHere(id: string) {
+  if (safeMode || manager) return
+  const request = session.start(id, playable, get(state))
+  if (!request.mod) {
+    warning.set(request.error ?? 'This game is unavailable.')
     return
+  }
+  clearPlayLink()
+  consent.update((value) => value + 1)
+}
+export function confirmGame(mod: Mod) {
+  const request: Game = playRequest(new URL(location.href), playable, get(state))
+  if (get(game).invitation !== mod || request.mod !== mod) return
   if (session.confirm(mod)) consent.update((value) => value + 1)
 }
 export function exitGame() {
+  session.stop()
+  clearPlayLink()
+  consent.update((value) => value + 1)
+}
+function clearPlayLink() {
   const url = new URL(location.href)
   if (!url.searchParams.has('play')) return
   url.searchParams.delete('play')

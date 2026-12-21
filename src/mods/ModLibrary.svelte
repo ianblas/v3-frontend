@@ -2,6 +2,7 @@
   import { onDestroy, tick } from 'svelte'
   import {
     official,
+    playHere,
     suspended,
     safeMode,
     isFeatured,
@@ -632,7 +633,11 @@
         {#if m.provider}<p>Ethereum mempool · {m.provider.relay}</p>{/if}
         <div class="actions">
           {#if source === 'bundled' && native.get(m.id)?.play && !safeMode && !$library.paused}
-            <a class="cta" href={playPath(m.id, location.pathname)}>Play now</a>
+            {#if compact}
+              <button class="primary" onclick={() => playHere(m.id)}>Play now</button>
+            {:else}
+              <a class="cta" href={playPath(m.id, location.pathname)}>Play now</a>
+            {/if}
             <button aria-live="polite" onclick={() => copyGame(m.id)}>
               {copiedGame === m.id ? 'Link copied' : 'Copy play link'}
             </button>

@@ -63,3 +63,31 @@ test('links need explicit, tab-local consent, including after reload or interrup
     assert.deepEqual(session.read(link), { invitation: mod })
   }
 })
+
+test('Play now starts in place, exits cleanly and never preapproves links', () => {
+  const session = playSession()
+  const here = url('/v/ltc-eth?tour=0#focus')
+  const before = here.href
+  assert.equal(session.start(mod.id, [mod], library).mod, mod)
+  assert.equal(session.current(here, [mod], library).mod, mod)
+  assert.equal(here.href, before)
+  assert.deepEqual(playSession().current(here, [mod], library), {})
+  session.stop()
+  assert.deepEqual(session.current(here, [mod], library), {})
+  session.start(mod.id, [mod], library)
+  const link = url(playPath(mod.id, '/v/eth'))
+  assert.deepEqual(session.current(link, [mod], library), { invitation: mod })
+})
+
+test('in-place play respects the catalog, conflicts, pause and safe mode', () => {
+  const session = playSession()
+  const here = url('/v/btc')
+  assert.ok(session.start('unknown', [mod], library).error)
+  const other = { mod: { ...mod, id: 'other', name: 'Other' }, enabled: true }
+  assert.match(session.start(mod.id, [mod], { ...library, installed: [other] }).error, /Other/)
+  session.start(mod.id, [mod], library)
+  assert.match(session.current(here, [mod], { ...library, paused: true }).error, /Resume/)
+  assert.deepEqual(session.current(here, [mod], library), {})
+  session.start(mod.id, [mod], library)
+  assert.deepEqual(session.current(url('/v/btc?mods=off'), [mod], library), {})
+})
