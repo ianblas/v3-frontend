@@ -124,7 +124,7 @@ test('market hover covers the entire strip and aisles, excluding pavement and ga
   }
 })
 
-test('market rows share a foundation without moving on redraw or shifting the paving', () => {
+test('neighboring shops stagger independently while the aisle stays level across redraws', () => {
   for (const chain of ['eth', 'btc', 'ltc']) {
     for (const left of [-112, -365]) {
       const layout = marketLayout(left, chain)
@@ -135,7 +135,9 @@ test('market rows share a foundation without moving on redraw or shifting the pa
         assert.ok(Math.abs(door.y - layout.rowY(i)) <= 7)
         if (i % layout.columns) {
           assert.equal(layout.rowY(i), layout.rowY(i - 1))
-          assert.equal(door.y, layout.door(i - 1).y)
+          const neighbor = layout.door(i - 1)
+          assert.equal(door.aisleY, neighbor.aisleY)
+          assert.ok(Math.abs(door.y - neighbor.y) >= 4)
         }
       }
     }

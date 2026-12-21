@@ -20,12 +20,16 @@ export function marketLayout(left = -112, chain = 'eth') {
   // inset for the 21px logo, even on the narrowest three-column layout.
   const first = edge + (51 * step) / 112
   const rowY = (i) => top + Math.floor(i / columns) * pitch + 90 * facadeScale
-  // Every tenant shares its row's foundation and projection. Stagger whole
-  // blocks slightly without moving any shop when an occupant changes.
+  // Anchor variation to the lot so changes in occupants never move a door.
+  // Only compute offsets for lots actually drawn, not during camera updates.
   const offsets = []
   function offset(i) {
-    const row = Math.floor(i / columns)
-    return (offsets[row] ??= (identity(row + ':' + chain) % 9) - 4)
+    if (offsets[i] == null) {
+      let dy = (identity(i + ':' + chain) % 11) - 5
+      if (i % columns && Math.abs(dy - offset(i - 1)) < 3) dy += dy < 0 ? 5 : -5
+      offsets[i] = dy
+    }
+    return offsets[i]
   }
   return {
     columns,
