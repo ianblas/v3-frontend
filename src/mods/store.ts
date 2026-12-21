@@ -1,3 +1,4 @@
+import { effectLayer } from './effectLayer'
 import { resolveMods } from './services.mjs'
 import { native, packaged, preferences } from './native'
 import type { Running, Preferences } from './sdk'
@@ -49,8 +50,19 @@ export const suspended = derived(resolution, (r) => r.missing as Map<string, str
 export const activeMods = derived([state, resolution], ([s, result]) =>
   safeMode || s.paused ? [] : (result.ready as Mod[]),
 )
+// Keep a stable layer across unrelated settings changes and across both panes.
+const layers = new WeakMap<Mod, Running>()
+function localLayer(m: Mod): Running {
+  let layer = layers.get(m)
+  if (!layer) {
+    layer = { manifest: m, hooks: { layer: effectLayer(m.effect!) }, prefs: {} }
+    layers.set(m, layer)
+  }
+  return layer
+}
 export const running = derived([activeMods, state], ([mods, s]) =>
   mods.flatMap((m) => {
+    if (m.effect) return [localLayer(m)]
     const code = native.get(m.id)
     return code ? [{ ...code, prefs: preferences(code, s.settings[m.id]) } as Running] : []
   }),

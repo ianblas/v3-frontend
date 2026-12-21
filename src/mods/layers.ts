@@ -16,10 +16,11 @@ export function layers(scene: Container, chain: Chain) {
     instance.root.destroy({ children: true })
     roots.delete(id)
   }
+  const identity = (mod: Running) => JSON.stringify([mod.prefs, mod.manifest.effect])
   function sync(mods: Running[]) {
     for (const [id, old] of roots) {
       const mod = mods.find((m) => m.manifest.id === id)
-      if (!mod || old.key !== JSON.stringify(mod.prefs)) remove(id)
+      if (!mod || old.key !== identity(mod)) remove(id)
     }
     for (const mod of mods) {
       const id = mod.manifest.id
@@ -29,7 +30,7 @@ export function layers(scene: Container, chain: Chain) {
       scene.addChild(root)
       try {
         roots.set(id, {
-          key: JSON.stringify(mod.prefs),
+          key: identity(mod),
           root,
           layer: mod.hooks.layer(root, chain, mod.prefs, () => root.addChild(new Graphics())),
         })

@@ -43,7 +43,8 @@ try {
     for (const file of ['txstreet.json', 'featured.json'])
       copyFileSync(join(folder, file), join(dest, file))
     writeFileSync(join(dest, 'AGENTS.md'), creatorGuide())
-    copyFileSync(join(root, 'src/mods/manifest.mjs'), join(dest, 'manifest.mjs'))
+    for (const file of ['manifest.mjs', 'effects.mjs'])
+      copyFileSync(join(root, 'src/mods', file), join(dest, file))
     cpSync(join(root, 'public/creator'), join(dest, 'creator'), { recursive: true })
     copyFileSync(join(root, 'public/llms.txt'), join(dest, 'llms.txt'))
     mkdirSync(join(dest, 'extensions'))
@@ -51,7 +52,14 @@ try {
       cpSync(join(root, 'extensions', file), join(dest, 'extensions', file), { recursive: true })
     }
     mkdirSync(join(dest, 'src/mods'), { recursive: true })
-    for (const file of ['sdk.ts', 'assets.mjs', 'types.ts', 'services.mjs']) {
+    for (const file of [
+      'sdk.ts',
+      'effects.mjs',
+      'effectLayer.ts',
+      'assets.mjs',
+      'types.ts',
+      'services.mjs',
+    ]) {
       copyFileSync(join(root, 'src/mods', file), join(dest, 'src/mods', file))
     }
     mkdirSync(join(dest, 'examples'))

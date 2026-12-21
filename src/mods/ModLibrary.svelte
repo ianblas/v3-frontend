@@ -14,10 +14,11 @@
     saveRepo,
   } from './store'
   import { changes } from './services.mjs'
-  import { parseCatalog, collisions, slots, maxBytes } from './manifest.mjs'
+  import { parseCatalog, pastedMod, collisions, slots, maxBytes } from './manifest.mjs'
   import { loadCatalog, catalogURL } from './repository.mjs'
   import { download } from './author'
-  import { assistants, codePrompt, launchURL } from './prompts.mjs'
+  import { lightningExample } from './effects.mjs'
+  import { assistants, codePrompt, chatPrompt, repairPrompt, launchURL } from './prompts.mjs'
   import Preview from './Preview.svelte'
   import { native, preferences } from './native'
   import ModSettings from './ModSettings.svelte'
@@ -63,7 +64,27 @@
   const lightning =
     'Every five seconds, strike one random visible person with lightning and make them disappear for four seconds.'
   let importing = $state(false)
-  const prompt = $derived(codePrompt(idea, codeBase, location.origin))
+  let advanced = $state(false)
+  let answer = $state('')
+  let problem = $state('')
+  let success = $state(false)
+  const prompt = $derived(advanced ? codePrompt(idea, codeBase, location.origin) : chatPrompt(idea))
+  function mode(full: boolean) {
+    reset()
+    advanced = full
+    codeBase = ''
+  }
+  async function reviewAnswer() {
+    reset()
+    try {
+      const mod = pastedMod(answer)
+      await enable(mod, 'local')
+      problem = error
+    } catch (e) {
+      fail(e)
+      problem = error
+    }
+  }
   const previous = $derived($library.installed.find((x) => x.mod.id === pending?.mod.id))
   const clashes = $derived(pending ? collisions($library.installed, pending.mod) : [])
   const enabled = $derived($library.installed.filter((row) => row.enabled).map((row) => row.mod))
@@ -76,7 +97,7 @@
   const blocked = $derived(pending ? plan?.missing.get(pending.mod.id) : undefined)
   const lookup = (id: string) => $library.installed.find((x) => x.mod.id === id)
   const from = (s: string) =>
-    s === 'bundled' ? 'Official catalog' : s === 'local' ? 'Local file' : s
+    s === 'bundled' ? 'Official catalog' : s === 'local' ? 'This device' : s
   const same = (a: Mod, b: Mod) => JSON.stringify(a) === JSON.stringify(b)
   const picked = $derived($library.installed.filter((x) => x.enabled).length)
   function cancelLoad() {
@@ -86,7 +107,8 @@
   }
   onDestroy(cancelLoad)
   function reset() {
-    message = error = fallback = ''
+    message = error = fallback = problem = ''
+    success = false
     pending = undefined
   }
   function change(t: Tab) {
@@ -156,9 +178,21 @@
       fail(e)
     }
   }
-  function remix(m: Mod) {
+  function remix(m: Mod, edit = false) {
     change('Create')
-    codeBase = ''
+    mode(false)
+    if (m.effect) {
+      importing = false
+      answer = edit
+        ? m.effect
+        : m.effect.replace(/(street\s*\(\s*["'])[^"']+/, '$1' + m.id.slice(0, 32) + '-remix')
+      void tick().then(() =>
+        document
+          .querySelector<HTMLTextAreaElement>('textarea[aria-label="Street effect"]')
+          ?.focus(),
+      )
+      return
+    }
     importing = true
     raw = JSON.stringify(
       {
@@ -173,19 +207,22 @@
       2,
     )
     drafts = []
-    void tick().then(() => document.querySelector<HTMLTextAreaElement>('.mod-json')?.focus())
+    void tick().then(() =>
+      document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Mod JSON"]')?.focus(),
+    )
   }
   async function codeRemix(m: Mod) {
     change('Create')
     importing = false
+    advanced = true
     codeBase = m.id
     idea = ''
     await tick()
     ideaInput?.focus()
   }
-  async function copy(assistant?: (typeof assistants)[number]) {
+  async function copy(assistant?: (typeof assistants)[number], repair = false) {
+    const text = repair ? repairPrompt(idea, answer, problem) : prompt
     reset()
-    const text = prompt
     const url = assistant && launchURL(assistant, text)
     const copied = navigator.clipboard?.writeText(text)
     if (url) window.open(url, '_blank', 'noopener,noreferrer')
@@ -193,7 +230,7 @@
       if (!copied) throw Error()
       await copied
       message = !assistant
-        ? 'Prompt copied. Paste it in your coding agent.'
+        ? 'Prompt copied. Paste it into your ' + (advanced ? 'coding agent.' : 'chat.')
         : url === assistant.url
           ? 'Paste the copied prompt into ' + assistant.name + '.'
           : 'Prompt copied as well. Paste it if the chat opens empty.'
@@ -217,6 +254,7 @@
     }
     if (
       m.code ||
+      m.effect ||
       source !== 'bundled' ||
       m.network ||
       m.provider ||
@@ -236,6 +274,7 @@
       )
       message =
         item.mod.name + ($library.paused ? ' enabled. Resume mods to see changes.' : ' enabled.')
+      success = !!item.mod.effect
       pending = undefined
     } catch (e) {
       fail(e)
@@ -264,6 +303,10 @@
     </button>
   </div>
   <div class="community">
+    <a href="https://github.com/txstreet/v3-frontend" target="_blank" rel="noreferrer">
+      Frontend ↗
+    </a>
+    <a href="https://github.com/txstreet/v3-mods" target="_blank" rel="noreferrer">Mods repo ↗</a>
     <a href="https://github.com/orgs/txstreet/repositories" target="_blank" rel="noreferrer">
       GitHub repositories ↗
     </a>
@@ -315,6 +358,9 @@
           </button>
         </form>
         <p>
+          <button class="quiet" disabled={loading} onclick={() => fetchRepo('txstreet/v3-mods')}>
+            Load TxStreet’s public catalog
+          </button>
           Only the catalog is fetched. Installed versions stay pinned until you review an update.
         </p>
       {/if}
@@ -343,9 +389,18 @@
   {#if tab === 'Create'}
     <div class="box creator">
       <div class="section">
-        <h3>What should happen on the street?</h3>
+        <h3>1. Describe your mod</h3>
         <a href="/AGENTS.md" target="_blank" rel="noreferrer">Creator guide ↗</a>
       </div>
+      <div class="actions modes">
+        <button aria-pressed={!advanced} onclick={() => mode(false)}>Street effect</button>
+        <button aria-pressed={advanced} onclick={() => mode(true)}>Full extension</button>
+      </div>
+      <p>
+        {advanced
+          ? 'Use a coding agent with the public frontend for new windows, data sources, games or engine changes.'
+          : 'Create a timed animation on a person, bus, shop, traffic light or scenery. Paste the reply below to try it here.'}
+      </p>
       {#if codeBase}<p>
           Remixing <b>{codeBase}</b>
           <button class="quiet" onclick={() => (codeBase = '')}>Clear source</button>
@@ -355,11 +410,11 @@
         rows="3"
         bind:this={ideaInput}
         bind:value={idea}
-        placeholder={lightning}
+        placeholder={advanced ? 'Add a window comparing live fees across both streets.' : lightning}
         oninput={() => reset()}></textarea>
       <div class="actions ideas">
         <small>Try an idea</small>
-        {#each [['Lightning strike', lightning], ['Rush hour', 'Turn the street into rush hour as the live queue grows. Add traffic sounds with a mute switch.'], ['Fee tracker', 'Build a live fee comparison window for the two open streets.']] as choice}
+        {#each advanced ? [['Rush hour', 'Turn the street into rush hour as the live queue grows. Add traffic sounds with a mute switch.'], ['Fee tracker', 'Build a live fee comparison window for the two open streets.']] : [['Lightning strike', lightning], ['Shop fireworks', 'Every 8 seconds send gold sparks and two delayed mint rings from a random shop.'], ['Bus radar', 'Every 3 seconds pulse two blue rings around a random bus.']] as choice}
           <button
             onclick={() => {
               reset()
@@ -373,7 +428,7 @@
       </div>
       <div class="actions launchers">
         <button class="primary" disabled={!idea.trim()} onclick={() => copy()}>
-          Copy agent prompt
+          {advanced ? 'Copy agent prompt' : 'Copy prompt'}
         </button>
         {#each assistants as assistant}
           <button disabled={!idea.trim()} onclick={() => copy(assistant)}>
@@ -382,46 +437,80 @@
         {/each}
       </div>
       <p>
-        Copy for Codex, Cursor or Claude Code. ChatGPT and Claude may receive your prompt in the URL
-        and submit it automatically. Gemini and long prompts use copy and paste. Leave out private
-        information.
+        ChatGPT and Claude may receive your prompt in the URL and submit it automatically. Gemini
+        and long prompts use copy and paste. Leave out private information.
       </p>
-      {#if idea.trim()}<details open={!!fallback}>
+      {#if idea.trim() || fallback}<details open={!!fallback}>
           <summary>{fallback ? 'Copy manually' : 'Preview prompt'}</summary>
           <textarea
             rows="7"
             aria-label="Agent prompt"
             readonly
             bind:this={promptField}
-            value={prompt}></textarea>
+            value={fallback || prompt}></textarea>
         </details>{/if}
     </div>
-    <div class="box">
-      <h3>Run your mod</h3>
-      <p>
-        Open the frontend checkout in your agent. If you used a chat, review its TypeScript and save
-        it under <code>extensions/your-id/index.ts</code>. Run <code>npm run dev</code> and enable
-        it in <b>Mods → Discover</b>. Code runs with the app’s permissions.
-      </p>
-      <div class="actions">
-        {#if lookup('lightning')?.enabled}
-          <a class="cta" href="/v/eth-btc">Open street ↗</a>
-        {:else}
+    {#if !advanced}
+      <div class="box creator">
+        <div class="section">
+          <h3>2. Paste the reply</h3>
           <button
+            class="quiet"
             onclick={() => {
-              const mod = official.find((m) => m.id === 'lightning')
-              if (mod) {
-                change('Discover')
-                void enable(mod, 'bundled')
-              }
+              reset()
+              answer = lightningExample
             }}
           >
-            Try Lightning Strike
+            Load Lightning Vanish
           </button>
-        {/if}
-        <a href="/AGENTS.md" target="_blank" rel="noreferrer">Guide and example ↗</a>
+        </div>
+        <p>
+          Paste the final <code>street(...)</code> block or the whole chat reply. Review the effect before
+          enabling it.
+        </p>
+        <textarea
+          class="mod-json"
+          aria-label="Street effect"
+          rows="7"
+          spellcheck="false"
+          bind:value={answer}
+          placeholder={lightningExample}
+          oninput={() => reset()}></textarea>
+        <div class="actions">
+          <button class="primary" disabled={!answer.trim()} onclick={reviewAnswer}>
+            Review effect
+          </button>
+          {#if problem}<button onclick={() => copy(undefined, true)}>
+              Copy repair prompt
+            </button>{/if}
+        </div>
+        {#if problem}<p>
+            The repair prompt includes your pasted text. Remove private information before sharing
+            it.
+          </p>{/if}
       </div>
-    </div>
+    {:else}
+      <div class="box">
+        <h3>2. Run the extension locally</h3>
+        <p>
+          Open <a href="https://github.com/txstreet/v3-frontend" target="_blank" rel="noreferrer">
+            v3-frontend ↗
+          </a>
+          in your coding agent. Review the generated files in <code>extensions/</code> before starting
+          the app. Full extensions have the app’s permissions.
+        </p>
+        <pre>git clone https://github.com/txstreet/v3-frontend.git
+cd v3-frontend
+npm ci
+npm run dev</pre>
+        <p>
+          Enable the extension under <b>Mods → Discover</b>. For local data, run
+          <a href="https://github.com/txstreet/v3-processor" target="_blank" rel="noreferrer">
+            v3-processor ↗
+          </a> alongside the frontend.
+        </p>
+      </div>
+    {/if}
     <details class="box" bind:open={importing}>
       <summary>Import an existing JSON preset</summary>
       <p>Load a saved preset or catalog. Executable code requires a reviewed frontend build.</p>
@@ -451,6 +540,11 @@
   {/if}
   {#if error}<div role="alert" class="notice bad">{error}</div>{/if}
   {#if message}<div role="status" class="notice">{message}</div>{/if}
+  {#if success && !compact && !safeMode && !$library.paused}<div class="actions">
+      <a class="cta" href="/v/eth-btc">Open street ↗</a><button onclick={() => change('Installed')}>
+        Manage installed mods
+      </button>
+    </div>{/if}
   {#if pending}
     <div class="box review" tabindex="-1" bind:this={review}>
       <h3>
@@ -482,6 +576,13 @@
           {f.name} will run without the optional service {f.service}.
         </p>{/each}
       {#each plan?.warnings ?? [] as note}<p>{note}</p>{/each}
+      {#if pending.mod.effect}
+        <p>
+          Runs only on visible street objects. The effect can draw shapes and temporarily hide a
+          person. It cannot change transaction data or access the network.
+        </p>
+        <pre>{pending.mod.effect}</pre>
+      {/if}
       {#if pending.mod.code}
         <p>
           This TypeScript mod ships with this build and runs with the app’s permissions. It uses {pending.mod.code.join(
@@ -614,6 +715,11 @@
               {installed ? 'Enable' : current ? 'Review changes' : 'Install & enable'}
             </button>
           {/if}
+          {#if tab === 'Installed' && m.effect && source === 'local'}<button
+              onclick={() => remix(m, true)}
+            >
+              Edit effect
+            </button>{/if}
           {#if tab === 'Installed'}<button
               class="quiet"
               onclick={() => {
@@ -626,7 +732,7 @@
           {:else if tab === 'Create'}<button onclick={() => download(m, true)}>
               Download txstreet.json
             </button>
-          {:else if !extension}<button class="quiet" onclick={() => remix(m)}>Remix</button>
+          {:else if !extension}<button class="quiet" onclick={() => remix(m)}> Remix </button>
           {:else}<button class="quiet" onclick={() => codeRemix(m)}>Remix with AI</button>{/if}
           {#if m.website}<a href={m.website} rel="noopener noreferrer" target="_blank">
               Project site ↗
@@ -661,7 +767,7 @@
             </button>
           </div>
         {/if}
-        <pre>{JSON.stringify(m, null, 2)}</pre>
+        <pre>{m.effect ?? JSON.stringify(m, null, 2)}</pre>
       </details>
     </div>
   {/snippet}
@@ -723,6 +829,14 @@
     text-decoration: underline;
   }
 
+  .modes {
+    margin-top: 16px;
+  }
+  .modes button[aria-pressed='true'] {
+    background: var(--subtle);
+    color: var(--link);
+    box-shadow: inset 0 0 0 1px currentColor;
+  }
   .creator textarea {
     margin-top: 14px;
     color: var(--ink);

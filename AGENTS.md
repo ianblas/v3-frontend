@@ -13,12 +13,34 @@ In the frontend checkout work inside Street Lab. Leave the original repositories
 
 ## Make your first mod
 
-1. Open **Mods → Create** and describe the behavior, including when it happens, who it affects and what changes afterward. Choose **Lightning strike** to fill in an example or **Try Lightning Strike** to review the bundled mod.
-2. Copy the prompt into a coding agent with the frontend open. Chat users can request complete files and review them locally. The default command `npm run mods:new -- my-effect` generates a TypeScript layer. Add `tool` for an explorer window. Work in `extensions/<id>/` and keep any existing extension intact.
-3. Use Node 22+, run `npm ci` once and `npm run dev` in the frontend. Run the sibling processor for live data. In **Mods → Discover**, enable the mod and verify its behavior. Test disabling it and changing streets. Run `npm test` and `npm run build` before sharing.
-4. Submit the extension folder, credits, a preview and actual test results for review. Reviewed code is bundled with the frontend and has the app's permissions. Browser storage holds preferences and installation records. Never evaluate code from pasted text or remote catalogs. Safe mode at `/mods?mods=off` skips activation without deleting installations.
+The public [frontend](https://github.com/txstreet/v3-frontend) contains the renderer, [SDK](https://raw.githubusercontent.com/txstreet/v3-frontend/main/src/mods/sdk.ts), [working extension](https://github.com/txstreet/v3-frontend/tree/main/extensions/lightning) and tests. The [mods repository](https://github.com/txstreet/v3-mods) is a portable catalog. Use the frontend to build full extensions.
+
+1. In **Mods → Create → Street effect**, describe the outcome and choose a chat or copy the prompt. No checkout is needed for this path.
+2. Paste the final code block or a response with that block last. Click **Review effect** and **Confirm & enable**. Try **Load Lightning Vanish** to see a complete example. Invalid replies have a repair prompt.
+3. Open the street. Check **Installed** to edit, disable, remove or export. The app stores the validated instructions on this device. Use `/mods?mods=off` for safe mode.
 
 ## Give this to your AI agent
+
+For a pasteable street animation, return one final fenced block like this one. Do not include setup commands, arbitrary JavaScript or imports. If the idea requires a full extension, explain which hook is needed instead.
+
+```js
+street("lightning-vanish", "Lightning Vanish", 5, "transaction", fx => {
+  fx.bolt("#85eaff", 0.24);
+  fx.ring("#b5faff", 0.7, 38);
+  fx.burst("#ffcc60", 0.7, 14);
+  fx.hide(4);
+});
+```
+
+The [parser](https://github.com/txstreet/v3-frontend/blob/main/src/mods/effects.mjs) reads literal calls. The [renderer](https://github.com/txstreet/v3-frontend/blob/main/src/mods/effectLayer.ts) chooses one visible object across both streets at the interval, retrying when empty. Use a unique lowercase id, display name, interval of 1–3600 seconds, target (`transaction`, `block`, `shop`, `signal` or `scenery`) and an `fx` callback. Drawings are anchored to the impact position. The scene handles cleanup and reduced motion.
+
+- `fx.bolt(color, seconds)`, `fx.ring(color, seconds, radius)` and `fx.burst(color, seconds, count)` draw lightning, an expanding circle and sparks. Use "#RRGGBB", radius 1–160 and integer count 1–32.
+- `fx.dot(color, seconds, x1, y1, x2, y2, radius)` moves a dot. `fx.line(color, seconds, x1, y1, x2, y2, width)` traces a segment. Offsets range from −400 to 400 pixels relative to the target, width and dot radius from 0.5 to 24.
+- `fx.hide(seconds)` temporarily hides only a transaction sprite. Calls start together unless `fx.at(seconds)` sets an absolute start offset for following calls (0–10). Durations are 0.05–10 seconds. Finish within the interval. Limit each block to 8192 characters, 24 effects and 64 sparks total. No variables, loops or arbitrary functions.
+
+### Full extensions
+
+Select **Full extension** for custom data, UI, rendering or game logic. In v3-frontend with Node 22+, run `npm ci`, then `npm run mods:new -- my-effect` for a layer or add `tool` for a window. Review code before putting it in the watched tree. Use `npm run dev` and enable the mod under Discover. Run the sibling [processor](https://github.com/txstreet/v3-processor) for live data. Test disable, switching and compatibility. Run `npm test` and `npm run build`. Submit the extension folder with credits, preview and actual checks. Never evaluate raw pasted JavaScript or TypeScript in the page.
 
 > Build my idea as a working TypeScript extension using defineMod. Read the code contract and compatibility sections here, src/mods/sdk.ts and the closest example. Implement every action, timer and visual consequence. For a timed strike, select a visible target at the deadline, draw the impact, temporarily hide that sprite, then restore it. A permanent accessory does not satisfy that request. Preserve ledger data. If you cannot access the checkout, return complete files with paths and test instructions. Report what you could verify.
 
@@ -41,7 +63,8 @@ Accept **one mod** or **one object with only `mods`**, an array of up to 32 mods
 | `version` | Three dot-separated numeric parts, each 1–5 digits. Increment for every release. |
 | `name`, `author`, `description` | Required nonblank text. Maximum lengths 50, 50 and 240 respectively. |
 | `website` | Optional public HTTPS project link. |
-| `visual`, `network`, `provider` | At least one. They can coexist. Raw scripts, HTML, hooks and service declarations cannot be installed through JSON. |
+| `effect` | One street block as a string with matching id and name. Use this capability alone. Export from Installed to build a catalog. |
+| `visual`, `network`, `provider` | Without an effect, use at least one. They can coexist. Raw scripts, HTML, hooks and service declarations cannot be installed through JSON. |
 
 ### Visual behavior
 
@@ -60,7 +83,7 @@ Use public HTTPS base URLs without credentials, query or fragment. HTTP is for l
 
 ## Code contract
 
-The frontend discovers `extensions/<id>/index.ts` at build time. Default export `defineMod({ manifest, hooks })`. Use the same metadata and matching folder id. A code mod may omit all three JSON capabilities when supplying hooks or services. Trusted modules load eagerly with full app permissions even when disabled. Keep module scope inert. Review all imported code before copying into the watched tree. A bad import can require rebuilding. Host declarations disclose external origins and do not sandbox code.
+The frontend discovers `extensions/<id>/index.ts` at build time. Default export `defineMod({ manifest, hooks })`. Use the same metadata and matching folder id. A code mod may omit all catalog capabilities when supplying hooks or services. Trusted modules load eagerly with full app permissions even when disabled. Keep module scope inert. Review all imported code before copying into the watched tree. A bad import can require rebuilding. Host declarations disclose external origins and do not sandbox code.
 
 Use `src/mods/sdk.ts` for exact types. For a working example, inspect `examples/builder-lab/index.ts` for ranking, or `extensions/destruction/scene.ts` for a pointer-driven layer. New extensions start disabled.
 
@@ -309,7 +332,7 @@ You can share your own catalog without a review. For inclusion in the official c
 
 Use Node 22 or newer in the standalone repository. `node check.mjs` validates the catalog and order. To import a submitted JSON file run `node check.mjs ./submission.json --dry-run`, then repeat without --dry-run. For a catalog, pass the id after the filename. Add --feature to move a mod to the top. Replacing an existing entry requires a higher version and --update. Check the diff and submit it for review. These commands never publish.
 
-The packaged repository includes the reviewed source for Destruction Mode. The Builder Lab ranking example stays in examples/ until copied to extensions/. Copy a reviewed folder into a Street Lab checkout to build it. The SDK files here document the contract, and depend on the full frontend for compilation. Use a separate pull request per extension. The JSON catalog is independently usable by any compatible frontend.
+The packaged repository includes the reviewed source for Lightning Strike and Destruction Mode. The Builder Lab ranking example stays in examples/ until copied to extensions/. Copy a reviewed folder into a Street Lab checkout to build it. The SDK files here document the contract, and depend on the full frontend for compilation. Use a separate pull request per extension. The JSON catalog is independently usable by any compatible frontend.
 
 ### From a fork to a featured mod
 
