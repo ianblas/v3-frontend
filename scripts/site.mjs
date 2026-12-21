@@ -69,7 +69,6 @@ export function render(template, path) {
         }
       : null
   const head = `
-    ${path === '/' ? '<link rel="preload" as="image" href="/site/boulevard.webp" fetchpriority="high">' : ''}
     <title>${title}</title>
     <meta name="description" content="${desc}">
     <meta name="robots" content="${meta.index ? 'index,follow,max-image-preview:large' : 'noindex,follow'}">

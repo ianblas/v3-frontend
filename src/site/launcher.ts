@@ -118,7 +118,12 @@ if (canvas) {
   void import('./drive')
     .then(({ mountDrive }) => mountDrive(canvas))
     .catch(() => {
-      /* Keep the static street and working launcher. */
+      // Only paint the poster if the live scene failed to start.
+      if (!canvas.hidden) return
+      const fallback = new Image()
+      fallback.alt = ''
+      fallback.src = '/site/boulevard.webp'
+      canvas.replaceWith(fallback)
     })
 }
 export {}

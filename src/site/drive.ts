@@ -258,7 +258,6 @@ export function mountDrive(canvas: HTMLCanvasElement) {
   }
   resize()
   canvas.hidden = false
-  host.querySelector('img')!.hidden = true
   reduced.onchange = () => {
     scene.draw(elapsed, !reduced.matches && !saveData)
     sync()

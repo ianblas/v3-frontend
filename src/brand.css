@@ -3,15 +3,15 @@
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
-  padding-bottom: 9px;
+  width: max-content;
   text-decoration: none;
 }
 .tx-brand::after {
   content: 'v3 Beta';
   position: absolute;
-  bottom: -2px;
+  top: 86%;
   right: 0;
-  padding: 2px 6px;
+  padding: 1px 5px;
   background: #0a7368;
   color: #fff;
   border-radius: 5px;

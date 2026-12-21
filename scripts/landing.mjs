@@ -44,7 +44,7 @@ const intro = `<section class="hero" aria-labelledby="headline">
     <svg viewBox="0 0 220 60"><path d="M0 57Q8 39 43 41C58 7 108 9 120 34Q162 15 177 46Q210 42 220 57Z"/></svg>
   </div>
   <div class="scene" aria-hidden="true">
-    <img src="/site/boulevard.webp" width="1585" height="880" fetchpriority="high" alt="">
+    <noscript><img src="/site/boulevard.webp" width="1585" height="880" alt=""></noscript>
     <canvas hidden></canvas>
   </div>
   <div class="pitch">
