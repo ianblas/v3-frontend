@@ -83,7 +83,13 @@ test('mod starters generate usable files and refuse collisions and invalid paths
 
 import { validateNeeds, changes } from '../src/mods/services.mjs'
 import { conflicts } from '../src/mods/manifest.mjs'
-import { codePrompt, assistants, launchURL } from '../src/mods/prompts.mjs'
+import {
+  browserInstructions,
+  codePrompt,
+  repairPrompt,
+  assistants,
+  launchURL,
+} from '../src/mods/prompts.mjs'
 import { fracture, kick, ricochet, launch } from '../extensions/destruction/physics.mjs'
 
 test('resource ownership and the renderer handshake are symmetric and code only', () => {
@@ -125,31 +131,27 @@ test('switching one feed reports transitive impact, resumption and optional fall
   assert.equal(changes([engine], [engine, policy]).warnings.length, 2)
   assert.equal(changes([engine, policy], [engine, policy]).warnings.length, 0)
 })
-test('one TypeScript prompt delegates implementation choices and supports remixes', () => {
+test('the site, guide, repair flow and assistant buttons use the same portable prompt', () => {
   const guide = creatorGuide()
-  assert.doesNotMatch(guide, /street effect implementation|fx\.path|Paste the final code block/i)
+  assert.ok(guide.includes(browserInstructions))
   assert.ok(guide.includes('export type SceneFrame'))
-  const prompt = codePrompt('Paint & play #1 🔥', 'destruction', 'https://demo.example')
-  assert.match(prompt, /extensions\/destruction\//)
-  assert.match(prompt, /TypeScript/)
-  assert.match(prompt, /Infer the required hooks/)
-  assert.match(prompt, /one fenced TypeScript block/)
-  const idea = 'Let me track my wallet from both open chains'
-  const fresh = codePrompt(idea, '', 'https://demo.example')
-  assert.ok(fresh.includes(idea))
-  assert.doesNotMatch(codePrompt(idea, '', 'http://127.0.0.1:5180'), /127\.0\.0\.1/)
-  assert.match(fresh, /hooks.layer/)
-  assert.match(guide, /Browser installation/)
-  assert.match(fresh, /v3-frontend/)
-  assert.match(fresh, /src\/mods\/sdk.ts/)
-  assert.match(fresh, /defineMod/)
-  assert.doesNotMatch(fresh, /Remix|fx\.|street\(|Paste the reply/i)
-  for (const assistant of assistants.filter((a) => a.query))
-    assert.equal(new URL(launchURL(assistant, fresh)).searchParams.get('q'), fresh)
-  assert.ok(prompt.includes('https://demo.example/AGENTS.md'))
+  const idea = 'Paint & play #1 🔥'
+  const remix = codePrompt(idea, 'destruction')
+  assert.match(remix, /extensions\/destruction\//)
+  const fresh = codePrompt(idea, '')
+  assert.ok(fresh.endsWith(idea))
+  assert.doesNotMatch(fresh, /https?:|Remix|fx\.path/)
+  assert.match(fresh, /export default defineMod/)
+  assert.match(fresh, /one fenced TypeScript block/)
+  assert.match(fresh, /retired/)
+  const repair = repairPrompt('example error')
+  assert.match(repair, /example error/)
+  for (const prompt of [fresh, remix, repair]) assert.ok(prompt.startsWith(browserInstructions))
   for (const assistant of assistants) {
-    const link = new URL(launchURL(assistant, prompt))
-    assert.equal(link.searchParams.get('q'), assistant.name === 'Gemini' ? null : prompt)
+    for (const prompt of [fresh, remix]) {
+      const link = new URL(launchURL(assistant, prompt))
+      assert.equal(link.searchParams.get('q'), assistant.name === 'Gemini' ? null : prompt)
+    }
     assert.equal(launchURL(assistant, 'a'.repeat(2500)), assistant.url)
   }
 })

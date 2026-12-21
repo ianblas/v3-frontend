@@ -1,11 +1,14 @@
 import type { Graphics } from 'pixi.js'
 import type { SceneFrame, Extension } from '../sdk'
 import type { Mod } from '../types'
-import { extractSource } from './contract.mjs'
+import { prepareReply } from './reply.mjs'
 
 const worker = () => new Worker(new URL('./worker.mjs', import.meta.url), { type: 'module' })
-export function inspectReply(text: string, signal: AbortSignal): Promise<Mod> {
-  const source = extractSource(text)
+export function inspectReply(
+  text: string,
+  signal: AbortSignal,
+): Promise<{ mod: Mod; converted: boolean }> {
+  const { source, converted } = prepareReply(text)
   const w = worker()
   return new Promise((resolve, reject) => {
     const timeout = setTimeout(() => finish('The extension did not load in time.'), 15000)
@@ -16,7 +19,7 @@ export function inspectReply(text: string, signal: AbortSignal): Promise<Mod> {
       clearTimeout(timeout)
       signal.removeEventListener('abort', stop)
       w.terminate()
-      if (mod) resolve(mod)
+      if (mod) resolve({ mod, converted })
       else reject(Error(error || 'Unable to load this module.'))
     }
     signal.addEventListener('abort', stop, { once: true })

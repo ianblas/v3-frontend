@@ -1,21 +1,5 @@
 import { validate } from '../manifest.mjs'
 
-export function extractSource(reply) {
-  if (typeof reply !== 'string' || reply.length > 262144)
-    throw Error('Paste a reply up to 262,144 characters.')
-  const blocks = [...reply.matchAll(/^[ \t]*```[^\n]*\n([\s\S]*?)^[ \t]*```[ \t]*\r?$/gm)]
-  const candidates = (blocks.length ? blocks.map((m) => m[1]) : [reply]).filter(
-    (x) => /export\s+default\b/.test(x) && /\bdefineMod\b/.test(x),
-  )
-  if (candidates.length !== 1)
-    throw Error(
-      'Paste one complete TypeScript module with export default defineMod(...). Ask the agent for a single index.ts file.',
-    )
-  const source = candidates[0].trim()
-  if (source.length > 98304) throw Error('Keep the TypeScript file at or below 98,304 characters.')
-  return source
-}
-
 // Only local pasted entries can carry source. Remote catalogs never reach this path.
 export function browserMod(source, { manifest, settings = {} }) {
   if (typeof source !== 'string' || !source.length || source.length > 98304)

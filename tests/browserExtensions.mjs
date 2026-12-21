@@ -1,10 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { checkedFrame, extractSource, restoreBrowserMod } from '../src/mods/browser/contract.mjs'
+import { checkedFrame, restoreBrowserMod } from '../src/mods/browser/contract.mjs'
+import { prepareReply } from '../src/mods/browser/reply.mjs'
 import { createVM, previewVM } from '../src/mods/browser/vm.mjs'
 import { restore } from '../src/mods/library.mjs'
 import { parseCatalog } from '../src/mods/manifest.mjs'
 
+import { browserInstructions } from '../src/mods/prompts.mjs'
+const extractSource = (text) => prepareReply(text).source
 const source = `import {defineMod, type SceneFrame} from '../../src/mods/sdk'
 let count:number = 0
 export default defineMod({
@@ -112,4 +115,102 @@ test('only bounded drawing primitives can be applied to the street', () => {
   }
   assert.throws(() => checkedFrame({ hide: ['a'.repeat(161)], layers: [] }))
   assert.throws(() => checkedFrame({ hide: [], layers: [Array(1025).fill(['closePath'])] }))
+})
+
+test('the actual template in the agent prompt passes browser review', async () => {
+  const { source, converted } = prepareReply(browserInstructions)
+  assert.equal(converted, false)
+  const vm = await createVM(source)
+  try {
+    await previewVM(vm)
+  } finally {
+    vm.dispose()
+  }
+})
+const old = `street("dots", "Dots", 3, "transaction", (fx) => {
+  // Visual only
+  fx.hide(1);
+  fx.path("#123456", 1, 3, -40, 12, 2, 7);
+  fx.ring("#112233", .3, 14)
+  fx.dot("#456789", 1, 0, 0, 4, 5, 2);
+  fx.burst("#345678", 1, 2)
+  fx.at(.2)
+  fx.line("#123456", 1, 4, 2, 5, 6, 2);
+});`
+test('an older reply converts once to reviewable TypeScript with the original timing across panes', async () => {
+  const migrated = prepareReply(old)
+  assert.equal(migrated.converted, true)
+  assert.doesNotMatch(migrated.source, /street\(|fx\./)
+  assert.match(migrated.source, /export default defineMod/)
+  assert.deepEqual(
+    prepareReply('Old answer\n' + fence + 'javascript\n' + old + '\n' + fence),
+    migrated,
+  )
+  assert.deepEqual(prepareReply('Old answer\n' + old), migrated)
+  assert.equal(prepareReply(migrated.source).converted, false)
+  const vm = await createVM(migrated.source)
+  try {
+    assert.equal(vm.mod.id, 'dots')
+    assert.deepEqual(restoreBrowserMod(vm.mod), vm.mod)
+    let reads = 0
+    async function tick(time, motion = true) {
+      const results = []
+      for (const id of [1, 2]) {
+        results.push(
+          await vm.send(
+            {
+              op: 'frame',
+              id,
+              prefs: {},
+              frame: {
+                time,
+                chain: id === 1 ? 'eth' : 'btc',
+                motion,
+                offset: 0,
+                origin: 0,
+                scale: 1,
+                height: 300,
+                canvas: { clientWidth: 600 },
+              },
+            },
+            async () => {
+              reads++
+              return JSON.stringify([
+                { key: 'tx:test', kind: 'transaction', x: 110, y: 90, width: 20 },
+              ])
+            },
+          ),
+        )
+      }
+      return {
+        hide: results.flatMap((r) => r.hide),
+        ops: results.flatMap((r) => r.layers[0] ?? []).map((row) => row[0]),
+      }
+    }
+    await tick(0)
+    assert.deepEqual((await tick(2.99)).hide, [])
+    assert.equal(reads, 0)
+    const first = await tick(3)
+    assert.deepEqual(first.hide, ['test'])
+    assert.equal(reads, 1)
+    assert.ok(first.ops.includes('moveTo'))
+    assert.equal(first.ops.filter((op) => op === 'circle').length, 4)
+    assert.equal((await tick(3.25)).ops.filter((op) => op === 'lineTo').length, 2)
+    assert.deepEqual((await tick(4)).hide, [])
+    assert.deepEqual(await tick(6, false), { hide: ['test'], ops: ['circle', 'stroke'] })
+  } finally {
+    vm.dispose()
+  }
+})
+test('reject ambiguous or executable old replies before compilation', () => {
+  for (const text of [
+    old + '\nextra()',
+    old + '\n' + old,
+    old.replace('fx.hide(1)', 'fx.hide(1+2)'),
+    old.replace('fx.hide(1)', 'window.alert(1)'),
+    old.replace('fx.at(.2)', 'fx.at(500)'),
+    old.replace('fx.hide(1)', 'fx.hide(42)'),
+  ]) {
+    assert.throws(() => prepareReply(text))
+  }
 })

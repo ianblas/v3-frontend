@@ -10,13 +10,11 @@ The bundled registry and catalog are release snapshots from v3-registry and v3-m
 
 ## Mods
 
-Open [Mods → Create](https://txstreet-beta.pages.dev/mods?tab=create) and describe the experience you want. Give the generated prompt to your coding agent. The agent chooses the hooks and settings for one TypeScript extension.
+Open [Mods → Create](https://txstreet-beta.pages.dev/mods?tab=create), describe your idea and give the prompt to your agent. The prompt includes the [working TypeScript template](AGENTS.md#give-this-to-your-ai-agent). The agent can use it without repository access.
 
-Paste the whole response in **Agent reply**. For a self-contained scene layer, **Review extension** runs sample frames in an isolated interpreter. Check the source and choose **Confirm & enable**. Manage saved extensions under **Installed**. Other hooks, external imports and custom interfaces require a reviewed frontend build.
+Paste the reply into **Agent reply**, choose **Review extension**, then **Confirm & enable**. The browser runs a single `defineMod` module with `hooks.layer` in an isolated interpreter. Older literal replies convert to TypeScript at review. New replies should always use TypeScript. Manage saved extensions under **Installed** or use `?mods=off` for safe mode.
 
-Read the [creator guide](AGENTS.md) for the SDK and compatibility requirements. Review changes before starting the app. Run `npm run dev` and enable the extension under **Mods → Discover**. Share the extension folder, credits and tests in the [mods repository](https://github.com/txstreet/v3-mods).
-
-Try Destruction Mode from the library. It starts disabled and leaves real transactions intact. Browser preferences, repository addresses and installed records stay under txstreet.mods.v1. Code comes from the reviewed build. Existing JSON presets and catalog URLs still work. Use ?mods=off for safe mode.
+The [browser contract](AGENTS.md#browser-installation) is revision 2. The manifest stays at `api: 1`. Other hooks, external imports and custom interfaces require a reviewed frontend build. **Add repo** is for data catalogs only.
 
 ### Release workflow
 
@@ -27,7 +25,7 @@ npm run mods:promote -- public/creator/first-mod.json orbit-buddy --dry-run
 npm run mods:promote -- public/creator/first-mod.json orbit-buddy --feature
 ```
 
-Pack creates a new standalone directory for a separate official repository. A public repository is optional for local use. The frontend bundles the reviewed catalog in mods/txstreet.json. Promotion prepares a diff, retains authorship and never publishes. Use --update for a reviewed version bump. TypeScript mods are reviewed as code and live in extensions/. Use mods:adopt to preview an extension directory before copying it into the trusted build. Featured code and JSON lists are controlled separately. Serve the generated mods.html on /mods. Use the app fallback for custom routes.
+Pack creates a new standalone directory for a separate official repository. A public repository is optional for local use. The frontend bundles the reviewed catalog in mods/txstreet.json. Promotion prepares a diff, retains authorship and never publishes. Use --update for a reviewed version bump. Bundled TypeScript extensions live in extensions/. Pasted layers stay in local browser storage. Use mods:adopt to preview an extension directory before copying it into the trusted build. Featured code and JSON lists are controlled separately. Serve the generated mods.html on /mods. Use the app fallback for custom routes.
 
 ## Browse the explorer
 
