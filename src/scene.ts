@@ -24,7 +24,7 @@ import { district, boulevardBus, drawTrace } from './boulevard'
 import { streetMarker, type Spotlight } from './spotlight'
 import { boulevardView, previewScroll, marqueeClock } from './boulevardData.mjs'
 import { walkingSheet } from './boulevardPeople'
-import { venues } from './venues.mjs'
+import { venues, projectAddress } from './venues.mjs'
 import { marketLayout, overMarket, projects } from './market.mjs'
 import type { Shop } from './storefront'
 import { identity, footsteps } from './crowd.mjs'
@@ -633,7 +633,10 @@ function streetLayer(
           const index = live.seats.assignments.get(row.id)
           if (index == null) continue
           const pinned =
-            following.has(row.id) || following.has(row.from ?? '') || following.has(row.to ?? '')
+            following.has(row.id) ||
+            following.has(row.from ?? '') ||
+            following.has(row.to ?? '') ||
+            (following.size > 0 && following.has(projectAddress(row.to)))
           if (houseSeats && shops.slot(row) === house) {
             houseSeats.add(row.id)
             matchingBuses.add(index)

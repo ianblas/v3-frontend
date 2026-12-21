@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { projectInfo, projectAddress } from './venues.mjs'
   import ProjectLogo from './ProjectLogo.svelte'
   import { registry } from './contracts'
   import type { Block } from './live'
@@ -22,7 +23,14 @@
   const counts = $derived(directCounts((pool ?? head)?.rows ?? []))
   const all = $derived(
     Object.entries($registry)
-      .map(([id, c]) => ({ id, ...c, follow: following.includes(id), count: counts.get(id) ?? 0 }))
+      .filter(([id]) => projectAddress(id) === id)
+      .map(([id, c]) => ({
+        id,
+        ...c,
+        name: projectInfo(id)?.name ?? c.name,
+        follow: following.includes(id),
+        count: counts.get(id) ?? 0,
+      }))
       .sort(
         (a, b) =>
           Number(b.follow) - Number(a.follow) || b.count - a.count || a.name.localeCompare(b.name),
@@ -32,7 +40,17 @@
     all.filter(
       (c) =>
         (category === 'All' || projectType(c) === category) &&
-        [c.id, c.name, c.house, c.category, projectType(c), c.source]
+        [
+          c.id,
+          c.name,
+          c.house,
+          c.category,
+          projectType(c),
+          c.source,
+          projectInfo(c.id)
+            ?.contracts.map((m: { name: string; address: string }) => m.name + ' ' + m.address)
+            .join(' '),
+        ]
           .join(' ')
           .toLowerCase()
           .includes(query.trim().toLowerCase()),
@@ -67,7 +85,7 @@
   </p>
   <div class="surfaceSheet">
     <div class="totals">
-      <b>{found.length} addresses</b><b>{pool ? 'Pending' : 'Latest block'}</b>
+      <b>{found.length} projects</b><b>{pool ? 'Pending' : 'Latest block'}</b>
     </div>
     {#each found.slice(0, limit) as c (c.id)}
       <button class="edgeRow" onclick={() => inspect(c.id)} title={c.id}>
@@ -78,7 +96,9 @@
         </b>
       </button>
     {:else}<p>No matching addresses in this registry.</p>{/each}
-    {#if found.length > limit}<button class="edgeRow" onclick={() => (limit += 80)}>Show more</button>{/if}
+    {#if found.length > limit}<button class="edgeRow" onclick={() => (limit += 80)}>
+        Show more
+      </button>{/if}
   </div>
 </div>
 

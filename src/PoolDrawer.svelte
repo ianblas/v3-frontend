@@ -1,5 +1,6 @@
 <script lang="ts">
   import BusInterior from './BusInterior.svelte'
+  import { projectInfo } from './venues.mjs'
   import { describe, registry } from './contracts'
   import { busStats, tipAt, compareBus } from './insights.mjs'
   import { unit, type Transaction } from './live'
@@ -99,7 +100,7 @@
     const counts = new Map<string, number>()
     if (eth)
       for (const t of details) {
-        const name = describe(t, $registry)
+        const name = projectInfo(t.to)?.name ?? describe(t, $registry)
         counts.set(name, (counts.get(name) ?? 0) + 1)
       }
     return [...counts].sort((a, b) => b[1] - a[1]).slice(0, 4)
@@ -116,7 +117,7 @@
             const r = data.get(key)
             const title = r && eth ? describe(r, $registry) : ''
             return (
-              (!filter || title === filter) &&
+              (!filter || (projectInfo(r?.to)?.name ?? title) === filter) &&
               (!reason || r?.waitReason === reason) &&
               (!missingOnly || !comparison || comparison.missing.has(key)) &&
               (!q || [key, title, r?.from, r?.to].some((x) => x?.toLowerCase().includes(q)))
@@ -394,7 +395,10 @@
       {/each}
       {#if backlog > 0}<p>Outside projected blocks <b>{backlog.toLocaleString()} tx</b></p>{/if}
       {#if eth && pool.rows.length > 0}
-        <div class="meta">The street hides very low fee caps, stale entries and long nonce gaps. This list and block forecasts include the full inventory.</div>
+        <div class="meta">
+          The street hides very low fee caps, stale entries and long nonce gaps. This list and block
+          forecasts include the full inventory.
+        </div>
       {/if}
       {#if eth && pool.waiting && pool.nextBaseFee != null && (reasons.some((key) => pool.waiting?.[key]) || reason)}
         <div class="meta">

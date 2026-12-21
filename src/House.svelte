@@ -1,5 +1,6 @@
 <script lang="ts">
   import { explorer } from './explorerPreference.mjs'
+  import { projectInfo, projectAddress, uniqueCalls } from './venues.mjs'
   import ShareButton from './ShareButton.svelte'
   import ProjectLogo from './ProjectLogo.svelte'
   import { registry, describe } from './contracts'
@@ -30,10 +31,18 @@
       source: 'Address',
     },
   )
-  const waiting = $derived(pool?.rows.filter((t) => t.to?.toLowerCase() === address) ?? [])
+  const project = $derived(projectInfo(address))
+  const grouped = $derived(project?.contracts.length > 1)
+  const waiting = $derived(
+    Array.from(uniqueCalls(pool?.rows ?? [])).filter(
+      (t) => projectAddress(t.to) === projectAddress(address),
+    ),
+  )
   const included = $derived(
     history.flatMap((block) =>
-      block.rows.filter((t) => t.to?.toLowerCase() === address).map((tx) => ({ block, tx })),
+      Array.from(uniqueCalls(block.rows))
+        .filter((t) => projectAddress(t.to) === projectAddress(address))
+        .map((tx) => ({ block, tx })),
     ),
   )
   let limit = $state(30)
@@ -47,12 +56,35 @@
       <ProjectLogo {address} size={44} />
       <div>
         <small>Ethereum · {contract.category} · {contract.source}</small>
-        <h3>{contract.name}</h3>
+        <h3>{project?.name ?? contract.name}</h3>
       </div>
     </div>
-    <a href={$explorer('eth', 'address', address)} target="_blank" rel="noreferrer">{address} ↗</a>
+    {#if project}
+      <p>{project.note}</p>
+      {#if project.site}<a href={project.site} target="_blank" rel="noopener noreferrer">
+          {new URL(project.site).hostname} ↗
+        </a>{/if}
+    {/if}
+    {#if grouped}
+      <details>
+        <summary>{project.contracts.length} Ethereum contracts</summary>
+        {#each project.contracts as member}
+          <div class="member">
+            <b>{member.name}</b>
+            <a href={$explorer('eth', 'address', member.address)} target="_blank" rel="noreferrer">
+              {member.address} ↗
+            </a>
+            <ShareButton chain="eth" id={member.address} kind="address" />
+          </div>
+        {/each}
+      </details>
+    {:else}
+      <a href={$explorer('eth', 'address', address)} target="_blank" rel="noreferrer">
+        {address} ↗
+      </a>
+    {/if}
     <div class="actions">
-      <ShareButton chain="eth" id={address} kind="address" />
+      {#if !grouped}<ShareButton chain="eth" id={address} kind="address" />{/if}
       <button aria-pressed={follow} onclick={toggle}>{follow ? '★ Following' : '☆ Follow'}</button>
     </div>
   </div>
@@ -92,7 +124,7 @@
         <button class="row edgeRow" onclick={() => pending(tx.id)}>
           <span>{describe(tx, $registry)}<small>{short(tx.id)}</small></span>{rate(tx.fee)} gwei
         </button>
-      {:else}<p>No pending calls to {contract.name} right now.</p>{/each}
+      {:else}<p>No pending calls to {project?.name ?? contract.name} right now.</p>{/each}
     {:else}<p>Pending data unavailable. Check confirmed activity.</p>{/if}
     {#if limit < (showRecent ? included.length : waiting.length)}<button
         onclick={() => (limit += 50)}
@@ -103,6 +135,14 @@
 </div>
 
 <style>
+  summary {
+    cursor: pointer;
+    padding: 10px 0;
+  }
+  .member {
+    padding: 10px 0;
+    border-top: 1px solid var(--rule);
+  }
   .house {
     padding: 12px;
     height: 100%;

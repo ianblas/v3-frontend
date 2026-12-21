@@ -39,6 +39,13 @@
       </div>
     </div>
     <p>{venue.note}</p>
+    {#if 'site' in venue && typeof venue.site === 'string'}<a
+        href={venue.site}
+        rel="noopener noreferrer"
+        target="_blank"
+      >
+        Litecoin Space ↗
+      </a>{/if}
   </div>
   {#if chain === 'ltc'}
     <div class="surfaceSheet">
@@ -73,7 +80,10 @@
           Activity uses pending transactions with known details. Each match has one category, with
           inscriptions first, then OP_RETURN, then Taproot.
         </p>
-        {#each waiting.slice(0, limit) as tx}<button class="row edgeRow" onclick={() => pending(tx.id)}>
+        {#each waiting.slice(0, limit) as tx}<button
+            class="row edgeRow"
+            onclick={() => pending(tx.id)}
+          >
             {short(tx.id)} <b>{rate(tx.fee)} {unit(chain)}</b>
           </button>
         {:else}<p>

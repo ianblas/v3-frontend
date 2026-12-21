@@ -143,3 +143,39 @@ test('market lots vary slightly without moving on redraw or shifting the paving'
     }
   }
 })
+
+import curated from '../relay/contracts.json' with { type: 'json' }
+import { projectInfo, projectAddress, doorway } from '../src/venues.mjs'
+import { directCounts } from '../src/market.mjs'
+test('reviewed Ethereum destinations share one door, activity count and pin across confirmations', () => {
+  const members = Object.keys(curated).filter((id) => curated[id].house === 'uniswap')
+  assert.equal(members.length, 6)
+  const rows = members.map((to, i) => ({ id: String(i), to: to.toUpperCase() }))
+  const pool = { rows, ids: rows.map((r) => r.id) }
+  const shops = projects(curated, pool, null, [members[3]])
+  assert.equal(shops.filter((s) => s.id === 'uniswap').length, 1)
+  const slot = marketIndex('eth', shops)
+  for (const row of rows) {
+    assert.equal(slot(row), 0)
+    assert.equal(doorway('eth', row), doorway('eth', rows[0]))
+    assert.equal(projectAddress(row.to), shops[0].address)
+  }
+  assert.equal(directCounts(rows).get(shops[0].address), 6)
+  assert.equal(storefronts('eth', pool, null, shops, slot)[0].count, 6)
+  assert.equal(storefronts('eth', null, { rows }, shops, slot)[0].count, 6)
+  assert.equal(projectInfo('0x' + 'f'.repeat(40)), undefined)
+  assert.equal(slot({}), -1)
+})
+
+test('replayed calls do not inflate panes and replacement snapshots retire the previous hash', () => {
+  const to = '0x68b3465833fb72a70ecdf485e0e4c7bd8665fc45'
+  const old = { id: 'old', to }
+  const next = { id: 'next', to }
+  for (const rows of [[old, old], [next]]) {
+    const pool = { rows, ids: [rows[0].id] }
+    const shops = projects(curated, pool, null, [])
+    const slot = marketIndex('eth', shops)
+    assert.equal(directCounts(rows).get(projectAddress(to)), 1)
+    assert.equal(storefronts('eth', pool, null, shops, slot)[slot(old)].count, 1)
+  }
+})

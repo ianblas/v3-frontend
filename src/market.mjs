@@ -1,6 +1,6 @@
 import { marketEdge } from './streetLayout.mjs'
 import { logoFor } from './projectLogos.mjs'
-import { addresses, venues, doorway } from './venues.mjs'
+import { addresses, venues, doorway, projectAddress, uniqueCalls } from './venues.mjs'
 import { identity } from './crowd.mjs'
 
 export const capacity = 18
@@ -60,8 +60,8 @@ const palette = [
 ]
 export function directCounts(rows) {
   const counts = new Map()
-  for (const r of rows) {
-    const to = r.to?.toLowerCase()
+  for (const r of uniqueCalls(rows)) {
+    const to = projectAddress(r.to)
     if (to) counts.set(to, (counts.get(to) ?? 0) + 1)
   }
   return counts
@@ -81,10 +81,11 @@ export function projects(registry, pool, head, watch, previous = []) {
   const pending = directCounts(pool?.rows ?? [])
   const recent = directCounts(head?.rows ?? [])
   const keep = new Set(previous.map((v) => v.address))
-  const priority = new Set(watch)
+  const priority = new Set(watch.map(projectAddress))
   const active = Object.keys(registry).filter(
     (id) =>
       /^0x[0-9a-f]{40}$/.test(id) &&
+      id === projectAddress(id) &&
       typeof registry[id]?.name === 'string' &&
       (registry[id].house || recent.has(id) || pending.has(id) || priority.has(id) || keep.has(id)),
   )
@@ -128,5 +129,6 @@ export function marketIndex(chain, shops) {
   const slots = new Map(
     shops.map((s, i) => [s.address ?? addresses[venues.eth.findIndex((v) => v.id === s.id)], i]),
   )
-  return (row) => (chain === 'eth' ? (slots.get(row.to?.toLowerCase()) ?? -1) : doorway(chain, row))
+  return (row) =>
+    chain === 'eth' ? (slots.get(projectAddress(row.to)) ?? -1) : doorway(chain, row)
 }

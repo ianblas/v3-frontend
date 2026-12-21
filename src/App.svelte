@@ -46,7 +46,7 @@
   import { dockLayout, followKey } from './taskbar.mjs'
   import Following from './Following.svelte'
   import ActivityHouse from './ActivityHouse.svelte'
-  import { venues } from './venues.mjs'
+  import { venues, projectAddress, projectInfo } from './venues.mjs'
   import Directory from './Directory.svelte'
   import House from './House.svelte'
   import {
@@ -407,7 +407,8 @@
     if (v.house === 'directory') return 'Ethereum projects'
     if (v.house)
       return (
-        ($registry[v.house]?.name ??
+        (projectInfo(v.house)?.name ??
+          $registry[v.house]?.name ??
           venues[v.chain].find((item) => item.id === v.house)?.name ??
           v.house) + ' activity'
       )
@@ -556,7 +557,14 @@
             ? id.slice(6)
             : Object.keys($registry).find((a) => $registry[a].house === id.slice(6))
           : venues[chain].find((v) => v.id === id.slice(6))?.id
-      if (address) display({ chain, block, house: address, tab: '', initial: '' })
+      if (address)
+        display({
+          chain,
+          block,
+          house: chain === 'eth' ? projectAddress(address) : address,
+          tab: '',
+          initial: '',
+        })
       return
     }
     display({ chain, block, house: '', tab, initial: id })
@@ -807,9 +815,7 @@
 
   let error = $state('')
   const active = $derived.by(() => {
-    const on = $running.flatMap((m) =>
-      m.hooks.decoration ? [m.hooks.decoration(m.prefs)] : [],
-    )
+    const on = $running.flatMap((m) => (m.hooks.decoration ? [m.hooks.decoration(m.prefs)] : []))
     return Object.fromEntries(
       [...chains, ...Object.keys(coins)].map((c) => [c, compileFeatures(c as Chain, on)]),
     )

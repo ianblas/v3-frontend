@@ -1,5 +1,5 @@
 import { laneEdge } from './streetLayout.mjs'
-import { venues, doorway } from './venues.mjs'
+import { venues, doorway, uniqueCalls } from './venues.mjs'
 
 // Preserve the same street coordinates for doors, the crowd, bus seats and
 // boarders in both views. The new camera shows the stop closer to the top.
@@ -27,7 +27,7 @@ export function storefronts(
   const rows = lastBlock ? head.rows : (pool?.rows ?? [])
   const available = lastBlock || (!!pool && (chain !== 'btc' || rows.length > 0))
   const counts = shops.map(() => 0)
-  for (const r of rows) {
+  for (const r of chain === 'eth' ? uniqueCalls(rows) : rows) {
     const i = slot(r)
     if (i >= 0) counts[i]++
   }
