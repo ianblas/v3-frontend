@@ -9,7 +9,7 @@ import { exchangeLayer } from './exchangeLayer'
 import { laneLink } from './laneLink'
 import { morphSheet } from './morphSheet'
 import { walkingDiameter } from './tileMorph.mjs'
-import { pendingMapEnabled } from './cabinMap.mjs'
+import { cabinView, pendingMapEnabled } from './cabinMap.mjs'
 import { confirmedMap } from './cabinTiles'
 import { streetSignal } from './streetSignal'
 import { pavement } from './streetPaint.mjs'
@@ -416,8 +416,15 @@ function streetLayer(
   let theme: Controls['options']['theme'] = 'Default'
   let oldW = 0,
     oldH = 0
+  let lastStreet: Traffic | undefined
+  let interiors: Traffic | undefined
   function update(controls: Controls) {
-    const { time, features, focus, watch, highlights, options, live } = controls
+    const { time, features, focus, watch, highlights, options } = controls
+    if (lastStreet !== controls.live) {
+      lastStreet = controls.live
+      interiors = chain === 'eth' && lastStreet ? cabinView(lastStreet) : lastStreet
+    }
+    const live = interiors
     const preview = controls.spotlight
     const target = preview?.chain === chain ? preview.id : ''
     if (lastPreview !== preview) {
@@ -654,7 +661,7 @@ function streetLayer(
       houseSeats = houseFilter ? new Set() : undefined
       if (live && (watch.length || highlights || houseSeats)) {
         const following = new Set(watch)
-        for (const row of live.pool.rows) {
+        for (const row of live.seats.rows.values()) {
           const index = live.seats.assignments.get(row.id)
           if (index == null) continue
           const pinned =
@@ -681,7 +688,7 @@ function streetLayer(
     vehicles.clear()
     let doorY: number | undefined
     stream.update(
-      live,
+      controls.live,
       time,
       H + top,
       watch,

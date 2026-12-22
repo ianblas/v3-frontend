@@ -186,9 +186,11 @@ export function tileLayer(
     words.fill(0)
     const stride = bitmap.width
     for (const c of cells.values()) {
-      if (boarders.has(c.id)) continue
+      // Reserve the map area while the walker owns the portrait and hit
+      // target. A newly populated block may have its whole roster in transit.
+      const boarding = boarders.has(c.id)
       const dim = !!group && !group.has(c.id) && !marks?.has(c.id)
-      const color = ink(c.color, dim)
+      const color = ink(c.color, boarding || dim)
       const x = (40 + c.x) * 3,
         y = (c.y - 38) * 3
       const gap = Math.min(2, c.diameter * 0.39)
@@ -197,6 +199,7 @@ export function tileLayer(
       const right = Math.max(left + 1, Math.round(x + (c.w * 3 - gap) / 2))
       const end = Math.max(top + 1, Math.round(y + (c.h * 3 - gap) / 2))
       for (let j = top; j < end; j++) words.fill(color, j * stride + left, j * stride + right)
+      if (boarding) continue
       const d = portraitSize(c.w, c.h)
       if (d)
         drawPassenger(

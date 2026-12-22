@@ -58,7 +58,7 @@
     windowId,
   } from './navigation.mjs'
   import { type Block, type Transaction, fetchBlock, short } from './live'
-  import type { seating } from './seating.mjs'
+  import { ethStreetCount, type seating } from './seating.mjs'
 
   import { loadFollows, toggleFollow } from './follows'
   import { startup } from './site/boarding'
@@ -1241,6 +1241,7 @@
       }}
       processorHistory={c !== 'eth' || (source?.id === 'publicnode' && !source.relay)}
       backlog={streets[c]?.backlog}
+      streetCount={c === 'eth' && streets.eth ? ethStreetCount(streets.eth) : undefined}
       {marketSupported}
       estimated={streets[c]?.seats.estimated}
       feed={pools[c]?.sourceName ?? blockNames[c]}

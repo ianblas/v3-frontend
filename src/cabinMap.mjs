@@ -70,3 +70,47 @@ export function tileFlight(tile, progress, exiting) {
     color: tile.color,
   }
 }
+
+// The street budget limits animated walkers. A visible cabin is a single
+// bitmap and can show the full projected block, including filtered bids.
+// Keep these extra seats out of queue, exchange and boarding calculations.
+/** @param {import('./traffic').Traffic} live */
+export function cabinView(live) {
+  const { buses, projections, inventory, seats } = live
+  if (buses === projections) return live
+  const missing = new Set()
+  const full = buses.map((slot, index) => {
+    const block = projections[index]
+    if (
+      !slot.ids ||
+      slot.ids.length === slot.count ||
+      !block?.ids ||
+      block.ids.length !== slot.count ||
+      block.base !== slot.base
+    )
+      return slot
+    // Custom inventory services can supply their own order or membership.
+    let cursor = 0
+    for (const id of block.ids) if (id === slot.ids[cursor]) cursor++
+    if (cursor !== slot.ids.length) return slot
+    for (const id of block.ids) if (!seats.rows.has(id)) missing.add(id)
+    return block
+  })
+  if (!missing.size) return live
+  const rows = new Map(seats.rows)
+  for (const row of inventory.rows) if (missing.has(row.id)) rows.set(row.id, row)
+  const assignments = new Map(seats.assignments)
+  const ranks = new Map(seats.ranks)
+  for (const [index, block] of full.entries()) {
+    if (block === buses[index] || !block.ids) continue
+    if (block.ids.some((id) => !rows.has(id))) {
+      full[index] = buses[index]
+      continue
+    }
+    for (const [rank, id] of block.ids.entries()) {
+      assignments.set(id, index)
+      ranks.set(id, rank)
+    }
+  }
+  return { ...live, buses: full, seats: { ...seats, rows, assignments, ranks } }
+}

@@ -187,6 +187,7 @@ export function traffic(chain: Chain) {
       for (const [id, m] of changing) if (!motion || time >= m.finish) changing.delete(id)
       refreshMembers()
     }
+    if (!motion && trips.length) setTrips([])
     if (time >= nextFinish) setTrips(trips.filter((t) => t.finish > time))
     if (current === next && !changed) return
     if (!next) {
@@ -262,7 +263,7 @@ export function traffic(chain: Chain) {
       const previous = new Map(people.map((p) => [p.rider.id, p]))
       const included = new Set(next.block.rows.map((t) => t.id))
       const { assignments, waiting: unassigned, estimated, outside } = next.seats
-      if (current !== next)
+      if (motion && current !== next)
         setTrips(
           incoming(current, next, trips, previous, time, height, chain, POOL, originFor, changing),
         )

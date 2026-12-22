@@ -35,6 +35,7 @@
     recent,
     explore,
     backlog,
+    streetCount,
     marketSupported,
     processorHistory = true,
     estimated,
@@ -53,6 +54,7 @@
     recent: Block[]
     explore: (b: Block) => void
     backlog?: number
+    streetCount?: number
     processorHistory?: boolean
     marketSupported: boolean
     estimated?: boolean
@@ -409,7 +411,11 @@
         class={{ reading: true, inventory: item.id === 'pending', meter: item.id === 'load' }}
         title={item.id === 'pending'
           ? pool
-            ? feed +
+            ? (streetCount == null
+                ? ''
+                : streetCount.toLocaleString() + ' on street · ' +
+                  pool.ids.length.toLocaleString() + ' in pool · ') +
+              feed +
               ' · ' +
               (pool.reconnecting ? 'Reconnecting' : pool.stream ? 'Live' : 'Snapshot') +
               ' · ' +

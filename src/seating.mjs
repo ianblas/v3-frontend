@@ -232,22 +232,37 @@ export function riderAt(spots, x, y, opaque) {
 // Take a prefix of the actual packing order (including nonce dependencies), then
 // fill spare sidewalk places by effective tip. Never slice a relay delta.
 export const streetCapacity = 3000
-// Three maximally falling base fees. Compare the cap, never the priority tip.
+
+// Include static cabin tiles beyond the walker budget, without counting
+// the animated subset twice.
+export function ethStreetCount({ pool, buses }) {
+  let total = pool.ids.length
+  for (const b of buses) if (b.ids) total += b.count - b.ids.length
+  return total
+}
+
+// Six maximally falling base fees. Compare the cap, never the priority tip.
 // Only the display is pruned. Keep the original block counts and loads.
 function streetCandidates(pool, base, pins) {
-  const floor = base * (7 / 8) ** 3
+  const floor = base * (7 / 8) ** 6
   const blocked = new Map()
   const hidden = new Set()
   const pinned = (r) => pins.has(r.id) || pins.has(r.from) || pins.has(r.to)
   const now = pool.at / 1000
+  // The combined feed expires unrefreshed evidence at each successful
+  // snapshot. A retained row can be much older than its latest observation.
+  // Trust that sweep only while the five-minute baseline is current.
+  const baselineAge = pool.at - pool.snapshotAt
+  const swept = pool.source === 'publicnode' && baselineAge >= 0 && baselineAge < 360000
   for (const r of pool.rows) {
     const cap = r.cap ?? r.fee
     const age = r.seen > 0 ? now - r.seen : 0
-    if (cap < floor || (cap < base && age >= 300) || age >= 86400 || r.waitReason === 'limit') {
+    const staleBid = cap < base && age >= 900 && !(swept && r.accountNonce != null)
+    if (cap < floor || staleBid || age >= 86400 || r.waitReason === 'limit') {
       if (!pinned(r)) hidden.add(r.id)
-      if (r.from && r.nonce != null) {
+      if (r.from) {
         const key = r.from.toLowerCase()
-        blocked.set(key, Math.min(blocked.get(key) ?? Infinity, r.nonce))
+        blocked.set(key, Math.min(blocked.get(key) ?? Infinity, r.nonce ?? 0))
       }
     }
   }
@@ -265,7 +280,7 @@ function streetCandidates(pool, base, pins) {
 function streetQueue(pool, selected, hidden, pinned) {
   const waiting = []
   const blocked = []
-  const distance = (row) => row.nonce - row.accountNonce
+  const distance = (row) => (row.nonce ?? 0) - row.accountNonce
   for (const row of pool.rows) {
     if (selected.has(row.id) || hidden.has(row.id)) continue
     if (pinned(row)) {
