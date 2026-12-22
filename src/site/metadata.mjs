@@ -5,13 +5,19 @@ const preview = import.meta.env?.VITE_BETA_ORIGIN ?? globalThis.process?.env?.VI
 export const origin = preview || 'https://txstreet.com'
 if (preview && (new URL(origin).origin !== origin || !origin.startsWith('https://')))
   throw new Error('Expected an HTTPS origin for the beta site')
-export const networks = { btc: 'Bitcoin', eth: 'Ethereum', ltc: 'Litecoin', xmr: 'Monero' }
+export const networks = {
+  btc: 'Bitcoin',
+  eth: 'Ethereum',
+  ltc: 'Litecoin',
+  bch: 'Bitcoin Cash',
+  xmr: 'Monero',
+}
 export const defaultStreet = '/v/eth-btc'
 export const pages = {
   '/': {
     title: 'Live Bitcoin & Ethereum Transaction Visualizer | TxStreet',
     description:
-      'Watch Bitcoin and Ethereum transactions live, side by side. Compare mempools, check fees and follow a transaction into a block. Litecoin and Monero are available too.',
+      'Watch Bitcoin and Ethereum transactions live, side by side. Compare mempools, check fees and follow a transaction into a block. Also supports Litecoin, Bitcoin Cash and Monero.',
   },
   '/mods': {
     title: 'TxStreet Mods | Customize the Blockchain Visualizer',
@@ -21,7 +27,7 @@ export const pages = {
   '/explorer': {
     title: 'Blockchain Explorer | Bitcoin, Ethereum and Litecoin | TxStreet',
     description:
-      'Search transactions, blocks and addresses across Bitcoin, Ethereum and Litecoin. Inspect live mempools, fees, block history and network charts.',
+      'Explore transactions and blocks across Bitcoin, Ethereum, Litecoin, Bitcoin Cash and Monero. Inspect live mempools, fees, block history and network charts.',
   },
   '/versions': {
     title: 'Other Versions of TxStreet | Community Visualizers',

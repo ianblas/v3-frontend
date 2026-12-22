@@ -4,7 +4,7 @@ export type Decoration = {
   tint?: number
   scale?: number
 }
-export type Chain = 'eth' | 'btc' | 'ltc'
+export type Chain = 'eth' | 'btc' | 'ltc' | 'bch'
 export type Rollup = 'arb' | 'base'
 export type Street = Chain | Rollup
 export function isRollup(chain: Street): chain is Rollup {

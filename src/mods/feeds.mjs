@@ -19,6 +19,8 @@ export function additionalSources(mods) {
 }
 export function poolRequest(chain, source, cursor) {
   const query = new URLSearchParams({ since: String(cursor || 0) })
+  if (chain !== 'eth' && source?.id === 'txcity' && !source.relay)
+    return relayBase + '/city/' + chain + '?' + query
   if (source) query.set('source', source.wire ?? source.id)
   return (source?.relay ?? relayBase) + '/pool/' + chain + '?' + query
 }

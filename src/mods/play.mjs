@@ -1,6 +1,6 @@
 import { collisions } from './manifest.mjs'
 
-const streets = /^\/v\/(?:eth|btc|ltc)(?:-(?:eth|btc|ltc))?\/?$/
+const streets = /^\/v\/(?:eth|btc|ltc|bch)(?:-(?:eth|btc|ltc|bch))?\/?$/
 
 export function playPath(id, path) {
   const street = streets.test(path) ? path : '/v/eth-btc'

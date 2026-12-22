@@ -16,6 +16,7 @@
     eth: new SvelteMap<string, Block>(),
     btc: new SvelteMap<string, Block>(),
     ltc: new SvelteMap<string, Block>(),
+    bch: new SvelteMap<string, Block>(),
   }
 </script>
 

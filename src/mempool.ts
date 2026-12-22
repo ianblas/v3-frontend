@@ -94,7 +94,8 @@ export function observePool(
     return next
   }
   const socket =
-    chain === 'btc' || (chain === 'eth' && source?.id === 'publicnode' && !source.relay)
+    (chain === 'btc' && !source) ||
+    (chain === 'eth' && source?.id === 'publicnode' && !source.relay)
       ? poolSocket(chain, stop.signal)
       : undefined
   let seed = snapshotPath(location.origin, relayBase, chain, source)
@@ -165,7 +166,10 @@ export function observePool(
         poll,
         fast && previous
           ? 400
-          : Math.max(source?.pollMs ?? (chain === 'ltc' ? 15500 : 1100), previous ? 0 : 4500),
+          : Math.max(
+              source?.pollMs ?? (chain === 'bch' ? 10500 : chain === 'ltc' ? 15500 : 1100),
+              previous ? 0 : 4500,
+            ),
       )
   }
   poll()
@@ -180,6 +184,7 @@ export function observePool(
 }
 export function forecast(c: Chain, p: Pool, b: Block, max?: number) {
   if (c === 'eth') return gasBuses(p.rows, b, max, p.policy)
-  if (c === 'btc') return bitcoinForecast(p, max)
+  if (c === 'btc' || c === 'bch' || (c === 'ltc' && p.source === 'txcity'))
+    return bitcoinForecast(p, max)
   return bitcoinBuses(p.blocks, max)
 }

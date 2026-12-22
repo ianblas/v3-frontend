@@ -62,3 +62,16 @@ export function moneroStream(signal: AbortSignal) {
     }
   }
 }
+
+export const cityMonero: Running = {
+  ...monero,
+  manifest: {
+    ...monero.manifest,
+    network: { ...monero.manifest.network!, relay: relayBase + '/city/xmr', pollMs: 10500 },
+  },
+  hooks: {
+    async fetchStreet(network, signal) {
+      return monero.hooks.fetchStreet!(network, signal, monero.prefs)
+    },
+  },
+}

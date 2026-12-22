@@ -128,7 +128,9 @@
         ? 'Median rate in next block'
         : chain === 'eth'
           ? 'Gas price'
-          : 'Fast fee'}
+          : chain === 'bch'
+            ? 'Median pending fee rate'
+            : 'Fast fee'}
     >
       {#if isRollup(chain) && block}
         #{block.height.toLocaleString('en-US')}

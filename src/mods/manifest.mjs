@@ -48,7 +48,7 @@ export function validate(m) {
     check(
       typeof n.symbol === 'string' &&
         /^[a-z][a-z0-9]{1,9}$/.test(n.symbol) &&
-        !['btc', 'eth', 'ltc', 'xmr', 'arb', 'base', 'arbi', 'arbitrum'].includes(n.symbol),
+        !['btc', 'eth', 'ltc', 'bch', 'xmr', 'arb', 'base', 'arbi', 'arbitrum'].includes(n.symbol),
       'Choose a new lowercase network symbol (2–10 characters).',
     )
     check(plain(n.name, 40) && color(n.color), 'Provide network name and #RRGGBB color.')

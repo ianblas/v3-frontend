@@ -76,12 +76,16 @@
     if (confirmed && r.id === ids[0]) return 'Coinbase transaction'
     return (
       venues[chain][doorway(chain, r)]?.name ??
-      (chain === 'ltc' ? 'Litecoin transaction' : 'Bitcoin transaction')
+      (chain === 'ltc'
+        ? 'Litecoin transaction'
+        : chain === 'bch'
+          ? 'Bitcoin Cash transaction'
+          : 'Bitcoin transaction')
     )
   }
   const size = (c: Cell) =>
     c.size.toLocaleString('en-US') +
-    (network ? ' ' + (network.sizeUnit ?? 'units') : eth ? ' gas' : ' vB')
+    (network ? ' ' + (network.sizeUnit ?? 'units') : eth ? ' gas' : chain === 'bch' ? ' B' : ' vB')
   function point(cell?: Cell) {
     current = cell
     trace(cell?.id ?? '')

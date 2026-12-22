@@ -3,6 +3,15 @@ import { clamp } from './model.mjs'
 // All dimensions are street coordinates. Bus art extends from -8 to +291
 // including its shadow. One pitch leaves 35 px between adjacent bodies.
 export const PITCH = 334
+// Reserve maximum pitch even when the three-section train is lightly loaded.
+// Only the carriages extend, so the entrance and following stops stay fixed.
+export const extension = (chain, load = 1) =>
+  chain === 'bch' ? 540 + Math.round(120 * smooth(load)) : 0
+
+// Keep at least one readable map. The side ruler, not the map, measures bytes.
+export function occupiedExtra(extra, load) {
+  return extra > 0 ? Math.max(0, Math.round((206 + extra) * clamp(load)) - 206) : 0
+}
 export const STOP = 121
 // The pointer may be stationary while the underlying vehicle changes.
 export function overBus(mouseY, top, trim = 0) {
@@ -12,14 +21,14 @@ export const smooth = (t) => {
   t = clamp(t)
   return t * t * (3 - 2 * t)
 }
-export function fleet(age) {
+export function fleet(age, extra = 0) {
   // Close doors first. The entire convoy follows the lead bus's displacement.
   // The derivative of advance with respect to travel never exceeds one.
   const travel = 3 * clamp((age - 0.38) / 2.05) ** 3
   const advance = 1 - (1 - travel / 3) ** 3
   return {
     leaving: STOP - travel * PITCH,
-    front: STOP + (1 - advance) * PITCH,
+    front: STOP + (1 - advance) * (PITCH + extra),
     departing: travel < 1.25,
     brakes: travel === 0 || advance > 0.72,
     doors: smooth((advance - 0.96) / 0.04),
@@ -99,13 +108,16 @@ export function tailTransitions() {
   }
 }
 // Entry distance stays in world units when viewport size or style changes.
-export function vehicleY(front, index, progress) {
-  return front + index * PITCH + (1 - progress) * PITCH * 2.5
+export function vehicleY(front, index, progress, pitch = PITCH) {
+  return front + index * pitch + (1 - progress) * pitch * 2.5
 }
 
 // Shorten only the cabin once the last walker is inside. Keep both
 // doorways and the cab clear even for a block with no transactions.
-export function confirmedTrim(block, age = Infinity) {
+export function confirmedTrim(block, age = Infinity, extra = 0) {
   if (!(block.limit > 0) || !Number.isFinite(block.used)) return 0
-  return Math.round(96 * (1 - clamp(block.used / block.limit)) * smooth((age - 0.14) / 0.42))
+  return (
+    Math.round((extra + 96 * (1 - clamp(block.used / block.limit))) * smooth((age - 0.14) / 0.42)) -
+    extra
+  )
 }

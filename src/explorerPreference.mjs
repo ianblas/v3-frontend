@@ -5,6 +5,7 @@ const key = 'txstreet.explorer'
 const hosts = {
   xmr: 'xmrchain.net',
   eth: 'etherscan.io',
+  bch: 'bchexplorer.cash',
   btc: 'mempool.space',
   ltc: 'litecoinspace.org',
 }

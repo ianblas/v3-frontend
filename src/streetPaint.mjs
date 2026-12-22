@@ -2,6 +2,7 @@
 // The rail and underside shades are specific to the v3 cardboard artwork.
 export const coinColor = {
   eth: '#508de6',
+  bch: '#0ac18e',
   btc: '#f7931a',
   ltc: '#337fee',
   xmr: '#ff7626',
@@ -10,6 +11,7 @@ export const coinColor = {
 }
 export const busPaint = {
   eth: [0x6e9adc, 0xbcd6ff, 0x395f99],
+  bch: [0x13af83, 0x8af2c8, 0x12684e],
   btc: [0xf2a445, 0xffd28a, 0xab611d],
   ltc: [0x5f9bd4, 0xafe1ff, 0x305f87],
   arb: [0x238bd7, 0xc3eaff, 0x17476d],

@@ -32,7 +32,9 @@ export function receivePool(previous, packet, chain, source) {
     (packet.base && packet.at <= packet.base)
   )
     throw Error('Invalid cursor')
-  if (chain === 'btc' && packet.detailed != null) {
+  if (chain === 'bch' && packet.detailed !== packet.total)
+    throw Error('Incomplete Bitcoin Cash snapshot')
+  if ((chain === 'btc' || chain === 'bch' || chain === 'ltc') && packet.detailed != null) {
     if (
       !Number.isSafeInteger(packet.detailed) ||
       packet.detailed < 0 ||
@@ -49,7 +51,7 @@ export function receivePool(previous, packet, chain, source) {
         row.fee < 0 ||
         !Number.isFinite(row.vsize) ||
         row.vsize <= 0 ||
-        row.vsize > 1e6 ||
+        row.vsize > (chain === 'bch' ? 32e6 : 1e6) ||
         row.height != null ||
         row.blockHash != null ||
         (row.parents != null && (!Array.isArray(row.parents) || !row.parents.every(validID)))

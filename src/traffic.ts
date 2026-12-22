@@ -15,7 +15,15 @@ import {
 } from './seating.mjs'
 import { POOL, route } from './motion.mjs'
 import { boardingPlan, cabinPose, confirmationEntrances } from './boarding.mjs'
-import { STOP, smooth, doorwayY, doorScale, boardFrom, PITCH } from './fleet.mjs'
+import {
+  STOP,
+  smooth,
+  doorwayY,
+  doorScale,
+  boardFrom,
+  PITCH as basePitch,
+  extension,
+} from './fleet.mjs'
 import {
   identity,
   doorLead,
@@ -67,6 +75,8 @@ type Walker = {
 // The two deterministic layouts are immutable across street switches.
 const layouts = new Map<number, ReturnType<typeof sidewalk>>()
 export function traffic(chain: Chain) {
+  const extra = extension(chain),
+    PITCH = basePitch + extra
   const seed = chain === 'eth' ? 257 : 647
   const stops = layouts.get(seed) ?? sidewalk(seed)
   layouts.set(seed, stops)
@@ -144,7 +154,10 @@ export function traffic(chain: Chain) {
     if (exit && time < exit.at) {
       const tile = origins.get(exit)
       if (tile)
-        return { index: exit.index, ...tileFlight(tile, (time - exit.start) / exit.duration, true) }
+        return {
+          index: exit.index,
+          ...tileFlight(tile, (time - exit.start) / exit.duration, true, exit.extra),
+        }
     }
     if (!trip || time < trip.start + trip.duration) return
     const tile = lookup(trip.index, trip.rider.id)
@@ -251,7 +264,7 @@ export function traffic(chain: Chain) {
       hold = Math.max(0, ...boarding.map(({ plan, delay }) => delay + plan.enter))
       refreshMembers()
     }
-    if (chain === 'btc' && motion && current !== next) {
+    if ((chain === 'btc' || chain === 'bch') && motion && current !== next) {
       const moves = projectionExits(current, next, trips, time, lookup, watch, changing)
       if (moves !== changing) {
         changing = moves

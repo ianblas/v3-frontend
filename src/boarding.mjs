@@ -56,7 +56,7 @@ export function confirmationEntrances(block, previousIds, watch, slots, originFo
 
 // Live and cached riders share their face, scale and final location.
 /** @param {any} [row] @param {number} [rank] */
-export function seat(seed, count, row = undefined, rank = undefined) {
+export function seat(seed, count, row = undefined, rank = undefined, extra = 0) {
   const spot = cabinSpot(seed % 100003)
   const size = Math.max(6, Math.min(31, Math.round(255 / Math.sqrt(Math.max(count, 1)))))
   const diameter = size * transactionScale(row)
@@ -76,12 +76,12 @@ export function seat(seed, count, row = undefined, rank = undefined) {
     bottom - inset,
     Math.max(top + inset, mix(top + inset, bottom - inset, along) + stagger),
   )
-  return { x, y, diameter }
+  return { x, y: confirmedY(y, -extra), diameter }
 }
 
 // Plan only the passengers actually crossing from the sidewalk, once per block.
 /** @param {any} [row] @param {number} [rank] @param {number} [base] */
-export function boardingPlan(start, seed, count, row, rank, base) {
+export function boardingPlan(start, seed, count, row, rank, base, extra = 0) {
   const speed = pace(row, base)
   const marketPath =
     start.walked != null && start.aisleY != null
@@ -90,7 +90,7 @@ export function boardingPlan(start, seed, count, row, rank, base) {
   const enter = marketPath
     ? marketPath.length / (170 + 160 * speed)
     : boardFrom(start.x, start.y, 0, seed, speed).duration
-  const end = seat(seed, count, row, rank)
+  const end = seat(seed, count, row, rank, extra)
   const aisle = (seed % 15) - 7
   const path = cubicPath(door, end, -18, door.y, aisle, mix(door.y, end.y, 0.84))
   const duration = 0.12 + path.length / (142 + 160 * speed)

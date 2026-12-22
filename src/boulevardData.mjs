@@ -37,6 +37,7 @@ export function storefronts(
       eth: 'pending',
       btc: pool?.detailed ? 'priced transactions' : 'projection 1',
       ltc: 'in pool',
+      bch: 'in pool',
     }[chain] ?? 'pending'
   if (lastBlock) unit = 'last block'
   else if (!pool) unit = 'No pool data'

@@ -9,7 +9,7 @@ export function explorerRoute(hash) {
       page: !height && ['stats', 'charts', 'mempool'].includes(view) ? view : 'overview',
       height: 0,
     }
-  if (id !== 'btc' && id !== 'ltc' && id !== 'eth')
+  if (id !== 'bch' && id !== 'btc' && id !== 'ltc' && id !== 'eth')
     return { chain: 'eth', page: 'overview', height: 0 }
   const chain = id
   if (

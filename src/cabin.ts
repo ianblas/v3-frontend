@@ -10,7 +10,7 @@ import { seat, cabinBounds, confirmedY } from './boarding.mjs'
 
 // Only the static part of the roster is rasterized. Street sprites own the
 // arriving passengers until the departing bus leaves the viewport.
-export function cabin(parent: Container, matrix: boolean, privacy = false) {
+export function cabin(parent: Container, matrix: boolean, privacy = false, extra = 0) {
   const inside = new Container()
   parent.addChild(inside)
   const floor = new Graphics()
@@ -28,7 +28,7 @@ export function cabin(parent: Container, matrix: boolean, privacy = false) {
   }
   const canvas = document.createElement('canvas')
   canvas.width = 80 * 3
-  canvas.height = 208 * 3
+  canvas.height = (208 + extra) * 3
   const ctx = canvas.getContext('2d')!
   const bitmap = ctx.createImageData(canvas.width, canvas.height)
   ctx.scale(3, 3)
@@ -112,7 +112,11 @@ export function cabin(parent: Container, matrix: boolean, privacy = false) {
       tiles.reset()
     }
     const same =
-      start === lastStart && count === lastCount && roster === lastRoster && rows === lastRows
+      (!extra || trim === paintedTrim || source?.confirmed || typeof roster[0] !== 'string') &&
+      start === lastStart &&
+      count === lastCount &&
+      roster === lastRoster &&
+      rows === lastRows
     const continuity = animate && start === lastStart && now - lastFrame < 180
     lastFrame = now
     const resized = trim !== paintedTrim
@@ -135,7 +139,7 @@ export function cabin(parent: Container, matrix: boolean, privacy = false) {
       layout = roster.map((entry, rank) => {
         const id = typeof entry === 'string' ? entry : entry.id
         const row = typeof entry === 'string' ? rows.get(id) : entry
-        const target = seat(identity(id), count, row, rank)
+        const target = seat(identity(id), count, row, rank, typeof entry === 'string' ? -trim : 0)
         const old = continuity ? previous.get(id) : undefined
         // Repeated snapshots must not restart an in-flight walk. A new
         // destination starts at the last painted position, even mid-stride.
@@ -188,7 +192,7 @@ export function cabin(parent: Container, matrix: boolean, privacy = false) {
     for (const spot of layout) {
       const hidden = boarders.has(spot.id)
       if (resized || (!same && trim)) {
-        spot.y = confirmedY(spot.target.y, trim)
+        spot.y = confirmedY(spot.target.y, typeof roster[0] === 'string' ? 0 : trim)
         place(spot)
       }
       if (spot.duration) {
@@ -248,7 +252,7 @@ export function cabin(parent: Container, matrix: boolean, privacy = false) {
           size,
         )
       }
-    if (trim) ctx.clearRect(0, bottom - top + 1 - trim, 80, trim + 1)
+    if (trim + extra > 0) ctx.clearRect(0, bottom - top + 1 - trim, 80, extra + trim + 1)
     texture.source.update()
     // Limit only animation repaints. Interaction and feed changes are immediate.
     if (moving) nextPaint = now + Math.min(80, Math.max(15, (performance.now() - began) * 8))

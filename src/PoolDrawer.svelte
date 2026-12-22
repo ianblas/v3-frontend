@@ -1,6 +1,6 @@
 <script lang="ts">
   import BusInterior from './BusInterior.svelte'
-  import { projectInfo } from './venues.mjs'
+  import { projectInfo, cashName } from './venues.mjs'
   import { describe, registry } from './contracts'
   import { busStats, tipAt, compareBus } from './insights.mjs'
   import { unit, type Transaction } from './live'
@@ -65,7 +65,9 @@
       ? (pool.sourceName ?? 'Ethereum relay')
       : chain === 'ltc'
         ? 'Litecoin Space'
-        : 'mempool.space',
+        : chain === 'bch'
+          ? 'Chaingraph'
+          : 'mempool.space',
   )
   const data = $derived(new Map(pool.rows.map((r) => [r.id, r])))
   const initialBuses = $derived(
@@ -99,9 +101,12 @@
   const top = $derived.by(() => {
     void $registry
     const counts = new Map<string, number>()
-    if (eth)
+    if (eth || chain === 'bch')
       for (const t of details) {
-        const name = projectInfo(t.to)?.name ?? describe(t, $registry)
+        const name =
+          chain === 'bch'
+            ? cashName(t.activity)
+            : (projectInfo(t.to)?.name ?? describe(t, $registry))
         counts.set(name, (counts.get(name) ?? 0) + 1)
       }
     return [...counts].sort((a, b) => b[1] - a[1]).slice(0, 4)
@@ -116,7 +121,8 @@
         ? roster
         : roster.filter((key) => {
             const r = data.get(key)
-            const title = r && eth ? describe(r, $registry) : ''
+            const title =
+              r && chain === 'bch' ? cashName(r.activity) : r && eth ? describe(r, $registry) : ''
             return (
               (!filter || (projectInfo(r?.to)?.name ?? title) === filter) &&
               (!reason || r?.waitReason === reason) &&
@@ -214,7 +220,10 @@
   {#if bus}
     <div class="headline">
       <strong>{bus.count.toLocaleString()} transactions</strong><b>
-        {(bus.load * 100).toFixed(1)}% full
+        {#if chain === 'bch'}{bus.load > 0 && bus.load < 0.0001
+            ? '<0.01'
+            : (bus.load * 100).toFixed(2)}% of 32 MB reference{:else}{(bus.load * 100).toFixed(1)}%
+          full{/if}
       </b>
     </div>
     <progress max="1" value={bus.load} aria-label="Estimated capacity"></progress>
@@ -286,7 +295,12 @@
           Estimated gas {Math.round(block.limit * bus.load).toLocaleString()} / {block.limit.toLocaleString()}
         </div>
       {:else}
-        <p>Estimated size <b>{Math.round(bus.load * 1e6).toLocaleString()} vB</b></p>
+        <p>
+          Estimated size <b>
+            {Math.round(bus.load * (chain === 'bch' ? 32e6 : 1e6)).toLocaleString()}
+            {chain === 'bch' ? 'B' : 'vB'}
+          </b>
+        </p>
         {#if 'median' in bus && bus.median != null}<p>
             Median fee <b>{rate(Number(bus.median))} {unit(chain)}</b>
           </p>{/if}
@@ -427,7 +441,11 @@
     <div class="tools">
       <input
         aria-label="Search transactions"
-        placeholder={eth ? 'ID, address or app' : 'Transaction ID'}
+        placeholder={eth
+          ? 'ID, address or app'
+          : chain === 'bch'
+            ? 'ID or activity'
+            : 'Transaction ID'}
         bind:value={query}
       />
       {#if eth || details.length}
@@ -469,6 +487,7 @@
         >
           <span>
             {watch.includes(key) ? '★ ' : ''}{row && eth ? describe(row, $registry) : short(key)}
+            {#if row && chain === 'bch'}<small>{cashName(row.activity)}</small>{/if}
             {#if row && eth}<small>
                 {short(key)}{#if row.estimatedGas}
                   · {row.estimatedGas.toLocaleString()} est. gas{/if}

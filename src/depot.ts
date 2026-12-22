@@ -78,7 +78,7 @@ function vehicle(
   skin?: Skin,
   network?: Network,
 ) {
-  const bus = boulevardBus(parent, chain, mirrored, theme, skin, network)
+  const bus = boulevardBus(parent, chain, mirrored, theme, skin, network,true)
   bus.body.pivot.set(0, 142)
   bus.brakes.visible = false
   const info = new Container()

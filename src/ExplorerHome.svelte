@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { cashName } from './venues.mjs'
   import { relayBase } from './relayBase.mjs'
   import { onMount, setContext, untrack } from 'svelte'
   import type { Chain } from './features'
@@ -24,15 +25,22 @@
   import DataTransactions from './DataTransactions.svelte'
   import PoolDrawer from './PoolDrawer.svelte'
 
-  const chains: Chain[] = ['eth', 'btc', 'ltc']
+  const chains: Chain[] = ['eth', 'btc', 'ltc', 'bch']
   const xmr = 'xmr' as Chain
-  const names = { eth: 'Ethereum', btc: 'Bitcoin', ltc: 'Litecoin', xmr: 'Monero' }
+  const names = {
+    eth: 'Ethereum',
+    btc: 'Bitcoin',
+    ltc: 'Litecoin',
+    bch: 'Bitcoin Cash',
+    xmr: 'Monero',
+  }
   let xmrFeed = $state.raw<StreetFeed>()
-  let recent = $state.raw<Record<Chain, Block[]>>({ eth: [], btc: [], ltc: [], [xmr]: [] })
+  let recent = $state.raw<Record<Chain, Block[]>>({ eth: [], btc: [], ltc: [], bch: [], [xmr]: [] })
   const status = $state({
     eth: 'Connecting…',
     btc: 'Connecting…',
     ltc: 'Connecting…',
+    bch: 'Connecting…',
     xmr: 'Select to load',
   })
   let route = $state(explorerRoute(location.hash))
@@ -89,6 +97,7 @@
     eth: loadFollows('eth'),
     btc: loadFollows('btc'),
     ltc: loadFollows('ltc'),
+    bch: loadFollows('bch'),
     xmr: loadFollows('xmr'),
   })
   let favorites = $state.raw(readWatch())
@@ -222,7 +231,7 @@
     {names}
     {favorites}
     blocks={recent}
-    pools={{ eth: null, btc: null, ltc: null, [chain]: pool }}
+    pools={{ eth: null, btc: null, ltc: null, bch: null, [chain]: pool }}
     source={pendingSource?.id}
   />
   <main class="dashboard">
@@ -310,7 +319,7 @@
             {chain}
             name={names[chain]}
             monero={chain === xmr ? xmrFeed : undefined}
-            processorHistory={chain !== xmr}
+            processorHistory={chain !== xmr && chain !== 'bch'}
             block={head}
             {pool}
             recent={recent[chain]}
@@ -386,12 +395,24 @@
               <small>{number(head.rows.length)} transactions</small>
             </a>
             <a href={blockHref(head) + '#stats'}>
-              <span>{chain === 'eth' ? 'Gas used' : 'Block weight'}</span>
+              <span>
+                {chain === 'eth'
+                  ? 'Gas used'
+                  : chain === 'bch'
+                    ? 'Bytes / 32 MB reference'
+                    : 'Block weight'}
+              </span>
               <strong>{usage}</strong><small>{number(head.used)} / {number(head.limit)}</small>
             </a>
             <a href={base + '/stats'}>
               <span>
-                {chain === 'eth' ? 'Gas price' : chain === xmr ? 'Next block median' : 'Fast fee'}
+                {chain === 'eth'
+                  ? 'Gas price'
+                  : chain === xmr
+                    ? 'Next block median'
+                    : chain === 'bch'
+                      ? 'Pending median'
+                      : 'Fast fee'}
               </span>
               <strong>{chain === xmr ? (xmrFeed?.rate ?? '—') : (feeReading ?? '—')}</strong><small>
                 {chain === xmr ? 'Estimated fee rate' : estimate || 'Transfer estimate unavailable'}
@@ -496,7 +517,9 @@
                             {:else if chain === 'eth'}{describe(tx, $registry)}
                             {:else if chain === xmr}Private transfer{:else}{!waiting && i === 0
                                 ? 'Coinbase'
-                                : tx.activity || 'Transfer'}{/if}
+                                : chain === 'bch'
+                                  ? cashName(tx.activity)
+                                  : tx.activity || 'Transfer'}{/if}
                           </td>
                           <td>
                             {!waiting && chain !== 'eth' && chain !== xmr && i === 0
@@ -631,7 +654,7 @@
     gap: 14px;
   }
   .networks {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     margin-top: 18px;
   }
   .network,

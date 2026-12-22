@@ -2,7 +2,7 @@ import { seat, BUS_X } from './boarding.mjs'
 import { tileFlight } from './cabinMap.mjs'
 import { identity, fromMarket, along } from './crowd.mjs'
 import { pace, transactionScale } from './encoding.mjs'
-import { PITCH, STOP, smooth, doorwayY } from './fleet.mjs'
+import { PITCH, extension, occupiedExtra, STOP, smooth, doorwayY } from './fleet.mjs'
 import { threshold, rearDoorY, curbX } from './streetLayout.mjs'
 import { approachPose } from './seating.mjs'
 import { clamp, mix } from './model.mjs'
@@ -45,11 +45,15 @@ export function projectionExits(before, after, trips, time, lookup, watch, activ
 
 function planMoves(before, after, trips, time, lookup, watch, confirmed, active = undefined) {
   const moves = new Map()
+  const pitch = PITCH + extension(before.pool.chain)
   const shift = confirmed ? 1 : 0
   const walking = new Map(trips.map((t) => [t.rider.id, t]))
   const pinned = new Set(watch)
   for (const [id, old] of before.seats.assignments) {
     const from = old - shift
+    const load = before.buses[old].load
+    const extra = extension(before.pool.chain, load)
+    const door = rearDoorY + extra
     // Own transfers as well as exits, including bursts over the walker cap.
     // Keep a move alive through overlapping deltas and fast re-entries.
     if (!shift && (active?.has(id) || after.seats.assignments.get(id) === old)) continue
@@ -63,23 +67,33 @@ function planMoves(before, after, trips, time, lookup, watch, confirmed, active 
     const seed = identity(id)
     // A walker who hasn't boarded can't walk back out of the bus.
     const outside = approaching
-      ? approachPose(trip, Math.max(time, trip.start), STOP + old * PITCH, true)
+      ? approachPose(trip, Math.max(time, trip.start), STOP + old * pitch, true)
       : undefined
     const tile = outside ? undefined : lookup?.(old, id)
-    const spot = tile ?? seat(seed, before.buses[old].count, rider, before.seats.ranks.get(id))
+    const spot =
+      tile ??
+      seat(
+        seed,
+        before.buses[old].count,
+        rider,
+        before.seats.ranks.get(id),
+        occupiedExtra(extra, load),
+      )
     const speed = pace(rider, before.buses[old].base)
     const start = time + (outside ? 0 : (seed % 361) / 1000)
     const exitAt = outside
       ? time
-      : start + 0.39 + 0.21 * (1 - speed) + Math.abs(spot.y - rearDoorY) / 820
+      : start + 0.39 + 0.21 * (1 - speed) + Math.abs(spot.y - door) / 820
     const x = outside?.x ?? threshold,
-      y = outside?.y ?? STOP + old * PITCH + rearDoorY
+      y = outside?.y ?? STOP + old * pitch + door
     const m = {
       id,
       rider,
       seed,
       from,
       shift,
+      extra,
+      pitch,
       to,
       rank,
       spot,
@@ -121,7 +135,7 @@ export function routeExchanges(moves, live, queue) {
     const to = m.rank == null ? live.seats.assignments.get(m.id) : -1
     const destination = to == null ? queue.get(m.id) : null
     if (!m.finish || m.to !== to) {
-      const endY = to == null ? (destination?.y ?? m.y + 46) : STOP + (to + m.shift) * PITCH + 64
+      const endY = to == null ? (destination?.y ?? m.y + 46) : STOP + (to + m.shift) * m.pitch + 64
       const distance = Math.hypot(
         m.x - (to == null ? (destination?.x ?? curbX - 80) : threshold),
         endY - m.y,
@@ -148,6 +162,7 @@ export function routeExchanges(moves, live, queue) {
         to === -1 ? block.rows.length : block.count,
         to === -1 ? block.rows[m.rank] : live.seats.rows.get(m.id),
         m.rank ?? live.seats.ranks.get(m.id),
+        to === -1 ? 0 : occupiedExtra(extension(live.pool.chain, block.load), block.load),
       )
     if (m.shift && !m.outside) hold = Math.max(hold, m.exitAt + 0.32)
     if (to === -1) hold = Math.max(hold, m.enter + 0.1)
@@ -155,8 +170,8 @@ export function routeExchanges(moves, live, queue) {
   return hold
 }
 
-function inside(spot, tile, top, t, exiting) {
-  const pose = tileFlight(spot, t, exiting)
+function inside(spot, tile, top, t, exiting, extra = 0) {
+  const pose = tileFlight(spot, t, exiting, extra)
   const diameter = tile ? 14 : mix(18, spot.diameter, pose.mix)
   return {
     ...pose,
@@ -169,9 +184,9 @@ function inside(spot, tile, top, t, exiting) {
 }
 export function exchangePose(m, time, front, lookup) {
   if (time >= m.finish) return
-  const origin = m.shift ? STOP + (m.from + 1) * PITCH : front(m.from)
+  const origin = m.shift ? STOP + (m.from + 1) * m.pitch : front(m.from)
   if (time < m.exitAt)
-    return inside(m.spot, m.tile, origin, (time - m.start) / (m.exitAt - m.start), true)
+    return inside(m.spot, m.tile, origin, (time - m.start) / (m.exitAt - m.start), true, m.extra)
   const assigned = m.to != null
   const top = assigned ? front(m.to) : 0
   if (assigned && time >= m.enter) {
@@ -182,7 +197,7 @@ export function exchangePose(m, time, front, lookup) {
   // intervening cabins. The last segment tracks the moving front door.
   const t = clamp((time - m.exitAt) / (m.enter - m.exitAt))
   const u = 1 - t
-  const y0 = m.outside ? m.y : origin + rearDoorY
+  const y0 = m.outside ? m.y : origin + rearDoorY + m.extra
   const x1 = assigned ? threshold : (m.destination?.x ?? curbX - 78)
   const y1 = assigned ? top + 64 : (m.destination?.y ?? m.y + 46)
   const bend = curbX - 45 - (m.seed % 48)

@@ -10,7 +10,7 @@
     pending,
     confirmed,
   }: {
-    chain: 'btc' | 'ltc'
+    chain: 'btc' | 'ltc' | 'bch'
     id: string
     pool: Pool | null
     history: Block[]
@@ -34,8 +34,8 @@
     <div class="identity">
       <span>{venue.icon}</span>
       <div>
-        <small>{chain.toUpperCase()} · {chain === 'btc' ? 'Activity' : 'Data source'}</small>
-        <h2>{chain === 'btc' ? venue.name : 'Litecoin Space'}</h2>
+        <small>{chain.toUpperCase()} · {chain !== 'ltc' ? 'Activity' : 'Data source'}</small>
+        <h2>{chain !== 'ltc' ? venue.name : 'Litecoin Space'}</h2>
       </div>
     </div>
     <p>{venue.note}</p>
@@ -44,7 +44,7 @@
         rel="noopener noreferrer"
         target="_blank"
       >
-        Litecoin Space ↗
+        {venue.name} ↗
       </a>{/if}
   </div>
   {#if chain === 'ltc'}
@@ -77,8 +77,11 @@
         {:else}<p>No matching transactions in recent blocks.</p>{/each}
       {:else}
         <p>
-          Activity uses pending transactions with known details. Each match has one category, with
-          inscriptions first, then OP_RETURN, then Taproot.
+          {#if chain === 'bch'}
+            Each transaction uses one doorway. The first recognized pool or contract spend takes
+            priority over token categories and data markers.
+          {:else}Activity uses pending transactions with known details. Each match has one category,
+            with inscriptions first, then OP_RETURN, then Taproot.{/if}
         </p>
         {#each waiting.slice(0, limit) as tx}<button
             class="row edgeRow"

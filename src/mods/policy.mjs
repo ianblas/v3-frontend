@@ -51,5 +51,10 @@ export function applyPolicy(pool, chain, blocks, ranking, estimator) {
   const policy = ranking
     ? { chain, rank: ranking.hooks.rank, prefs: ranking.prefs, name: ranking.manifest.name }
     : undefined
-  return { ...pool, rows, policy, plan: chain === 'btc' && policy ? undefined : pool.plan }
+  return {
+    ...pool,
+    rows,
+    policy,
+    plan: (chain === 'btc' || chain === 'bch') && policy ? undefined : pool.plan,
+  }
 }

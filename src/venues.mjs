@@ -29,6 +29,116 @@ export const venues = {
       note: 'Transactions flagged for a data output.',
     },
   ],
+  bch: [
+    {
+      id: 'cauldron',
+      name: 'Cauldron',
+      color: 0x6441a5,
+      icon: '⚗',
+      aliases: ['Cauldron DEX', 'Cauldron Swap', 'Riften Labs'],
+      site: 'https://app.cauldron.quest/',
+      note: 'Automated exchange for CashTokens and BCH. Matches spends of a Cauldron pool contract, including swaps and withdrawals.',
+    },
+    {
+      id: 'paryon',
+      name: 'ParyonUSD',
+      color: 0x276f92,
+      icon: 'P',
+      aliases: ['PUSD'],
+      site: 'https://paryonusd.com/',
+      note: 'Inputs or outputs in the ParyonUSD token category, including protocol NFTs. A match alone does not identify a loan or swap.',
+    },
+    {
+      id: 'guanaco',
+      name: 'Guanaco',
+      color: 0xb55539,
+      icon: 'G',
+      aliases: ['Guanaco DEX', 'Guanaco Swap'],
+      site: 'https://www.guanaco.fi/',
+      note: 'CashToken exchange with variable pool fee tiers. Matches recognized Guanaco v1 pool spends.',
+    },
+    {
+      id: 'anyhedge',
+      name: 'AnyHedge',
+      color: 0x176957,
+      icon: '↕',
+      aliases: ['BCH Bull', 'BCHBull', 'General Protocols'],
+      site: 'https://anyhedge.com/',
+      note: 'BCH-settled price contracts used by BCH Bull and other apps. Matches AnyHedge v0.12 redemptions. The initiating app is unknown.',
+    },
+    {
+      id: 'moria',
+      name: 'Moria',
+      color: 0x975d29,
+      icon: 'M',
+      aliases: [
+        'MUSD',
+        'Moria USDv1',
+        'Moria USD',
+        'sMUSD',
+        'MITHRIL',
+        'Moria Loan',
+        'Moria Flask',
+      ],
+      site: 'https://moria.money/',
+      note: 'Moria v2 stablecoins, staked MUSD, Mithril, loan and interest-rate NFTs, and rate oracle activity. Legacy MUSD v1 is marked retired in transaction details.',
+    },
+    {
+      id: 'delphi',
+      name: 'Delphi',
+      color: 0x315e96,
+      icon: '◉',
+      aliases: ['Delphi oracle', 'Delphi v2'],
+      site: 'https://docs.moria.money/technical/deployment/',
+      note: 'BCH/USD price oracle. Matches the Delphi v2 category when no more specific application or asset is identified.',
+    },
+    {
+      id: 'cashfusion',
+      name: 'CashFusion',
+      color: 0x4c6ba8,
+      icon: '⇄',
+      site: 'https://cashfusion.org/',
+      note: 'Transactions carrying the CashFusion privacy protocol marker. No attempt is made to associate inputs with outputs.',
+    },
+    {
+      id: 'memo',
+      name: 'Memo',
+      color: 0xb56d34,
+      icon: '✎',
+      site: 'https://memo.cash/',
+      note: 'Recognized Memo social protocol markers for posts, replies, likes and profile activity. Messages are not displayed.',
+    },
+    {
+      id: 'slp',
+      name: 'SLP',
+      color: 0x874996,
+      icon: 'S',
+      aliases: ['Simple Ledger Protocol'],
+      site: 'https://github.com/simpleledger/slp-specifications',
+      note: 'Simple Ledger Protocol markers on Bitcoin Cash. Token validity is not checked.',
+    },
+    {
+      id: 'payments',
+      name: 'Transfers',
+      color: 0x228a68,
+      icon: '↗',
+      note: 'BCH transactions with no detected CashToken, known contract or OP_RETURN output. These may include change or self-transfers.',
+    },
+    {
+      id: 'cashtokens',
+      name: 'CashTokens',
+      color: 0x7356af,
+      icon: '◆',
+      note: 'Transactions spending or creating a BCH token output, including NFT and fungible token activity.',
+    },
+    {
+      id: 'op-return',
+      name: 'OP_RETURN',
+      color: 0x3271ab,
+      icon: '</>',
+      note: 'Data outputs without a recognized project or token marker.',
+    },
+  ],
   ltc: [
     {
       id: 'litecoin-space',
@@ -40,6 +150,12 @@ export const venues = {
       note: 'Litecoin Space supplies the pool and blocks. The ID feed does not identify originating projects.',
     },
   ],
+}
+const cashNames = new Map(venues.bch.map((v) => [v.id, v.name]))
+export function cashName(activity) {
+  return (
+    cashNames.get(activity) ?? (activity === 'coinbase' ? 'Coinbase' : activity || 'Unclassified')
+  )
 }
 // Only reviewed Ethereum addresses can join a project. Never group by token name.
 const projectsByAddress = new Map()
@@ -80,6 +196,7 @@ export function* uniqueCalls(rows) {
 }
 export function doorway(chain, tx) {
   if (chain === 'eth') return addresses.indexOf(projectAddress(tx.to))
-  if (chain === 'btc' && tx.activity) return venues.btc.findIndex((v) => v.id === tx.activity)
+  if ((chain === 'btc' || chain === 'bch') && tx.activity)
+    return venues[chain].findIndex((v) => v.id === tx.activity)
   return -1
 }

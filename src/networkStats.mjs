@@ -104,7 +104,8 @@ export function poolHistory(raw, at, count) {
 export function transferUSD(chain, rate, price) {
   if (![rate, price].every((value) => Number.isFinite(value) && value > 0)) return null
   if (chain === 'eth') return ((rate * 21000) / 1e9) * price
-  if (chain === 'btc' || chain === 'ltc') return ((rate * 140) / 1e8) * price
+  if (chain === 'bch' || chain === 'btc' || chain === 'ltc')
+    return ((rate * (chain === 'bch' ? 226 : 140)) / 1e8) * price
   return null
 }
 

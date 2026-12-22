@@ -37,7 +37,9 @@ import {
   overBus,
   fleet,
   STOP,
-  PITCH,
+  PITCH as basePitch,
+  extension,
+  occupiedExtra,
   tailTransitions,
   smooth,
   vehicleY,
@@ -183,6 +185,8 @@ function streetLayer(
   road: (on: boolean) => void,
   network?: Network,
 ) {
+  const extra = extension(chain),
+    PITCH = basePitch + extra
   const scene = new Container()
   let skin: Skin | undefined
   let previousMods = false
@@ -237,6 +241,8 @@ function streetLayer(
   window.addEventListener('blur', clearPointer)
   let oldRegistry: Controls['registry'] | undefined,
     marketHead: Block | null = null
+  let leadExtra = 0,
+    departingExtra = 0
   let hoverBus = -1,
     seatHover = ''
   const rearDoors = new Map<number, number>()
@@ -456,7 +462,7 @@ function streetLayer(
     const H = h / scale
     if (!target) viewport = undefined
     else if (!viewport || w !== oldW || H !== oldH) viewport = app.canvas.getBoundingClientRect()
-    const fleetHeight = count > 1 ? count * PITCH + 165 : 0
+    const fleetHeight = count > 1 || (count && extra) ? count * PITCH + 165 : 0
     const watchKey = watch.join()
     const layout = marketLayout(view.left)
     let rebuild = false
@@ -722,8 +728,10 @@ function streetLayer(
     cabins.clear()
     stream.rearDoors(time, rearDoors)
     const age = options.motion ? stream.age(time) : Infinity
-    const movement = fleet(age)
-    const trim = live ? confirmedTrim(live.block, options.motion ? age : Infinity) : 0
+    const movement = fleet(age, extra)
+    if (live && head !== live.block.id) departingExtra = leadExtra
+    if (live?.buses.length) leadExtra = extension(chain, live.buses[0].load)
+    const trim = live ? confirmedTrim(live.block, age, departingExtra) : 0
     signal.update(
       controls.head,
       time,
@@ -759,7 +767,7 @@ function streetLayer(
     head = live?.block.id ?? ''
     // Keep a small pool of display objects. The rest of the fleet exists
     // in the forecast and is drawn as its stretch of road enters view.
-    const first = Math.max(0, Math.floor((offset - movement.front - 315) / PITCH))
+    const first = Math.max(0, Math.floor((offset - movement.front - 315 - extra) / PITCH))
     const visible = Math.min(Math.max(0, slots.length - first), Math.ceil(H / PITCH) + 3)
     // Repick against the painted position each frame. The bus and its contents
     // can both move under a stationary pointer.
@@ -780,17 +788,21 @@ function streetLayer(
         continue
       }
       const slot = slots[index]?.row
-      const y = leaving ? movement.leaving : vehicleY(movement.front, index, slots[index].progress)
+      const y = leaving
+        ? movement.leaving
+        : vehicleY(movement.front, index, slots[index].progress, PITCH)
       const entry = leaving ? 0 : y - (movement.front + index * PITCH)
       bus.body.alpha = leaving ? 1 : slots[index].alpha
       bus.body.eventMode = leaving || index < live.buses.length ? 'static' : 'none'
       bus.destination = leaving ? 'confirmed' : index < live.buses.length ? 'bus:' + index : ''
-      bus.body.visible = y + 300 > offset && y < offset + H + 12
+      bus.body.visible = y + 300 + extra > offset && y < offset + H + 12
       if (!leaving && bus.destination) vehicles.set(index, y)
       if (!bus.body.visible) continue
       bus.body.position.set(BUS_X, y)
-      if (leaving) bus.resize(trim)
-      const pointed = !!bus.destination && overBus(mouseY, y, leaving ? trim : 0)
+      const fill = clamp(leaving ? live.block.used / live.block.limit : slot.load)
+      const bodyTrim = leaving ? trim : -extension(chain, fill)
+      if (leaving || extra) bus.resize(bodyTrim, fill)
+      const pointed = !!bus.destination && overBus(mouseY, y, bodyTrim)
       if (pointed) {
         if (leaving) historyHit = { block: live.block, top: y, interior: bus.interior }
         else hoverBus = index
@@ -884,7 +896,6 @@ function streetLayer(
             true,
           )
       }
-      const fill = clamp(leaving ? live.block.used / live.block.limit : slot.load)
       bus.dashboard(fill, reveal, pointed || (!leaving && index === activeBus), aggregate)
     }
     if (trace.visible) trace.clear()
@@ -971,6 +982,7 @@ function streetLayer(
           live.buses[index].count,
           live.seats.rows.get(id),
           live.seats.ranks.get(id),
+          occupiedExtra(extension(chain, live.buses[index].load), live.buses[index].load),
         )
       const sx = BUS_X + spot.x,
         sy = y + spot.y
@@ -1278,7 +1290,9 @@ function streetLayer(
                   ? ' gwei'
                   : chain === 'ltc'
                     ? ' lit/vB'
-                    : ' sat/vB')
+                    : chain === 'bch'
+                      ? ' sat/B'
+                      : ' sat/vB')
         const place = stores[shops.slot(r)]?.name
         const route =
           i >= 2 * POOL && i < 3 * POOL
@@ -1291,7 +1305,7 @@ function streetLayer(
                 : 'Confirmed in block'
               : chain === 'eth'
                 ? 'Pending · ' + waitingLabel(r)
-                : chain === 'btc' && 'vsize' in r
+                : (chain === 'btc' || chain === 'bch') && 'vsize' in r
                   ? 'Pending · Outside forecast'
                   : 'Pending · Projection unknown'
         const info = [place, route].filter(Boolean).join(' · ')
@@ -1373,7 +1387,7 @@ function streetLayer(
           for (const bus of buses) {
             if (!bus.body.visible || !bus.destination || !live) continue
             const index = bus.destination === 'confirmed' ? -1 : Number(bus.destination.slice(4))
-            const height = 286 - (index === -1 ? trim : 0)
+            const height = 286 - (index === -1 ? trim : -extension(chain, live.buses[index]?.load))
             targets.push({
               key: 'block:' + (live.block.height + 1 + index),
               kind: 'block',
@@ -1381,7 +1395,9 @@ function streetLayer(
               y: bus.body.y + height / 2,
               width: 104,
               height,
-              color: network?.color ?? (chain === 'btc' ? '#f2a445' : '#6e9adc'),
+              color:
+                network?.color ??
+                (chain === 'btc' ? '#f2a445' : chain === 'bch' ? '#13af83' : '#6e9adc'),
               nodes: [bus.body],
               occupants: index < 0 ? live.block.rows : live.buses[index]?.ids,
               seat: (id: string) =>

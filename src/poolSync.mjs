@@ -9,7 +9,7 @@ export function reducePacket(previous, packet, chain, source, now) {
   if (source?.relay) packet = externalPool(packet, source)
   const pool = receivePool(previous, packet, chain, source)
   const observations = arrivals(previous, packet, chain, now)
-  const plan = chain === 'btc' ? bitcoinPlan(pool) : undefined
+  const plan = chain === 'btc' || chain === 'bch' ? bitcoinPlan(pool) : undefined
   const next = { ...pool, observations, plan }
   if (!packet.base || chain === 'eth') return { next, message: { pool: next } }
   const removed = new Set(packet.removed)

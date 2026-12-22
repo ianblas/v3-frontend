@@ -1,3 +1,4 @@
+import { extension, occupiedExtra } from './fleet.mjs'
 import type { Network } from './mods/types'
 import type { Skin } from './mods/sdk'
 import { shopWindows } from './shopWindows'
@@ -474,6 +475,7 @@ export function boulevardBus(
   theme: Theme,
   skin?: Skin,
   network?: Network,
+  parked = false,
 ) {
   const matrix = theme === 'Matrix',
     winter = theme === 'Holiday'
@@ -593,7 +595,7 @@ export function boulevardBus(
     } else {
       const logo = lettering(body, 0, y, size * 1.72, mirrored, fill)
       roofLogos.push({ logo, y })
-      logo.text = network ? (network.glyph ?? chain[0].toUpperCase()) : chain === 'btc' ? '₿' : 'Ł'
+      logo.text = network ? (network.glyph ?? chain[0].toUpperCase()) : chain === 'ltc' ? 'Ł' : '₿'
     }
   }
   if (chain === 'arb' || chain === 'base') {
@@ -667,7 +669,36 @@ export function boulevardBus(
     brakes.roundRect(s * 39 - 7, 272, 14, 7, 1.5).fill(matrix ? 0xb7ffb1 : 0xf52b49)
   body.addChild(brakes)
   skin?.bus?.({ front, shell, rear, chain })
-  const interior = cabin(body, matrix, network?.symbol === 'xmr')
+  // One long body with fixed-size hardware. The map sits above the folds
+  // so even the largest tile remains a single, continuous hit target.
+  const extra = parked ? 0 : extension(chain)
+  const joints = extra
+    ? [1, 2].map(() => {
+        const hinge = new Graphics()
+        body.addChild(hinge)
+        hinge.roundRect(-52, -14, 104, 28, 3).fill(dark)
+        for (let y = -11; y <= 11; y += 5)
+          hinge.rect(-50, y, 100, 2).fill(matrix ? 0x157950 : 0x61707b)
+        for (const sign of [-1, 1]) {
+          hinge.roundRect(-50, sign * 17 - 2, 99, 4, 1).fill(deep)
+          hinge.rect(-47, sign * 17 - 2, 93, 1.4).fill(rail)
+          for (const side of [-1, 1]) {
+            hinge.roundRect(side * 50 - 3, sign * 39 - 12, 6, 24, 2).fill(dark)
+            hinge.rect(side * 48 - 1, sign * 39 - 9, 2, 18).fill(rail)
+          }
+        }
+        return hinge
+      })
+    : []
+  const ruler = extra ? new Graphics() : undefined
+  const gauge = extra ? new Graphics() : undefined
+  const vents = extra ? new Graphics() : undefined
+  if (ruler && gauge && vents) {
+    body.addChild(vents, ruler, gauge)
+    for (const y of [-6, 0, 6]) vents.roundRect(-17, y, 34, 3, 1).fill(deep)
+    for (const part of roofLogos) part.logo.rotation = mirrored ? 0.22 : -0.22
+  }
+  const interior = cabin(body, matrix, network?.symbol === 'xmr', extra)
   const board = new Graphics()
   body.addChild(board)
   const label = lettering(body, 0, 19, 17, mirrored, matrix ? 0xbaffdc : 0xffffff)
@@ -698,19 +729,67 @@ export function boulevardBus(
     }
   }
   // Only the painted shell changes length. Hardware travels with its end.
-  function resize(trim: number) {
-    shell.scale.y = 1 - trim / 297
+  let lastTrim = NaN,
+    lastGauge = -1
+  function resize(trim: number, load = 1) {
+    const length = 284 - trim
+    const open = trim < -180
+    if (ruler && gauge && vents) {
+      const height = 206 - trim
+      const used = Math.round(height * load * 4) / 4
+      if (trim === lastTrim && used === lastGauge) return
+      ruler.visible = gauge.visible = open
+      if (open && trim !== lastTrim) {
+        ruler.clear()
+        for (let i = 0; i < 32; i++) {
+          const major = i % 4 === 0
+          ruler
+            .roundRect(42, 39 + (i * height) / 32, major ? 5 : 3, major ? 2.5 : 1.5, 0.7)
+            .fill({ color: rail, alpha: major ? 1 : 0.72 })
+        }
+      }
+      if (open) {
+        gauge.clear()
+        if (used > 0) gauge.rect(41, 39, 1.5, used).fill(paper)
+      }
+      lastGauge = used
+      joints.forEach((hinge, i) => {
+        hinge.visible = open
+        hinge.y = (length * (i + 1)) / 3
+        hinge.alpha = smooth((-trim - 180) / 110)
+      })
+      vents.visible = trim < -320
+      vents.y = length * 0.81
+      // Articulated bodies keep the same corner radius as the short buses.
+      if (trim !== lastTrim && (trim < 0 || lastTrim < 0)) {
+        const h = Math.max(0, -trim)
+        shell
+          .clear()
+          .roundRect(-52, -3, 104, 293 + h, 9)
+          .fill(deep)
+          .roundRect(-52, -7, 101, 290 + h, 9)
+          .fill(base)
+        glow
+          .clear()
+          .roundRect(-56, -7, 112, 301 + h, 13)
+          .roundRect(-56, -11, 109, 298 + h, 13)
+          .fill(hoverColor)
+      }
+    }
+    lastTrim = trim
+    const stretch = extra ? Math.max(0, trim) : trim
+    shell.scale.y = 1 - stretch / 297
     shell.y = -7 * (1 - shell.scale.y)
-    glow.scale.y = 1 - trim / 305
+    glow.scale.y = 1 - stretch / 305
     glow.y = -11 * (1 - glow.scale.y)
     shadow.scale.y = 1 - trim / 294
     rearStep.y = rearDoorY - trim
     rear.y = rearTrack.y = brakes.y = -trim
     middle.y = -trim / 2
-    bulbs.scale.y = 1 - trim / 170
-    bulbs.y = 92 * (1 - bulbs.scale.y)
-    for (const { logo, y } of roofLogos) logo.y = y - (y > 200 ? trim : trim / 2)
-    interior.resize(trim)
+    bulbs.scale.y = 1 - Math.max(0, trim) / 170
+    bulbs.y = 92 * (1 - bulbs.scale.y) - Math.min(0, trim) / 2
+    for (const { logo, y } of roofLogos) logo.y = y - (y > 200 ? trim : -middle.y)
+    interior.resize(trim < 0 ? -occupiedExtra(-trim, load) : trim)
   }
   return {
     body,

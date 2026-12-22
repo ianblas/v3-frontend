@@ -1,3 +1,4 @@
+import { venues } from './venues.mjs'
 export function groups(chain, rows) {
   /** @type {Array<[string,(tx:import("./live").Transaction)=>unknown]>} */
   const options =
@@ -10,18 +11,20 @@ export function groups(chain, rows) {
           ['Reverted', (t) => t.execution === 'Reverted'],
           ['Deployments', (t) => !t.to && t.execution === 'Success'],
         ]
-      : [
-          ['Taproot', (t) => t.activity === 'taproot'],
-          ['Inscriptions', (t) => t.activity === 'inscription'],
-          ['OP_RETURN', (t) => t.activity === 'op-return'],
-        ]
+      : chain === 'bch'
+        ? venues.bch.map((v) => [v.name, (t) => t.activity === v.id])
+        : [
+            ['Taproot', (t) => t.activity === 'taproot'],
+            ['Inscriptions', (t) => t.activity === 'inscription'],
+            ['OP_RETURN', (t) => t.activity === 'op-return'],
+          ]
   return options
     .map(([label, test]) => ({ label, ids: new Set(rows.filter(test).map((t) => t.id)) }))
     .filter((o) => o.ids.size)
 }
 // Only normalized protocol fields. No labels, aliases or follow state.
 export function blockCSV(chain, block, rows) {
-  const unit = chain === 'eth' ? 'wei' : chain === 'btc' ? 'sat' : 'litoshi'
+  const unit = chain === 'eth' ? 'wei' : chain === 'btc' || chain === 'bch' ? 'sat' : 'litoshi'
   const fields = [
     'id',
     'from',

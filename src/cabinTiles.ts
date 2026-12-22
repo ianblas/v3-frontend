@@ -126,6 +126,7 @@ export function tileLayer(
         source.mirrored,
         matrix,
         source.confirmed,
+        source.confirmed ? 0 : -trim,
       )
       moving = []
       if (cells && prior && continuous) {

@@ -1,14 +1,16 @@
 import type { Chain } from './features'
 
 function followKey(chain: Chain | 'xmr') {
-  return chain === 'xmr' || chain === 'ltc' ? 'lab-follow-' + chain : 'lab-follow'
+  return chain === 'bch' || chain === 'xmr' || chain === 'ltc'
+    ? 'lab-follow-' + chain
+    : 'lab-follow'
 }
 
 export function loadFollows(chain: Chain | 'xmr'): string[] {
   try {
     const saved = JSON.parse(localStorage.getItem(followKey(chain)) || '[]')
     const valid =
-      chain === 'xmr' || chain === 'ltc'
+      chain === 'bch' || chain === 'xmr' || chain === 'ltc'
         ? /^[0-9a-f]{64}$/
         : /^(?:0x[0-9a-f]{40}|(?:0x)?[0-9a-f]{64})$/
     if (Array.isArray(saved))
@@ -25,7 +27,11 @@ export function toggleFollow(chain: Chain | 'xmr', list: string[], id: string) {
     localStorage.setItem(followKey(chain), JSON.stringify(next))
     if (removed && removed.length !== 42) {
       const network =
-        chain === 'xmr' || chain === 'ltc' ? chain : removed.startsWith('0x') ? 'eth' : 'btc'
+        chain === 'bch' || chain === 'xmr' || chain === 'ltc'
+          ? chain
+          : removed.startsWith('0x')
+            ? 'eth'
+            : 'btc'
       localStorage.removeItem('lab-row-' + network + removed)
     }
   } catch {}

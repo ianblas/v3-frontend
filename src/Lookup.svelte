@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { venues } from './venues.mjs'
   import { explorer, recordLink } from './explorerPreference.mjs'
   import { relayBase } from './relayBase.mjs'
   import CurrentUSD from './CurrentUSD.svelte'
@@ -18,16 +19,29 @@
   import { sharePath } from './sharing.mjs'
   import { hashFor } from './search.mjs'
   import { fetchBlock, type Block } from './live'
-  type Output = { scriptpubkey_type?: string; scriptpubkey_address?: string; value: number }
+  type Output = {
+    script?: string
+    category?: string
+    tokenAmount?: string
+    asset?: { name: string; decimals: number }
+    capability?: string
+    commitment?: string
+    scriptpubkey_type?: string
+    scriptpubkey_address?: string
+    value: number
+  }
   type Input = {
     txid?: string
     vout?: number
+    protocol?: string
+    unlocking?: string
     sequence?: number
     prevout: Output | null
     is_coinbase?: boolean
   }
   type Detail = Transaction &
     Envelope & {
+      cashSpends?: ({ spent: boolean; txid?: string; vin?: number } | null)[]
       inputs?: Input[]
       weight?: number
       bytes?: number
@@ -101,7 +115,7 @@
   let spends = $state.raw<{ spent: boolean; txid?: string; vin?: number }[]>(),
     spendError = $state(false)
   $effect(() => {
-    if (!visible || eth || !tx?.groups) return
+    if (!visible || eth || chain === 'bch' || !tx?.groups) return
     const n = tx.groups[1].length
     return refreshWhileVisible(async (signal) => {
       try {
@@ -177,27 +191,48 @@
             throw Error()
           next = d
         } else {
-          if (d.txid !== id || !d.weight || !Array.isArray(d.vout) || !Array.isArray(d.vin))
-            throw Error()
-          const vsize = Math.ceil(d.weight / 4)
-          next = {
-            id,
-            size: Math.min(5, 1 + Math.floor(vsize / 150)),
-            inputs: d.vin,
-            activity: d.vin[0]?.is_coinbase ? 'coinbase' : saved?.activity,
-            weight: d.weight,
-            version: d.version,
-            locktime: d.locktime,
-            bytes: d.size,
-            amount: String(d.vout.reduce((sum: bigint, o: Output) => sum + BigInt(o.value), 0n)),
-            fee: d.fee / vsize,
-            paid: String(d.fee),
-            vsize,
-            groups: [d.vin.map((v: { prevout: Output | null }) => v.prevout), d.vout],
-            source: chain === 'btc' ? 'mempool.space' : 'Litecoin Space',
-            height: d.status?.confirmed ? d.status.block_height : undefined,
-            blockHash: d.status?.block_hash,
-            timestamp: d.status?.block_time,
+          if (chain === 'bch') {
+            if (d.tx?.id !== id || !d.tx.vsize || !Number.isFinite(d.tx.fee)) throw Error()
+            next = {
+              ...d.tx,
+              bytes: d.tx.vsize,
+              version: d.version,
+              locktime: d.locktime,
+              position: d.position,
+              inputs: d.vin,
+              cashSpends: d.spends,
+              groups:
+                Array.isArray(d.vin) && Array.isArray(d.vout)
+                  ? [d.vin.map((v: Input) => v.prevout ?? null), d.vout]
+                  : undefined,
+              height: d.height,
+              blockHash: d.blockHash,
+              timestamp: d.timestamp,
+              source: 'Chaingraph',
+            }
+          } else {
+            if (d.txid !== id || !d.weight || !Array.isArray(d.vout) || !Array.isArray(d.vin))
+              throw Error()
+            const vsize = Math.ceil(d.weight / 4)
+            next = {
+              id,
+              size: Math.min(5, 1 + Math.floor(vsize / 150)),
+              inputs: d.vin,
+              activity: d.vin[0]?.is_coinbase ? 'coinbase' : saved?.activity,
+              weight: d.weight,
+              version: d.version,
+              locktime: d.locktime,
+              bytes: d.size,
+              amount: String(d.vout.reduce((sum: bigint, o: Output) => sum + BigInt(o.value), 0n)),
+              fee: d.fee / vsize,
+              paid: String(d.fee),
+              vsize,
+              groups: [d.vin.map((v: { prevout: Output | null }) => v.prevout), d.vout],
+              source: chain === 'btc' ? 'mempool.space' : 'Litecoin Space',
+              height: d.status?.confirmed ? d.status.block_height : undefined,
+              blockHash: d.status?.block_hash,
+              timestamp: d.status?.block_time,
+            }
           }
         }
         result = next
@@ -212,6 +247,17 @@
         if (!signal.aborted) busy = false
       }
     }, 60000)
+  })
+  const cashShop = $derived(
+    chain === 'bch' ? venues.bch.find((v) => v.id === tx?.activity) : undefined,
+  )
+  const cashAssets = $derived.by(() => {
+    const names = new Map<string, string>()
+    if (chain === 'bch')
+      for (const group of tx?.groups ?? [])
+        for (const o of group)
+          if (o?.category) names.set(o.category, o.asset?.name || short(o.category))
+    return [...names]
   })
   const breakdown = $derived(tx && eth ? fees(tx) : undefined)
   const paid = $derived(breakdown?.total ?? tx?.paid)
@@ -290,7 +336,9 @@
       {#each tx.groups ?? [] as group, i}<h4>{i ? 'Outputs' : 'Inputs'} · {group.length}</h4>
         {#each group.slice(0, limit) as output, j}
           {const parent = $derived(i === 0 ? tx.inputs?.[j] : null)}
-          {const spend = $derived(i === 1 ? spends?.[j] : null)}
+          {const spend = $derived(
+            i === 1 ? (chain === 'bch' ? tx.cashSpends?.[j] : spends?.[j]) : null,
+          )}
           <div class="io">
             <small>#{j} {output?.scriptpubkey_type ?? ''}</small>
             {#if output}{#if output.scriptpubkey_address}<AddressLink
@@ -317,9 +365,37 @@
               >
                 Spent → {short(spend.txid)}
               </a>{:else if spend}<small>Unspent</small>{/if}
+            {#if chain === 'bch'}
+              {#if parent?.protocol}<b>
+                  {venues.bch.find((v) => v.id === parent.protocol)?.name} contract
+                </b>{/if}
+              {#if output?.category}
+                <div class="cashToken">
+                  <b>{output.asset?.name || 'CashToken'}</b>
+                  {#if output.tokenAmount && output.tokenAmount !== '0'}
+                    · {decimal(output.tokenAmount, output.asset?.decimals)}{/if}
+                  {#if output.capability}
+                    · NFT · {output.capability === 'none' ? 'immutable' : output.capability}{/if}
+                  <div>
+                    Category <code>{output.category}</code>
+                    <CopyValue value={output.category} label="category" />
+                  </div>
+                  {#if output.commitment}<div>Commitment <code>{output.commitment}</code></div>{/if}
+                </div>
+              {/if}
+              {#if output?.script || parent?.unlocking}
+                <details class="cashToken">
+                  <summary>
+                    Scripts{parent?.sequence != null ? ' · Sequence ' + parent.sequence : ''}
+                  </summary>
+                  {#if output?.script}Locking <code>{output.script}</code>{/if}
+                  {#if parent?.unlocking}<div>Unlocking <code>{parent.unlocking}</code></div>{/if}
+                </details>
+              {/if}
+            {/if}
           </div>{/each}{/each}
       {#if tx.groups?.some((g) => g.length > limit)}<button onclick={() => (limit += 20)}>
-          More addresses
+          More inputs &amp; outputs
         </button>{/if}
     </div>
   {:else}
@@ -374,6 +450,8 @@
               <ShareButton {chain} kind="block" id={tx.blockHash} compact />
             {:else}{tx.height}{/if}
             {blockStatus}
+            {#if chain === 'bch' && tx.position}
+              <span class="muted">Position {tx.position}</span>{/if}
             {#if confirmations}<span class="pill">
                 {confirmations.toLocaleString()} Block {confirmations === 1
                   ? 'Confirmation'
@@ -444,10 +522,32 @@
             <dd class="inline">
               {amount(paid, chain)}{#if visible}<CurrentUSD {chain} raw={paid} />{/if}
             </dd>{/if}
-          <dt title={eth ? 'Price per unit of gas.' : 'Fee per virtual byte.'}>
+          <dt
+            title={eth
+              ? 'Price per unit of gas.'
+              : chain === 'bch'
+                ? 'Fee per serialized byte.'
+                : 'Fee per virtual byte.'}
+          >
             {eth ? (confirmed ? 'Gas Price' : 'Reported Gas Price') : 'Fee Rate'}
           </dt>
           <dd>{eth ? fullPrice : rate(tx.fee)} {eth ? 'Gwei' : unit(chain)}</dd>
+          {#if cashShop}<dt>Activity</dt>
+            <dd>
+              {#if house}<button class="textLink" onclick={() => house?.(cashShop!.id)}>
+                  {cashShop.name} →
+                </button>{:else}{cashShop.name}{/if}
+            </dd>{/if}
+          {#if cashAssets.length}<dt>CashTokens</dt>
+            <dd class="inline">
+              {#each cashAssets as [category, assetName]}<button
+                  class="textLink"
+                  title={category}
+                  onclick={() => (tab = 'Inputs & outputs')}
+                >
+                  {assetName}
+                </button>{/each}
+            </dd>{/if}
           {#if tx.groups}<dt>Inputs &amp; Outputs</dt>
             <dd>
               <button class="textLink" onclick={() => (tab = 'Inputs & outputs')}>
@@ -549,7 +649,7 @@
           {:else}
             {#if tx.inputs?.[0]?.is_coinbase}<dt>Type</dt>
               <dd>Coinbase</dd>
-            {:else if tx.inputs?.length && tx.inputs.every((i) => i.sequence != null)}
+            {:else if chain !== 'bch' && tx.inputs?.length && tx.inputs.every((i) => i.sequence != null)}
               <dt>Signals RBF</dt>
               <dd>{tx.inputs.some((i) => i.sequence! < 0xfffffffe) ? 'Yes' : 'No'}</dd>{/if}
             {#if tx.inputs?.length && tx.inputs.every((i) => i.prevout)}<dt>Input Total</dt>
@@ -567,7 +667,7 @@
               <dd>{tx.bytes} B</dd>{/if}
             {#if tx.weight}<dt>Weight</dt>
               <dd>{tx.weight} WU</dd>{/if}
-            {#if tx.vsize}<dt>Virtual Size</dt>
+            {#if tx.vsize && chain !== 'bch'}<dt>Virtual Size</dt>
               <dd>{tx.vsize} vB</dd>{/if}
           {/if}
         </dl>
@@ -590,6 +690,14 @@
 </article>
 
 <style>
+  .cashToken {
+    width: 100%;
+    font-size: 0.9em;
+    overflow-wrap: anywhere;
+  }
+  .cashToken code {
+    white-space: normal;
+  }
   .io {
     display: flex;
     flex-wrap: wrap;

@@ -20,6 +20,11 @@ const fronts: Record<string, number> = {
   tether: 2,
   uniswap: 1,
   weth: 4,
+  cauldron: 4,
+  guanaco: 1,
+  anyhedge: 2,
+  moria: 5,
+  paryon: 0,
   taproot: 2,
   inscription: 3,
   'op-return': 5,
@@ -259,7 +264,51 @@ export function paintShop(shop: Shop, theme: Theme, mirrored: boolean, shift: nu
         if (((seed >>> (i * 3 + j)) & 1) === 0) continue
         for (const s of [-1, 1]) box(14 + s * 3.6 * j, 19 + i * 3.2, 3.6, 3.2, paper)
       }
+  } else if (shop.id === 'cauldron') {
+    oval(16, 29, 7.3, 5.6, ink)
+    box(8, 24, 16, 2, paper, 1)
+    oval(16, 24, 6, 1.5, pane)
+    for (const x of [12, 16, 20]) oval(x, x === 16 ? 19 : 21, 1.3, 1.3, gold)
+  } else if (shop.id === 'guanaco') {
+    poly(
+      paper,
+      8,
+      25,
+      17,
+      26,
+      18,
+      18,
+      20,
+      21,
+      22,
+      18,
+      23,
+      24,
+      21,
+      25,
+      20,
+      34,
+      18,
+      34,
+      17,
+      31,
+      12,
+      31,
+      11,
+      34,
+      9,
+      34,
+    )
+    oval(21, 23, 0.8, 0.8, ink)
+  } else if (shop.id === 'anyhedge') {
+    poly(paper, 6, 20, 11, 24, 21, 24, 26, 20, 24, 26, 21, 27, 19, 34, 13, 34, 11, 27, 8, 26)
+    oval(16, 32, 4, 2.5, gold)
+    for (const x of [14, 18]) oval(x, 28, 1, 1, ink)
+  } else if (shop.id === 'moria') {
+    poly(paper, 6, 33, 14, 20, 18, 26, 21, 22, 27, 33)
+    box(14, 28, 5, 6, ink, 2)
   } else g.fillText(shop.icon || shop.name[0], markX, 32, 18)
+  g.fillStyle = 'white'
   g.font = shop.name.startsWith('0x') ? 'bold 12px monospace' : '700 15px system-ui'
   g.fillText(
     shop.name.startsWith('0x')

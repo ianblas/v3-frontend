@@ -2,7 +2,7 @@ import { rearDoorY, marketExitX, approachX, queueEdge, curbX, threshold } from '
 import { byPriority, pace, transactionScale, ethereumRiders } from './encoding.mjs'
 import { doorLead, cubicPath, fromMarket, walking, identity } from './crowd.mjs'
 import { boardingPlan, cabinPose, seat, BUS_X } from './boarding.mjs'
-import { STOP, PITCH, smooth, doorScale, doorwayY } from './fleet.mjs'
+import { STOP, PITCH, extension, occupiedExtra, smooth, doorScale, doorwayY } from './fleet.mjs'
 import { route } from './motion.mjs'
 
 // An aggregate vehicle reserves capacity, never specific transaction IDs.
@@ -38,14 +38,18 @@ export function seating(pool, buses, chain = '', population = pool.rows) {
 // The interior leg stays in local coordinates while the vehicle moves.
 export function rearExit(current, rider, index, time, order) {
   const seed = identity(rider.id)
+  const load = current.buses[index].load
+  const extra = extension(current.pool?.chain, load)
+  const door = rearDoorY + extra
   const spot = seat(
     seed,
     current.buses[index].count,
     current.seats.rows.get(rider.id),
     current.seats.ranks.get(rider.id),
+    occupiedExtra(extra, load),
   )
   const start = time + Math.min(order, 9) * 0.065 + (seed % 37) / 1000
-  const path = cubicPath(spot, { x: threshold - BUS_X, y: rearDoorY }, 0, spot.y, -12, rearDoorY)
+  const path = cubicPath(spot, { x: threshold - BUS_X, y: door }, 0, spot.y, -12, door)
   const duration = 0.14 + path.length / (220 + 120 * pace(rider, current.buses[index].base))
   return {
     index,
@@ -53,7 +57,9 @@ export function rearExit(current, rider, index, time, order) {
     path,
     duration,
     at: start + duration,
-    origin: { x: threshold, y: STOP + PITCH * index + rearDoorY },
+    door,
+    extra,
+    origin: { x: threshold, y: STOP + (PITCH + extension(current.pool?.chain)) * index + door },
     fit: doorScale(34 * transactionScale(rider)),
     scale: spot.diameter / (34 * transactionScale(rider)),
   }
@@ -70,11 +76,24 @@ export function exitPose(exit, time, y, seed, motion) {
 // A forecast is already seated on initial sync. Animate live additions and
 // promotions from the queue, with a continuous path through the correct door.
 /** @param {number} [rank] @param {number} [base] */
-export function approachBus(rider, chain, index, count, time, height, from, door, rank, base) {
+export function approachBus(
+  rider,
+  chain,
+  index,
+  count,
+  time,
+  height,
+  from,
+  door,
+  rank,
+  base,
+  load = 1,
+) {
   const seed = identity(rider.id)
   const info = route(seed % 10007, rider, true, chain)
   const house = !from && door != null
-  const y = STOP + PITCH * index + 64
+  const pitch = PITCH + extension(chain)
+  const y = STOP + pitch * index + 64
   const start =
     from ?? (house ? door : { x: approachX(info.beat), y: Math.max(height + 38, y + 110) })
   const path =
@@ -89,11 +108,20 @@ export function approachBus(rider, chain, index, count, time, height, from, door
           y,
           house,
         )
-  const plan = boardingPlan(start, seed, count, rider, rank, base)
+  const plan = boardingPlan(
+    start,
+    seed,
+    count,
+    rider,
+    rank,
+    base,
+    occupiedExtra(extension(chain, load), load),
+  )
   const duration = path.length / (156 + 218 * pace(rider, base))
   return {
     exit: /** @type {ReturnType<typeof rearExit> | undefined} */ (undefined),
     rider,
+    pitch,
     index,
     seed,
     path,
@@ -103,7 +131,13 @@ export function approachBus(rider, chain, index, count, time, height, from, door
     finish: time + duration + plan.duration,
   }
 }
-export function approachPose(trip, time, busY, motion, sourceY = trip.exit?.origin.y - rearDoorY) {
+export function approachPose(
+  trip,
+  time,
+  busY,
+  motion,
+  sourceY = trip.exit?.origin.y - (trip.exit?.door ?? rearDoorY),
+) {
   if (trip.exit && time < trip.start) return exitPose(trip.exit, time, sourceY, trip.seed, motion)
   const { path, seed, plan, rider, duration } = trip
   const age = time - trip.start
@@ -112,9 +146,10 @@ export function approachPose(trip, time, busY, motion, sourceY = trip.exit?.orig
   const p = walking(path, age / duration, seed, motion)
   // A moving block can only pull a walker off the aisle once clear of the shops.
   const progress = path.fromHouse ? (p.x - marketExitX) / (threshold - marketExitX) : age / duration
-  if (trip.exit) p.y += (sourceY + rearDoorY - trip.exit.origin.y) * (1 - smooth(progress))
-  p.y += (busY - STOP - PITCH * trip.index) * smooth(progress)
-  const center = trip.exit && progress < 0.5 ? sourceY + rearDoorY : busY + 64
+  if (trip.exit)
+    p.y += (sourceY + (trip.exit.door ?? rearDoorY) - trip.exit.origin.y) * (1 - smooth(progress))
+  p.y += (busY - STOP - (trip.pitch ?? PITCH) * trip.index) * smooth(progress)
+  const center = trip.exit && progress < 0.5 ? sourceY + (trip.exit.door ?? rearDoorY) : busY + 64
   p.y = doorwayY(p.x, p.y, center)
   p.scale *= doorScale(34 * transactionScale(rider), p.x)
   return p
@@ -154,7 +189,7 @@ export function incoming(
       const prior = active.get(id)
       const order = orders.get(old) ?? 0
       const bus = next.buses[index]
-      const destination = { x: threshold, y: STOP + PITCH * index + 64 }
+      const destination = { x: threshold, y: STOP + (PITCH + extension(chain)) * index + 64 }
       // If the projection changes mid-walk, continue from the current pose.
       const walkingNow = prior && time >= prior.start && time < prior.start + prior.duration
       const exit = walkingNow
@@ -162,7 +197,9 @@ export function incoming(
         : prior && time < prior.start
           ? prior.exit
           : rearExit(current, rider, old, time, order)
-      const start = walkingNow ? approachPose(prior, time, STOP + old * PITCH, true) : exit?.origin
+      const start = walkingNow
+        ? approachPose(prior, time, STOP + old * (PITCH + extension(chain)), true)
+        : exit?.origin
       const trip = approachBus(
         rider,
         chain,
@@ -174,6 +211,7 @@ export function incoming(
         exit ? undefined : origin(rider),
         next.seats.ranks.get(id),
         bus.base,
+        bus.load,
       )
       if (exit) {
         orders.set(old, order + 1)
@@ -205,6 +243,7 @@ export function incoming(
         door,
         next.seats.ranks.get(id),
         next.buses[index].base,
+        next.buses[index].load,
       ),
     )
   }
@@ -216,7 +255,7 @@ export function incoming(
 export function riderAt(spots, x, y, opaque) {
   const px = Math.floor((x + 40) * 3),
     py = Math.floor((y - 38) * 3)
-  if (px < 0 || py < 0 || px >= 240 || py >= 624) return ''
+  if (px < 0 || py < 0 || px >= 240) return ''
   for (let i = spots.length - 1; i >= 0; i--) {
     const p = spots[i],
       d = Math.round(p.diameter * 3)

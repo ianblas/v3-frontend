@@ -44,6 +44,7 @@ export type Block = {
   rows: Transaction[]
 }
 export function unit(c: Chain) {
+  if (c === 'bch') return 'sat/B'
   if (String(c) === 'xmr') return 'nXMR/B'
   return c === 'eth' ? 'gwei' : c === 'ltc' ? 'lit/vB' : 'sat/vB'
 }
@@ -85,7 +86,11 @@ export function observe(chain: Chain, onBlock: (b: Block) => void, status: (msg:
     clearTimeout(timer)
     running = read().finally(() => {
       running = undefined
-      if (!closed) timer = window.setTimeout(poll, chain === 'eth' ? 2200 : 12500)
+      if (!closed)
+        timer = window.setTimeout(
+          poll,
+          chain === 'eth' ? 2200 : chain === 'bch' && !id ? 4500 : 12500,
+        )
     })
     return running
   }
@@ -104,6 +109,10 @@ export function observe(chain: Chain, onBlock: (b: Block) => void, status: (msg:
           AbortSignal.timeout(chain === 'eth' ? 6500 : 32000),
         ]),
       })
+      if (res.status === 404) {
+        if (!closed) status(`This relay has no ${chain.toUpperCase()} block endpoint · retrying`)
+        return
+      }
       if (res.status !== 304) {
         if (!res.ok) throw Error()
         const b: Block = await res.json()

@@ -1,7 +1,7 @@
 import { score } from './mods/policy.mjs'
 // TxStreet's forecast reserves 2,000 vB per candidate for the coinbase and
 // block overhead. Packing in weight units preserves fractional virtual bytes.
-const room = 3992000
+
 const compare = (a, b) => b.fee - a.fee || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
 
 // Only dependent packages need a changing priority. The much larger list
@@ -48,6 +48,9 @@ function packageQueue(rows) {
 // Return compact row indices from the pool worker. The UI can request more
 // or fewer blocks without a round trip or changing earlier rosters.
 export function bitcoinPlan(pool, max = 30) {
+  const capacity = pool.chain === 'bch' ? 32000000 : 4000000
+  const factor = pool.chain === 'bch' ? 1 : 4
+  const room = capacity - 2000 * factor
   // Optional policy bids only affect candidate selection. The block and
   // the inspector continue to show measured fee rates.
   const rows = pool.policy
@@ -60,7 +63,7 @@ export function bitcoinPlan(pool, max = 30) {
   let sorted = true
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i],
-      w = Math.ceil(r.vsize * 4)
+      w = Math.ceil(r.vsize * factor)
     if (
       !Number.isFinite(w) ||
       w <= 0 ||
@@ -176,7 +179,7 @@ export function bitcoinPlan(pool, max = 30) {
     const mid = rates.length >> 1
     return {
       positions: Uint32Array.from(b.positions),
-      load: b.weight / 4000000,
+      load: b.weight / capacity,
       median: (rates[mid] + rates[(rates.length - 1) >> 1]) / 2,
     }
   })

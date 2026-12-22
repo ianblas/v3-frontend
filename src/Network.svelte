@@ -172,7 +172,14 @@
   })
   const eth = $derived(chain === 'eth')
   const customStats = $derived($modStats.filter((item) => item.chain === chain))
-  const rates = $derived(block.rows.map((t) => t.fee).filter(Number.isFinite))
+  const cashRate = $derived(
+    chain === 'bch' && pool?.rows.length
+      ? (median(pool.rows.map((t) => t.fee)) ?? undefined)
+      : undefined,
+  )
+  const rates = $derived(
+    (chain === 'bch' ? block.rows.slice(1) : block.rows).map((t) => t.fee).filter(Number.isFinite),
+  )
   const now = $derived($clock)
   let seed = $state.raw<Awaited<ReturnType<typeof historySeries>>>()
   const history = $derived(observedStats(recent, cache[chain] ?? new Map()))
@@ -202,7 +209,8 @@
   })
   $effect(() => {
     if (monero) return
-    const value = stats && now - stats.at < 90000 ? stats.rate : undefined
+    const value =
+      chain === 'bch' ? cashRate : stats && now - stats.at < 90000 ? stats.rate : undefined
     onFee(
       value == null ? undefined : formatFee(value),
       transferLabel(chain, value, fresh?.current_price),
@@ -257,7 +265,8 @@
         (estimated && backlog != null ? '≈' : '') + number(backlog),
         backlog,
       )
-      fee('fee', eth ? 'Gas price' : 'Fast fee', stats?.rate)
+      if (chain === 'bch') fee('fee', 'Pending median', cashRate)
+      else fee('fee', eth ? 'Gas price' : 'Fast fee', stats?.rate)
       if (eth) {
         fee('base', 'Base fee', block.baseFee)
         fee(
@@ -269,16 +278,23 @@
         )
         num('queued', 'RPC queued', stats?.queued)
       } else {
-        num('vsize', 'Pool vsize', stats?.vsize != null ? stats.vsize / 1e6 : null, ' MvB')
-        add(
-          'difficulty',
-          'Difficulty',
-          block.difficulty ? compact.format(block.difficulty) : '—',
-          block.difficulty,
+        num(
+          'vsize',
+          chain === 'bch' ? 'Pool size' : 'Pool vsize',
+          stats?.vsize != null ? stats.vsize / 1e6 : null,
+          chain === 'bch' ? ' MB' : ' MvB',
         )
-        fee('half', '30 min fee', stats?.halfHour || null)
-        fee('hour', '1 hour fee', stats?.hour || null)
-        const period = chain === 'btc' ? 210000 : 840000
+        if (chain !== 'bch') {
+          add(
+            'difficulty',
+            'Difficulty',
+            block.difficulty ? compact.format(block.difficulty) : '—',
+            block.difficulty,
+          )
+          fee('half', '30 min fee', stats?.halfHour || null)
+          fee('hour', '1 hour fee', stats?.hour || null)
+        }
+        const period = chain !== 'ltc' ? 210000 : 840000
         num('halving', 'Halving in', period - (block.height % period), ' blocks')
       }
     }
@@ -293,12 +309,16 @@
     add('height', 'Height', '#' + block.height.toLocaleString(), block.height)
     num(
       'load',
-      eth ? 'Gas used' : 'Weight',
+      eth ? 'Gas used' : chain === 'bch' ? 'Reference usage' : 'Weight',
       block.limit ? (block.used / block.limit) * 100 : null,
       '%',
     )
-    num('used', eth ? 'Gas consumed' : 'Weight units', block.used)
-    num('limit', eth ? 'Gas limit' : 'Weight limit', block.limit)
+    num('used', eth ? 'Gas consumed' : chain === 'bch' ? 'Block bytes' : 'Weight units', block.used)
+    num(
+      'limit',
+      eth ? 'Gas limit' : chain === 'bch' ? 'Reference bytes' : 'Weight limit',
+      block.limit,
+    )
     num('tx', 'Transactions', block.rows.length)
     fee('median', 'Median rate', medianRate)
     fee('high', 'Highest rate', highRate)
@@ -335,13 +355,21 @@
       num('interval', 'Median interval', reading('Median block interval', history.interval), ' s')
       num('typical', 'Median tx/block', reading('Median transactions per block', history.tx))
       num('typicalSize', 'Median block size', reading('Median block size'), ' B')
-      num('usage', 'Median weight', reading('Median block weight'))
+      num(
+        'usage',
+        chain === 'bch' ? 'Median bytes' : 'Median weight',
+        reading('Median block weight'),
+      )
     } else {
       group = 'Recent · ' + history.count + ' linked block' + (history.count === 1 ? '' : 's')
       num('tps', 'Confirmed TPS', confirmedTPS)
       num('interval', 'Median interval', history.interval, ' s')
       num('typical', 'Median tx/block', history.tx)
-      num('usage', eth ? 'Median gas' : 'Median weight', history.used)
+      num(
+        'usage',
+        eth ? 'Median gas' : chain === 'bch' ? 'Median bytes' : 'Median weight',
+        history.used,
+      )
     }
     if (marketSupported) {
       group = 'Market · USD'

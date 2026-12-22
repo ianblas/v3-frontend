@@ -53,13 +53,10 @@ export function streetSignal(host: HTMLElement, chain: Chain, mirrored: boolean,
           const number = '#' + (block.height + 1).toLocaleString('en-US')
           sign.textContent = number
           fee.textContent = estimate ?? 'Fee —'
-          const size = chain === 'eth' ? '21,000 gas' : '140 vB'
+          const size = chain === 'eth' ? '21,000 gas' : chain === 'bch' ? '226 B' : '140 vB'
           button.title = [
-            (available ? 'Open pending ' : 'Upcoming ') +
-              chain.toUpperCase() +
-              ' block ' +
-              number,
-            !['eth', 'btc', 'ltc'].includes(chain)
+            (available ? 'Open pending ' : 'Upcoming ') + chain.toUpperCase() + ' block ' + number,
+            !['eth', 'btc', 'ltc', 'bch'].includes(chain)
               ? 'Median rate ' + (estimate ?? 'unavailable')
               : 'Estimated transfer fee (' + size + ') ' + (estimate ?? 'unavailable'),
             available ? 'Inclusion is not guaranteed' : 'Projection unavailable',

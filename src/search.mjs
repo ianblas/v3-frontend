@@ -57,7 +57,7 @@ export function shopMatches(value, networks) {
           id: shop.id,
           name: shop.name,
           rank,
-          note: name + (shop.site ? ' · Data source' : ' · Activity'),
+          note: name + (shop.site && symbol !== 'bch' ? ' · Data source' : ' · Activity'),
         })
     }
   }

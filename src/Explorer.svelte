@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { cashName } from './venues.mjs'
   import { explorer, recordLink } from './explorerPreference.mjs'
   import { groups, blockCSV } from './blockTools.mjs'
   import TransactionLink from './TransactionLink.svelte'
@@ -88,6 +89,7 @@
             t.id,
             t.selector,
             t.activity,
+            chain === 'bch' ? cashName(t.activity) : '',
             t.execution,
             t.from,
             t.to,
@@ -228,21 +230,25 @@
           <dd>{total}</dd>{/if}
         {#if block.difficulty != null}<dt>Difficulty</dt>
           <dd>{block.difficulty.toLocaleString()}</dd>{/if}
-        {#if block.bytes != null}<dt>Size</dt>
+        {#if block.bytes != null && chain !== 'bch'}<dt>Size</dt>
           <dd>{block.bytes.toLocaleString()} bytes</dd>{/if}
       </dl>
       <dl class="dataRows">
-        <dt title="Used capacity as a share of the block limit.">
-          {eth ? 'Gas Used' : 'Block Weight'}
+        <dt
+          title={chain === 'bch'
+            ? 'Share of the 32 MB display reference. The consensus limit is adaptive.'
+            : 'Used capacity as a share of the block limit.'}
+        >
+          {eth ? 'Gas Used' : chain === 'bch' ? 'Block Size (B)' : 'Block Weight'}
         </dt>
         <dd class="inline">
           {block.used.toLocaleString()}
-          {eth ? '' : 'WU'} <span class="muted">({load.toFixed(2)}%)</span>
+          {eth || chain === 'bch' ? '' : 'WU'} <span class="muted">({load.toFixed(2)}%)</span>
           <progress aria-label="Block capacity used" value={block.used} max={block.limit}
           ></progress>
         </dd>
-        <dt>{eth ? 'Gas Limit' : 'Weight Limit'}</dt>
-        <dd>{block.limit.toLocaleString()} {eth ? '' : 'WU'}</dd>
+        <dt>{eth ? 'Gas Limit' : chain === 'bch' ? 'Reference size (B)' : 'Weight Limit'}</dt>
+        <dd>{block.limit.toLocaleString()} {eth || chain === 'bch' ? '' : 'WU'}</dd>
         {#if eth && block.baseFee != null}
           <dt>Base Fee Per Gas</dt>
           <dd>{block.baseFee} Gwei</dd>
@@ -380,7 +386,9 @@
             <thead>
               <tr>
                 <th>Transaction Hash</th><th>{eth ? 'Method' : 'Activity'}</th>
-                {#if eth}<th>From</th><th>To</th>{:else}<th>Virtual Size (vB)</th>{/if}
+                {#if eth}<th>From</th><th>To</th>{:else}<th>
+                    {chain === 'bch' ? 'Size (B)' : 'Virtual Size (vB)'}
+                  </th>{/if}
                 <th>{eth ? 'Value' : 'Output Total'} ({chain.toUpperCase()})</th><th>
                   {eth ? 'Gas Price' : 'Fee Rate'} ({unit(chain)})
                 </th><th>Txn Fee ({chain.toUpperCase()})</th>
@@ -398,7 +406,9 @@
                         ? describe(row, $registry)
                         : row.id === block.rows[0]?.id
                           ? 'Coinbase'
-                          : row.activity || 'Transfer'}
+                          : chain === 'bch'
+                            ? cashName(row.activity)
+                            : row.activity || 'Transfer'}
                     </span>
                   </td>
                   {#if eth}
@@ -408,7 +418,9 @@
                     <td data-label="To">
                       {#if row.to}<AddressLink {chain} address={row.to} />{:else}Contract creation{/if}
                     </td>
-                  {:else}<td data-label="Virtual Size (vB)">{row.vsize ?? '—'}</td>{/if}
+                  {:else}<td data-label={chain === 'bch' ? 'Size (B)' : 'Virtual Size (vB)'}>
+                      {row.vsize ?? '—'}
+                    </td>{/if}
                   <td
                     data-label={(eth ? 'Value' : 'Output Total') + ' (' + chain.toUpperCase() + ')'}
                   >

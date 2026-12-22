@@ -13,7 +13,7 @@ export function pendingMapEnabled(options, slot) {
   return options.tileCabins && !!slot?.ids?.length
 }
 
-export function cabinMap(ids, rows, eth, base, mirrored, matrix, confirmed = false) {
+export function cabinMap(ids, rows, eth, base, mirrored, matrix, confirmed = false, extra = 0) {
   const measured = confirmed && eth && ids?.every((id) => rows.get(id)?.used > 0)
   // Count-only blocks and incomplete rows must never acquire invented areas.
   if (
@@ -26,15 +26,23 @@ export function cabinMap(ids, rows, eth, base, mirrored, matrix, confirmed = fal
   )
     return
   const price = (r) => (base == null ? r.fee : base + tipAt(r, base))
-  const cells = busMap(ids, rows, eth, price, measured, confirmed ? 'block' : 'fee', width / height)
+  const cells = busMap(
+    ids,
+    rows,
+    eth,
+    price,
+    measured,
+    confirmed ? 'block' : 'fee',
+    width / (height + extra),
+  )
   const { ramp } = mapPalette(eth, matrix)
   const layout = new Map()
   for (const c of cells) {
     // The street root flips the second pane. Counter-mirror the ordering.
     const x = (c.x + c.w / 2 - 0.5) * width * (mirrored ? -1 : 1)
-    const y = top + (c.y + c.h / 2) * height
+    const y = top + (c.y + c.h / 2) * (height + extra)
     const w = c.w * width,
-      h = c.h * height
+      h = c.h * (height + extra)
     const diameter = Math.min(w, h)
     const color = ramp[Math.round(c.level * 127)]
     layout.set(c.id, { id: c.id, x, y, w, h, diameter, color, rate: c.rate, size: c.size })
@@ -44,11 +52,11 @@ export function cabinMap(ids, rows, eth, base, mirrored, matrix, confirmed = fal
 
 // Finish walking before changing form. Reverse the phases at the rear
 // door so a departing tile becomes a person before it moves.
-export function tileFlight(tile, progress, exiting) {
+export function tileFlight(tile, progress, exiting, extra = 0) {
   const phase = Math.max(0, Math.min(1, exiting ? 1 - progress : progress))
   const t = Math.min(1, phase / 0.64)
   const u = 1 - t
-  const door = exiting ? rearDoorY : 64
+  const door = exiting ? rearDoorY + extra : 64
   const start = threshold - BUS_X
   const x = start * u * u * u - 3 * 17 * u * u * t + tile.x * t * t * t
   const y = t === 1 ? tile.y : door + (tile.y - door) * smooth(t)

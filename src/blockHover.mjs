@@ -8,7 +8,8 @@ export function blockRate(chain, block, live) {
   if (typicalRates.has(block)) return typicalRates.get(block)
   let value = null
   if (block.rows) {
-    const txs = chain === 'btc' || chain === 'ltc' ? block.rows.slice(1) : block.rows
+    const txs =
+      chain === 'bch' || chain === 'btc' || chain === 'ltc' ? block.rows.slice(1) : block.rows
     value = median(txs.map((t) => t.fee).filter(Number.isFinite))
   } else if (Number.isFinite(block.median)) {
     value = block.median
@@ -61,8 +62,25 @@ export function blockTooltip(chain, price, target) {
   const fee = first
     ? signal
     : transferLabel(chain, blockRate(chain, block ?? live.projections[index], live), price)
+  let capacity = ''
+  if (chain === 'bch') {
+    const limit = block?.limit ?? 32000000
+    const used = block?.used ?? Math.round(live.projections[index].load * limit)
+    if (limit > 0 && Number.isFinite(used)) {
+      const pct = (used / limit) * 100
+      capacity =
+        '\n' +
+        used.toLocaleString('en-US') +
+        ' B / ' +
+        limit / 1e6 +
+        ' MB ref. · ' +
+        (pct > 0 && pct < 0.01 ? '<0.01' : pct.toFixed(2)) +
+        '%'
+    }
+  }
   return (
     blockTitle(!!block, height) +
+    capacity +
     '\n' +
     (fee ? (first ? 'Transfer ' : 'Transfer at median rate ') + fee : 'Fee —')
   )
@@ -86,7 +104,9 @@ export function transactionTooltip(chain, row, height, confirmed, name, rate, co
             ? 'gwei'
             : chain === 'btc'
               ? 'sat/vB'
-              : 'lit/vB'),
+              : chain === 'bch'
+                ? 'sat/B'
+                : 'lit/vB'),
     )
   const size = eth ? row.used || row.estimatedGas || row.gas : row.vsize
   if (size > 0)
@@ -100,7 +120,9 @@ export function transactionTooltip(chain, row, height, confirmed, name, rate, co
               : row.estimatedGas
                 ? ' est. gas'
                 : ' gas limit'
-            : ' vB'),
+            : chain === 'bch'
+              ? ' B'
+              : ' vB'),
     )
   return title + '\n' + details.join(' · ')
 }

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { explorer, chooseExplorer, useTxStreet } from './explorerPreference.mjs'
   import { relayBase } from './relayBase.mjs'
+  import { seasonalTheme, themeChoice, nextMidnight } from './season.mjs'
   import { laneScroll } from './laneScroll.mjs'
   import { coinColor } from './streetPaint.mjs'
   import { monitorFrames } from './frameMonitor'
@@ -14,7 +15,7 @@
   import ModLibrary from './mods/ModLibrary.svelte'
   import MoneroRecord from './MoneroRecord.svelte'
   import NativeData from './mods/NativeData.svelte'
-  import { monero, moneroStream } from './monero'
+  import { monero, moneroStream, cityMonero } from './monero'
   import Isabella from './Isabella.svelte'
   import { observeStreet, type StreetFeed } from './mods/streets'
   import type { Network as Coin } from './mods/types'
@@ -78,43 +79,68 @@
   let opening = $state(startup?.active ?? false)
   let expired = $state(false)
   let registryReady = $state(false)
-  const frames = $state({ eth: 0, btc: 0, ltc: 0 })
-  const noPool = $state({ eth: false, btc: false, ltc: false })
-  const noBlock = $state({ eth: false, btc: false, ltc: false })
+  const frames = $state({ eth: 0, btc: 0, ltc: 0, bch: 0 })
+  const noPool = $state({ eth: false, btc: false, ltc: false, bch: false })
+  const noBlock = $state({ eth: false, btc: false, ltc: false, bch: false })
   let settingsTab = $state(restored.settings)
+  let selectedTheme = $state<ReturnType<typeof themeChoice>>('Auto')
   let options = $state({
     roofs: false,
     linked: false,
     tileCabins: true,
     showMaps: true,
-    theme: 'Default' as 'Default' | 'Holiday' | 'Matrix',
+    theme: seasonalTheme() as 'Default' | 'Holiday' | 'Matrix',
     motion: true,
     fps: 60,
     eth: 25,
     btc: 5,
     ltc: 5,
+    bch: 5,
   })
   setContext('street-style', options)
   setContext('inspect-address', inspectAddress)
   try {
     const saved = JSON.parse(localStorage.getItem('lab-options') || '{}')
-    if (['Default', 'Holiday', 'Matrix'].includes(saved.theme)) options.theme = saved.theme
-    else if (saved.winter === true) options.theme = 'Holiday'
+    const initialTheme = themeChoice(saved)
+    selectedTheme = initialTheme
+    if (initialTheme !== 'Auto') options.theme = initialTheme
     for (const k of ['roofs', 'linked', 'motion', 'tileCabins', 'showMaps'] as const)
       if (typeof saved[k] === 'boolean') options[k] = saved[k]
-    for (const c of ['eth', 'btc', 'ltc'] as const)
+    for (const c of ['eth', 'btc', 'ltc', 'bch'] as const)
       if (Number.isInteger(saved[c]) && saved[c] > 0 && saved[c] <= (c === 'eth' ? 100 : 30))
         options[c] = saved[c]
     if ([15, 30, 60].includes(saved.fps)) options.fps = saved.fps
   } catch {}
   $effect(() => {
+    if (selectedTheme !== 'Auto') {
+      options.theme = selectedTheme
+      return
+    }
+    let timer: number
+    function syncSeason() {
+      clearTimeout(timer)
+      const now = new Date()
+      options.theme = seasonalTheme(now)
+      timer = window.setTimeout(syncSeason, nextMidnight(now))
+    }
+    syncSeason()
+    document.addEventListener('visibilitychange', syncSeason)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', syncSeason)
+    }
+  })
+  $effect(() => {
     try {
-      localStorage.setItem('lab-options', JSON.stringify(options))
+      localStorage.setItem(
+        'lab-options',
+        JSON.stringify({ ...options, theme: selectedTheme, manualTheme: selectedTheme !== 'Auto' }),
+      )
     } catch {}
   })
 
-  const chains: Chain[] = ['eth', 'btc', 'ltc']
-  const names = { eth: 'Ethereum', btc: 'Bitcoin', ltc: 'Litecoin' }
+  const chains: Chain[] = ['eth', 'btc', 'ltc', 'bch']
+  const names = { eth: 'Ethereum', btc: 'Bitcoin', ltc: 'Litecoin', bch: 'Bitcoin Cash' }
   type Panel = import('svelte').Snippet<[string, boolean]>
   const panels = $state<Partial<Record<Chain, Panel>>>({})
   function openData(chain: Chain, data: string) {
@@ -123,27 +149,35 @@
       views = { ...views, [key]: { chain, data, initial: '', house: '', tab: '', block: null } }
     raise(key)
   }
-  let historyByChain = $state.raw<Record<Chain, Block[]>>({ eth: [], btc: [], ltc: [] })
+  let historyByChain = $state.raw<Record<Chain, Block[]>>({ eth: [], btc: [], ltc: [], bch: [] })
   const lookingBack = $state<Partial<Record<Chain, boolean>>>({})
   const archives = $derived.by(() => {
     const rows = (c: Chain): Block[] => linkedBlocks(historyByChain[c], blockCache[c], 12)
-    return { eth: rows('eth'), btc: rows('btc'), ltc: rows('ltc') }
+    return { eth: rows('eth'), btc: rows('btc'), ltc: rows('ltc'), bch: rows('bch') }
   })
   const current = $derived({
     eth: historyByChain.eth[0] ?? null,
     btc: historyByChain.btc[0] ?? null,
     ltc: historyByChain.ltc[0] ?? null,
+    bch: historyByChain.bch[0] ?? null,
   })
-  let status = $state({ eth: 'Connecting…', btc: 'Connecting…', ltc: 'Connecting…' })
+  let status = $state({
+    eth: 'Connecting…',
+    btc: 'Connecting…',
+    ltc: 'Connecting…',
+    bch: 'Connecting…',
+  })
   let watch = $state<string[]>([])
   const xmr = 'xmr' as Chain
   const trackedChains = [...chains, xmr]
   let xmrWatch = $state<string[]>([])
+  let cashWatch = $state<string[]>([])
   let liteWatch = $state<string[]>([])
   const followed = $derived({
     eth: watch.filter((x) => x.startsWith('0x')),
     btc: watch.filter((x) => !x.startsWith('0x')),
     ltc: liteWatch,
+    bch: cashWatch,
     xmr: xmrWatch,
   })
   const tracing: Record<string, string> = {}
@@ -165,11 +199,16 @@
     else display({ chain: c, initial: id, block: null, tab: '', house: '', observation })
   }
   const stops: Partial<Record<Chain, () => void>> = {}
-  let snapshots = $state.raw<Record<Chain, Pool | null>>({ eth: null, btc: null, ltc: null })
+  let snapshots = $state.raw<Record<Chain, Pool | null>>({
+    eth: null,
+    btc: null,
+    ltc: null,
+    bch: null,
+  })
   // An inspector may receive a receipt before the next street poll. Keep
   // that evidence out of block history and out of the worker's delta base.
   type Inclusion = { height: number; hash: string; row: Pick<Transaction, 'id' | 'from' | 'nonce'> }
-  let inclusions = $state.raw<Record<Chain, Inclusion[]>>({ eth: [], btc: [], ltc: [] })
+  let inclusions = $state.raw<Record<Chain, Inclusion[]>>({ eth: [], btc: [], ltc: [], bch: [] })
   // Do not rescan the Bitcoin inventory for an Ethereum update (or vice versa).
   const reconciled: Partial<Record<Chain, ReturnType<typeof reconcilePool>>> = {}
   const estimateGas = gasForecaster()
@@ -200,7 +239,12 @@
       }
       return applyPolicy(next.result, c, blocks, ranker, estimator)
     }
-    return { eth: reconcile('eth'), btc: reconcile('btc'), ltc: reconcile('ltc') }
+    return {
+      eth: reconcile('eth'),
+      btc: reconcile('btc'),
+      ltc: reconcile('ltc'),
+      bch: reconcile('bch'),
+    }
   })
   const prices = $state<Partial<Record<Chain, number>>>({})
   const estimates = $state<Partial<Record<Chain, string>>>({})
@@ -209,6 +253,7 @@
     eth: 'Connecting to mempool…',
     btc: 'Connecting to mempool…',
     ltc: 'Connecting to mempool…',
+    bch: 'Connecting to mempool…',
   })
 
   type Inspector = {
@@ -640,7 +685,7 @@
         seats: $services.get('txstreet.seating@1')(pool, buses, c, p.rows),
       })
     }
-    return { eth: get('eth'), btc: get('btc'), ltc: get('ltc') }
+    return { eth: get('eth'), btc: get('btc'), ltc: get('ltc'), bch: get('bch') }
   })
   let marketSupported = $state(false)
   let discoverySupported = $state(false)
@@ -656,8 +701,26 @@
   let earlyCity = $state(false)
   let comparisonSupported = $state(false)
   let discovered = $state.raw<Source[]>([])
+  const cityFeeds = $state<Record<string, boolean>>({})
+  for (const coin of ['btc', 'ltc', 'bch', 'xmr']) {
+    try {
+      cityFeeds[coin] = localStorage.getItem('lab-' + coin + '-source') === 'txcity'
+    } catch {}
+  }
+  function chooseCity(coin: string, on: boolean) {
+    if (!!cityFeeds[coin] === on) return
+    cityFeeds[coin] = on
+    try {
+      localStorage.setItem('lab-' + coin + '-source', on ? 'txcity' : 'default')
+    } catch {}
+    if (coin === 'xmr') return
+    const c = coin as Chain
+    snapshots = { ...snapshots, [c]: null }
+    poolStatus[c] = 'Connecting to mempool…'
+    if (stops[c]) connect(c)
+  }
   const adapters = $derived([
-    monero,
+    cityFeeds.xmr ? cityMonero : monero,
     ...$running.filter(
       (m) => m.manifest.network && m.manifest.network.symbol !== 'xmr' && m.hooks.fetchStreet,
     ),
@@ -705,6 +768,7 @@
     eth: 'Ethereum relay',
     btc: 'Bitcoin relay',
     ltc: 'Litecoin relay',
+    bch: 'Chaingraph',
   })
   let discoveryError = $state('')
   let endEthPool: (() => void) | undefined
@@ -793,7 +857,10 @@
             endEthPool?.()
             endEthPool = undefined
           }
-        : startPool(c)
+        : startPool(
+            c,
+            cityFeeds[c] ? { id: 'txcity', name: 'TxCity · limited', pollMs: 10500 } : undefined,
+          )
     const acceptBlock = (b: Block) => {
       const tip = historyByChain[c][0]
       const fork =
@@ -830,6 +897,7 @@
     if (!followed[chain].includes(id) && id.length !== 42) locator = { chain, id }
     else if (locator?.chain === chain && locator.id === id) locator = null
     if (chain === xmr) xmrWatch = toggleFollow('xmr', xmrWatch, id)
+    else if (chain === 'bch') cashWatch = toggleFollow(chain, cashWatch, id)
     else if (chain === 'ltc') liteWatch = toggleFollow(chain, liteWatch, id)
     else watch = toggleFollow(chain, watch, id)
   }
@@ -855,6 +923,7 @@
       })
     const refresh = setInterval(refreshContracts, 3600000)
     xmrWatch = loadFollows('xmr')
+    cashWatch = loadFollows('bch')
     liteWatch = loadFollows('ltc')
     watch = loadFollows('eth')
     // Consume a shared page's selection once. Subsequent reloads use the workspace.
@@ -975,7 +1044,7 @@
               feeds = { ...feeds, [id]: state }
             },
             $services.get('txstreet.seating@1'),
-            id === xmr ? moneroStream : undefined,
+            id === xmr && !cityFeeds.xmr ? moneroStream : undefined,
           ),
         )
         subscriptions.set(id, {
@@ -1252,6 +1321,7 @@
   onstorage={(e) => {
     if (e.key === 'lab-follow') watch = loadFollows('eth')
     if (e.key === 'lab-follow-xmr') xmrWatch = loadFollows('xmr')
+    if (e.key === 'lab-follow-bch') cashWatch = loadFollows('bch')
     if (e.key === 'lab-follow-ltc') liteWatch = loadFollows('ltc')
   }}
   onresize={() => (narrow = innerWidth < 760)}
@@ -1270,7 +1340,7 @@
       recent={feeds.xmr.archive}
       block={feeds.xmr.archive[0]}
       pool={feeds.xmr.live?.pool ?? null}
-      feed="Monero relay"
+      feed={cityFeeds.xmr ? 'TxCity · limited' : 'Monero relay'}
       unavailable={feeds.xmr.error ?? 'Blocks only'}
       processorHistory={false}
       {marketSupported}
@@ -1293,7 +1363,8 @@
         feeReadings[c] = value
         estimates[c] = estimate
       }}
-      processorHistory={c !== 'eth' || (source?.id === 'publicnode' && !source.relay)}
+      processorHistory={c !== 'bch' &&
+        (c !== 'eth' || (source?.id === 'publicnode' && !source.relay))}
       backlog={streets[c]?.backlog}
       streetCount={c === 'eth' && streets.eth ? ethStreetCount(streets.eth) : undefined}
       {marketSupported}
@@ -1552,7 +1623,7 @@
   {#if minimized.length || pinKeys.size || stack.length > 1}
     <footer>
       <div bind:clientWidth={barWidth} class="tasks" role="group" aria-label="Taskbar">
-        {#if watch.length || liteWatch.length || xmrWatch.length}
+        {#if watch.length || liteWatch.length || cashWatch.length || xmrWatch.length}
           {#each trackedChains as c (c)}
             <Following
               chain={c}
@@ -1858,7 +1929,7 @@
             Replay street tour
           </button>
           <h4>Appearance and motion</h4>
-          <ThemePicker bind:theme={options.theme} />
+          <ThemePicker theme={options.theme} bind:choice={selectedTheme} />
           <a
             href="/characters"
             target="_blank"
@@ -1956,8 +2027,8 @@
           <p>
             Explorer and share links open {$useTxStreet
               ? 'TxStreet pages'
-              : 'Etherscan, mempool.space, Litecoin Space or XMRChain'}. Street windows stay in
-            place.
+              : 'Etherscan, mempool.space, Litecoin Space, BCH Explorer or XMRChain'}. Street
+            windows stay in place.
           </p>
         </div>
         <div class="surfaceSheet">
@@ -1966,7 +2037,11 @@
             <div class="feed">
               <img src={'/art/' + c + '.png'} alt="" />
               <div>
-                <b>{names[c]}</b> · {c === 'eth' ? (source?.name ?? 'Blocks only') : blockNames[c]}
+                <b>{names[c]}</b> · {c === 'eth'
+                  ? (source?.name ?? 'Blocks only')
+                  : cityFeeds[c]
+                    ? 'TxCity · limited'
+                    : blockNames[c]}
                 <p>
                   {#if !visible.includes(c) && !Object.values(views).some((v) => v.chain === c) && !followed[c].length}Inactive
                   {:else}{status[c] || 'Following blocks'} · {pools[c]
@@ -2014,6 +2089,8 @@
                     <PoolComparison />
                   {/if}
                   {#if discoveryError}<p>{discoveryError}</p>{/if}
+                {:else}
+                  {@render cityPicker(c, names[c], blockNames[c])}
                 {/if}
               </div>
             </div>
@@ -2021,14 +2098,16 @@
           <div class="feed">
             <img src="/art/xmr.png" alt="" />
             <div>
-              <b>Monero</b> · TxStreet relay
+              <b>Monero</b> · {cityFeeds.xmr ? 'TxCity · limited' : 'TxStreet relay'}
               <p>
                 {feeds.xmr?.error ??
                   (feeds.xmr?.live
                     ? feeds.xmr.live.pool.stream &&
                       feeds.xmr.stats?.['Pending source'] === 'ZeroMQ + RPC'
                       ? 'Streaming · ZeroMQ + RPC'
-                      : 'RPC snapshot'
+                      : cityFeeds.xmr
+                        ? 'TxCity snapshot'
+                        : 'RPC snapshot'
                     : feeds.xmr
                       ? 'Blocks only'
                       : visible.includes(xmr)
@@ -2038,6 +2117,7 @@
               {#if feeds.xmr?.live}<small>
                   {feeds.xmr.live.pool.ids.length.toLocaleString()} pending
                 </small>{/if}
+              {@render cityPicker('xmr', 'Monero', 'TxStreet relay')}
             </div>
           </div>
           <p>
@@ -2058,3 +2138,20 @@
     </div>
   </FloatingWindow>
 {/if}
+
+{#snippet cityPicker(coin: string, title: string, primary: string)}
+  <div class="sourceLabel">Mempool source</div>
+  <div class="sources" role="group" aria-label={title + ' mempool source'}>
+    <button aria-pressed={!cityFeeds[coin]} onclick={() => chooseCity(coin, false)}>
+      {primary}
+    </button>
+    <button aria-pressed={!!cityFeeds[coin]} onclick={() => chooseCity(coin, true)}>
+      TxCity · limited
+    </button>
+  </div>
+  {#if cityFeeds[coin]}<p>
+      TxCity’s pending list may be incomplete. Checks every 10.5s.
+      {#if coin !== 'xmr'}Values and fee rates are rounded. Project labels may be missing.{/if}
+      Blocks and lookups stay on {primary}.
+    </p>{/if}
+{/snippet}

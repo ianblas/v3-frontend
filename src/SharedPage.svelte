@@ -16,7 +16,13 @@
   import { refreshContracts, observeProjects } from './contracts'
 
   let { item }: { item: SharedItem | null } = $props()
-  const names = { eth: 'Ethereum', btc: 'Bitcoin', ltc: 'Litecoin', xmr: 'Monero' }
+  const names = {
+    eth: 'Ethereum',
+    btc: 'Bitcoin',
+    ltc: 'Litecoin',
+    bch: 'Bitcoin Cash',
+    xmr: 'Monero',
+  }
   const xmr = 'xmr' as Chain
   const street = $derived(item ? visualizerPath(item) : '/v/eth-btc')
   const title = $derived(
@@ -92,6 +98,7 @@
     eth: item?.chain === 'eth' ? watch : loadFollows('eth'),
     btc: item?.chain === 'btc' ? watch : loadFollows('btc'),
     ltc: item?.chain === 'ltc' ? watch : loadFollows('ltc'),
+    bch: item?.chain === 'bch' ? watch : loadFollows('bch'),
   })
   function toggle(id: string) {
     if (item) watch = toggleFollow(item.chain, watch, id)

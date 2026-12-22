@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { cashName } from './venues.mjs'
   import type { Chain } from './features'
   import type { Pool } from './mempool'
   import { rate, unit, amount, type Block, type Transaction } from './live'
@@ -46,7 +47,9 @@
         ? describe(t, $registry)
         : !snapshot.pending && rows[0] === t
           ? 'Coinbase'
-          : t.activity || 'Transfer'
+          : chain === 'bch'
+            ? cashName(t.activity)
+            : t.activity || 'Transfer'
   const size = (t: Transaction) => t.used ?? t.vsize ?? t.gas ?? 0
   const matches = $derived.by(() => {
     const filter = types.find((t) => t.label === category)

@@ -1,5 +1,5 @@
 export const rollupsEnabled = import.meta.env?.VITE_ROLLUPS === '1'
-const supported = ['eth', 'btc', 'ltc']
+const supported = ['eth', 'btc', 'ltc', 'bch']
 const rollups = ['arb', 'base']
 export function streetsFromPath(path, enableRollups = rollupsEnabled, registered = []) {
   const match = /^\/v\/([a-z][a-z0-9]{1,9}(?:-[a-z][a-z0-9]{1,9})?)\/?$/i.exec(path)

@@ -11,8 +11,8 @@
     network,
     names,
     favorites,
-    blocks = { eth: [], btc: [], ltc: [] },
-    pools = { eth: null, btc: null, ltc: null },
+    blocks = { eth: [], btc: [], ltc: [], bch: [] },
+    pools = { eth: null, btc: null, ltc: null, bch: null },
     source,
   }: {
     street: string
@@ -32,7 +32,7 @@
   <div class="find">
     <GlobalSearch
       {names}
-      chains={['eth', 'btc', 'ltc', 'xmr' as Chain]}
+      chains={['eth', 'btc', 'ltc', 'bch', 'xmr' as Chain]}
       blocks={{ ['xmr' as Chain]: [], ...blocks }}
       pools={{ ['xmr' as Chain]: null, ...pools }}
       {source}

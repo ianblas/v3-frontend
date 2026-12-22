@@ -4,8 +4,8 @@
   const active = $derived($activeMods.find((m) => m.code?.includes('theme')))
   const custom = $derived($running.find((m) => m.manifest.id === active?.id)?.hooks.theme)
   const installed = $derived($library.installed.filter((x) => x.mod.code?.includes('theme')))
-  const themes = ['Default', 'Holiday', 'Matrix'] as const
-  let { theme = $bindable() }: { theme: (typeof themes)[number] } = $props()
+  const themes = ['Auto', 'Default', 'Holiday', 'Matrix'] as const
+  let { theme, choice = $bindable() }: { theme: string; choice: (typeof themes)[number] } = $props()
   let menu: HTMLDetailsElement
   function close() {
     menu.open = false
@@ -30,19 +30,21 @@
   Street theme
   <details bind:this={menu}>
     <summary aria-label={'Street theme, ' + (custom?.name ?? theme)}>
-      <span class={theme} style:background={custom?.swatch}></span>{custom?.name ?? theme}<b>⌄</b>
+      <span class={theme} style:background={custom?.swatch}></span>{custom?.name ??
+        (choice === 'Auto' ? 'Auto · ' + theme : theme)}<b>⌄</b>
     </summary>
     <div class="list">
       {#each themes as name}
         <button
-          aria-pressed={!custom && theme === name}
+          aria-pressed={!custom && choice === name}
           onclick={() => {
             if (active) disable(active.id)
-            theme = name
+            choice = name
             close()
           }}
         >
-          <span class={name}></span>{name}{#if !custom && theme === name}<b>✓</b>{/if}
+          <span class={name === 'Auto' ? theme : name}
+          ></span>{name}{#if !custom && choice === name}<b>✓</b>{/if}
         </button>
       {/each}
       {#each installed as item}
