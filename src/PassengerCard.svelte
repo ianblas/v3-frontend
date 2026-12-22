@@ -4,6 +4,7 @@
   import { getContext } from 'svelte'
   import type { StartSpotlight } from './spotlight'
   import { signature } from './passengerV1.mjs'
+  import { isabella } from './passengerV3.mjs'
   import RiderSprite from './RiderSprite.svelte'
   import type { Chain } from './features'
   import { short, type Transaction } from './live'
@@ -84,7 +85,11 @@
     aria-label="Rotate transaction avatar"
     onclick={() => (turn = (turn + 1) % 4)}
   >
-    <RiderSprite {id} frame={[0, 6, 3, 6][turn]} flip={turn === 3} />
+    <RiderSprite
+      id={network?.symbol === 'xmr' ? isabella : id}
+      frame={[0, 6, 3, 6][turn]}
+      flip={turn === 3}
+    />
     <span aria-hidden="true">↻</span>
   </button>
   <div class="facts">

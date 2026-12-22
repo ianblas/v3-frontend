@@ -42,7 +42,7 @@ export default defineConfig({
   server: {
     watch: { ignored: ["**/relay/data/**"] },
     proxy: {
-      '^/relay/(?!contracts[.]json)': {
+      '^/relay/(?!(?:contracts|projects)[.]json)': {
         ws: true,
         target: process.env.TXSTREET_RELAY || 'http://127.0.0.1:5183',
         rewrite: (p) => p.slice(6),

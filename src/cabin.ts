@@ -2,7 +2,7 @@ import { tileLayer, type MapSource } from './cabinTiles'
 import { passengerBorder, borderScale } from './outlines'
 import type { Transaction } from './live'
 import { riderAt } from './seating.mjs'
-import { drawPassenger, passengerPixel } from './passengerV3.mjs'
+import { drawPassenger, passengerPixel, isabella } from './passengerV3.mjs'
 import { Container, Graphics, Sprite, Texture } from 'pixi.js'
 import { identity } from './crowd.mjs'
 import { smooth } from './fleet.mjs'
@@ -10,7 +10,7 @@ import { seat, cabinBounds, confirmedY } from './boarding.mjs'
 
 // Only the static part of the roster is rasterized. Street sprites own the
 // arriving passengers until the departing bus leaves the viewport.
-export function cabin(parent: Container, matrix: boolean) {
+export function cabin(parent: Container, matrix: boolean, privacy = false) {
   const inside = new Container()
   parent.addChild(inside)
   const floor = new Graphics()
@@ -34,7 +34,7 @@ export function cabin(parent: Container, matrix: boolean) {
   ctx.scale(3, 3)
   ctx.imageSmoothingEnabled = false
   const texture = Texture.from(canvas)
-  const tiles = tileLayer(bitmap, ctx, matrix, () => texture.source.update())
+  const tiles = tileLayer(bitmap, ctx, matrix, () => texture.source.update(), privacy)
   let mapped = false
   const layer = new Sprite(texture)
   layer.position.set(-40, 38)
@@ -75,7 +75,7 @@ export function cabin(parent: Container, matrix: boolean) {
   let lastRows: ReadonlyMap<string, Transaction> | undefined
   // Pointer picking is local to the existing bitmap. No per-seat Pixi objects.
   function opaque(id: string, u: number, v: number) {
-    return passengerPixel(id, 0, u, v)
+    return passengerPixel(privacy ? isabella : id, 0, u, v)
   }
   function pick(x: number, y: number): string {
     if (!inside.visible || inside.alpha < 0.25) return ''
@@ -223,7 +223,7 @@ export function cabin(parent: Container, matrix: boolean) {
       const alpha = group && !group.has(spot.id) && !marks?.has(spot.id) ? 82 : 255
       drawPassenger(
         bitmap.data,
-        spot.id,
+        privacy ? isabella : spot.id,
         0,
         matrix,
         canvas.width,
@@ -241,7 +241,7 @@ export function cabin(parent: Container, matrix: boolean) {
         if (!color) continue
         const size = p.diameter * borderScale
         ctx.drawImage(
-          passengerBorder(p.id, 0, true, color),
+          passengerBorder(privacy ? isabella : p.id, 0, true, color),
           40 + p.x - size / 2,
           p.y - 38 - size / 2,
           size,

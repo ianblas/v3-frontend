@@ -89,7 +89,7 @@ export function localMatches(chain, value, history, pool, followed, registry) {
   const h = blockHeight(value)
   if (h != null) {
     const b = history.find((b) => b.height === h)
-    add('block', b?.id ?? String(h), b ? 'Observed' : 'Look up height', b)
+    if (b || chain !== 'xmr') add('block', b?.id ?? String(h), b ? 'Observed' : 'Look up height', b)
   }
   const address = addressFor(chain, value)
   if (address) {

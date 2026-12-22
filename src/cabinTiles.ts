@@ -1,6 +1,6 @@
 import { portraitSize } from './tileMorph.mjs'
 import { cabinMap } from './cabinMap.mjs'
-import { drawPassenger } from './passengerV3.mjs'
+import { drawPassenger, isabella } from './passengerV3.mjs'
 import { smooth } from './fleet.mjs'
 import type { Transaction } from './live'
 
@@ -46,6 +46,7 @@ export function tileLayer(
   ctx: CanvasRenderingContext2D,
   matrix: boolean,
   upload: () => void,
+  privacy = false,
 ) {
   const words = new Uint32Array(bitmap.data.buffer)
   const colors = new Map<string, number>()
@@ -204,7 +205,7 @@ export function tileLayer(
       if (d)
         drawPassenger(
           bitmap.data,
-          c.id,
+          privacy ? isabella : c.id,
           0,
           matrix,
           stride,

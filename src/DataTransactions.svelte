@@ -9,15 +9,22 @@
     chain,
     pool,
     block,
+    forecast = false,
     inspect,
-  }: { chain: Chain; pool: Pool | null; block: Block; inspect: (id: string, b?: Block) => void } =
-    $props()
+  }: {
+    forecast?: boolean
+    chain: Chain
+    pool: Pool | null
+    block: Block
+    inspect: (id: string, b?: Block) => void
+  } = $props()
   let confirmed = $state(false),
     query = $state(''),
     category = $state(''),
     sort = $state('Feed order'),
     limit = $state(40)
-  const pending = $derived(!confirmed && !!pool?.ids.length)
+  const privateTransfers = $derived(String(chain) === 'xmr')
+  const pending = $derived(!confirmed && !!pool && (privateTransfers || !!pool.ids.length))
   const live = $derived({
     rows: pending ? pool!.rows : block.rows,
     block,
@@ -31,13 +38,15 @@
   const ids = $derived(
     idsOnly ? snapshot.ids.filter((id) => id.includes(query.trim().toLowerCase())) : [],
   )
-  const types = $derived(groups(chain, rows))
+  const types = $derived(privateTransfers ? [] : groups(chain, rows))
   const label = (t: Transaction) =>
-    chain === 'eth'
-      ? describe(t, $registry)
-      : !snapshot.pending && rows[0] === t
-        ? 'Coinbase'
-        : t.activity || 'Transfer'
+    privateTransfers
+      ? 'Private transfer'
+      : chain === 'eth'
+        ? describe(t, $registry)
+        : !snapshot.pending && rows[0] === t
+          ? 'Coinbase'
+          : t.activity || 'Transfer'
   const size = (t: Transaction) => t.used ?? t.vsize ?? t.gas ?? 0
   const matches = $derived.by(() => {
     const filter = types.find((t) => t.label === category)
@@ -67,7 +76,10 @@
 
 <section class="surfaceSheet">
   <div class="controlTabs">
-    {#if pool?.ids.length}<button aria-pressed={pending} onclick={() => select(false)}>
+    {#if pool && (privateTransfers || pool.ids.length)}<button
+        aria-pressed={pending}
+        onclick={() => select(false)}
+      >
         Pending
       </button>{/if}
     <button aria-pressed={!pending} onclick={() => select(true)}>
@@ -77,7 +89,7 @@
   <input
     type="search"
     aria-label="Filter transactions"
-    placeholder={idsOnly
+    placeholder={idsOnly || privateTransfers
       ? 'Transaction hash'
       : chain === 'eth'
         ? 'Hash, address, project or method'
@@ -86,17 +98,23 @@
     oninput={() => (limit = 40)}
   />
   {#if !idsOnly}<div class="options">
-      <select aria-label="Transaction type" bind:value={category} onchange={() => (limit = 40)}>
-        <option value="">All types</option>
-        {#each types as type}<option value={type.label}>
-            {type.label} ({type.ids.size})
-          </option>{/each}
-        {#if category && !types.some((t) => t.label === category)}<option value={category}>
-            {category} (0)
-          </option>{/if}
-      </select>
+      {#if !privateTransfers}<select
+          aria-label="Transaction type"
+          bind:value={category}
+          onchange={() => (limit = 40)}
+        >
+          <option value="">All types</option>
+          {#each types as type}<option value={type.label}>
+              {type.label} ({type.ids.size})
+            </option>{/each}
+          {#if category && !types.some((t) => t.label === category)}<option value={category}>
+              {category} (0)
+            </option>{/if}
+        </select>{/if}
       <select aria-label="Sort transactions" bind:value={sort}>
-        <option value="Feed order">{pending ? 'Feed order' : 'Block order'}</option>
+        <option value="Feed order">
+          {forecast ? 'Fee order' : pending ? 'Feed order' : 'Block order'}
+        </option>
         {#if pending && rows.some((t) => t.seen)}<option>Newest</option>{/if}
         <option>Highest fee rate</option><option>Lowest fee rate</option><option>
           Largest size
@@ -108,7 +126,9 @@
       ? snapshot.ids
       : rows
     ).length.toLocaleString()}
-    <small>{frozen ? 'Paused · hover' : snapshot.pending ? 'Pending' : 'Confirmed'}</small>
+    <small>
+      {frozen ? 'Paused · hover' : snapshot.pending || forecast ? 'Pending' : 'Confirmed'}
+    </small>
   </h3>
   {#if idsOnly}<p>
       Only hashes are available. Open a transaction for details.
@@ -140,7 +160,11 @@
           <span><b>{t.id.slice(0, 9)}…{t.id.slice(-5)}</b><small>{label(t)}</small></span>
           <span>
             <strong>{Number.isFinite(t.fee) ? rate(t.fee) + ' ' + unit(chain) : '—'}</strong><small>
-              {t.amount ? amount(t.amount, chain) : '—'}
+              {privateTransfers
+                ? t.size.toLocaleString() + ' B'
+                : t.amount
+                  ? amount(t.amount, chain)
+                  : '—'}
             </small>
           </span>
         </button>

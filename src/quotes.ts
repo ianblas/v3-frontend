@@ -9,7 +9,7 @@ export type Quote = {
   total_volume?: number
   last_updated: string
 }
-export const quotes = readable<Partial<Record<Chain, Quote>>>({}, (set) => {
+export const quotes = readable<Partial<Record<Chain | 'xmr', Quote>>>({}, (set) => {
   const controller = new AbortController()
   async function refresh() {
     try {

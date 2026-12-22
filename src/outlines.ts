@@ -25,7 +25,7 @@ const borders = new Map<string, HTMLCanvasElement>()
 export function passengerBorder(id: string, pose: number, seated = false, color = '#ffffff') {
   const t = traits(id)
   const key = [
-    t.shape < 32 ? 'cut' + t.cut : t.shape,
+    id === 'monero/isabella' ? id : t.shape < 32 ? 'cut' + t.cut : t.shape,
     t.variant,
     t.accessory,
     pose,

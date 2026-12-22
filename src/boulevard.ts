@@ -3,6 +3,7 @@ import type { Skin } from './mods/sdk'
 import { shopWindows } from './shopWindows'
 import { hoverColor } from './highlights.mjs'
 import { busPaint, pavement, streetPaint } from './streetPaint.mjs'
+import { cloudBank, driftClouds } from './clouds'
 import { lightOffset, laneEdge, marketExitX, rearDoorY, doorHalfSpan } from './streetLayout.mjs'
 import { Container, FillGradient, Graphics, Sprite, Text, TilingSprite, Texture } from 'pixi.js'
 import { courtyard, streetTile, tileLeft, tileWidth, type Theme } from './boulevardArt'
@@ -133,6 +134,7 @@ export function district(
     if (matrix) land.rect(laneEdge + 1, -above, 3, h + above).fill(0x32ee90)
     land.rect(laneEdge + 8, -above, 10, h + above).fill(matrix ? 0x2c7755 : pavement.curb)
   }
+  const privacy = String(chain) === 'xmr'
   const layout = marketLayout(left, chain)
   const slot = marketIndex(chain, shops)
   const bottom = layout.height(shops.length)
@@ -269,6 +271,14 @@ export function district(
   function strip(variant: number) {
     const group = new Container()
     group.alpha = sceneryOpacity
+    if (privacy) {
+      group.zIndex = 1_000_000
+      group.eventMode = 'none'
+      depth.addChild(group)
+      group.alpha = 1
+      cloudBank(group, left, variant, matrix)
+      return group
+    }
     parent.addChild(group)
     const park = new Container()
     group.addChild(park)
@@ -323,7 +333,8 @@ export function district(
       const g = strips[at] ?? (strips[at] = strip(at))
       g.visible = true
       g.y = bottom + row * 210
-      g.children[0].visible = g.y + 25 >= bottom
+      g.children[0].visible = privacy || g.y + 25 >= bottom
+      if (privacy) driftClouds(g.children[0] as Container, left, at, motion ? time : 0)
     }
     if (focus !== lastFocus) {
       lastFocus = focus
@@ -382,6 +393,7 @@ export function district(
       tile.height = height + above
     },
     destroyFronts() {
+      if (privacy) for (const g of strips) g.destroy({ children: true })
       for (const g of fronts) g.destroy({ children: true })
     },
   }
@@ -513,7 +525,35 @@ export function boulevardBus(
   const roofLogos: { logo: Text; y: number }[] = []
   const emblem = (under: Graphics, y: number, size: number) => {
     const fill = matrix ? 0xbaffdc : 0xffffff
-    if (chain === 'eth') {
+    if (network?.symbol === 'xmr') {
+      const s = size
+      under
+        .circle(0, y, s)
+        .fill(fill)
+        .poly([
+          -s * 0.77,
+          y + s * 0.33,
+          -s * 0.77,
+          y - s * 0.46,
+          0,
+          y + s * 0.16,
+          s * 0.77,
+          y - s * 0.46,
+          s * 0.77,
+          y + s * 0.33,
+          s * 0.52,
+          y + s * 0.33,
+          s * 0.52,
+          y + 0.06 * s,
+          0,
+          y + 0.5 * s,
+          -s * 0.52,
+          y + 0.06 * s,
+          -s * 0.52,
+          y + s * 0.33,
+        ])
+        .fill(matrix ? 0x008552 : 0xed6b27)
+    } else if (chain === 'eth') {
       under
         .poly([
           0,
@@ -627,7 +667,7 @@ export function boulevardBus(
     brakes.roundRect(s * 39 - 7, 272, 14, 7, 1.5).fill(matrix ? 0xb7ffb1 : 0xf52b49)
   body.addChild(brakes)
   skin?.bus?.({ front, shell, rear, chain })
-  const interior = cabin(body, matrix)
+  const interior = cabin(body, matrix, network?.symbol === 'xmr')
   const board = new Graphics()
   body.addChild(board)
   const label = lettering(body, 0, 19, 17, mirrored, matrix ? 0xbaffdc : 0xffffff)

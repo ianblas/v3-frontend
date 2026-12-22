@@ -23,7 +23,10 @@
     actions?: Snippet
     decoration?: Snippet
   } = $props()
-  const path = $derived(sharePath(chain, kind, id))
+  const linkable = $derived(
+    !!sharePath(chain, kind, id) ||
+      (String(chain) === 'xmr' && kind !== 'address' && /^[0-9a-f]{64}$/.test(id)),
+  )
 </script>
 
 <div class="recordHeading">
@@ -37,7 +40,7 @@
     <Slot area="record" record={{ chain, kind, id }} />
     {@render actions?.()}
     <ShareButton {chain} {kind} {id} />
-    {#if path}<a
+    {#if linkable}<a
         class="expandRecord"
         href={$explorer(chain, kind, id)}
         target="_blank"

@@ -83,7 +83,11 @@
 </script>
 
 {#snippet icon(id: Street)}
-  {#if nativeCoins[id]}<span
+  {#if String(id) === 'xmr'}<img
+      style:scale="1.2"
+      src="/art/xmr.png"
+      alt=""
+    />{:else if nativeCoins[id]}<span
       aria-hidden="true"
       class="glyph"
       style:background={nativeCoins[id].color}
@@ -119,7 +123,7 @@
       </svg>
     </span>
     <small
-      class="coinFee"
+      class={{ coinFee: true, monero: String(chain) === 'xmr' }}
       title={nativeCoins[chain]
         ? 'Median rate in next block'
         : chain === 'eth'
@@ -276,6 +280,10 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .coinFee.monero {
+    width: 88px;
+    font-variant-numeric: tabular-nums;
   }
   .trigger[aria-expanded='true'] {
     box-shadow: inset 0 -2px var(--link);

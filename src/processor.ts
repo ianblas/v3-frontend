@@ -16,7 +16,7 @@ export async function supports(feature: string) {
 
 // Request one delta after processing the preceding packet. On failure the
 // regular HTTP poll can resume from exactly the same cursor.
-export function poolSocket(chain: Chain, signal: AbortSignal) {
+export function poolSocket(chain: Chain | 'xmr', signal: AbortSignal) {
   let socket: WebSocket | undefined
   let retry = 0
   function close() {
@@ -25,7 +25,12 @@ export function poolSocket(chain: Chain, signal: AbortSignal) {
   }
   signal.addEventListener('abort', close, { once: true })
   return async (cursor: number) => {
-    if (Date.now() < retry || !(await supports('pool-websocket')) || signal.aborted) return
+    if (
+      Date.now() < retry ||
+      !(await supports(chain === 'xmr' ? 'xmr-websocket' : 'pool-websocket')) ||
+      signal.aborted
+    )
+      return
     try {
       const url = new URL(relayBase + '/stream/' + chain, location.href)
       url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'

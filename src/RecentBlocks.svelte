@@ -38,10 +38,14 @@
   } = $props()
   let limit = $state(4)
   let failed = $state('')
-  const rows = $derived<Block[]>(linkedBlocks(recent, cache[chain], chart ? 12 : limit))
+  const observedOnly = $derived(String(chain) === 'xmr')
+  const rows = $derived<Block[]>(
+    observedOnly ? recent.slice(0, limit) : linkedBlocks(recent, cache[chain], chart ? 12 : limit),
+  )
   const tail = $derived(rows.at(-1))
   const missing = $derived(
-    tail &&
+    !observedOnly &&
+      tail &&
       tail.height > 0 &&
       rows.length < (chart ? 12 : limit) &&
       hashFor(chain, tail.parent) === tail.parent
@@ -71,7 +75,7 @@
 <div class="recent">
   <div class="sectionTitle">
     <h3>Recent blocks</h3>
-    {#if limit > 4 || (tail && tail.height > 0 && !missing)}
+    {#if limit > 4 || (observedOnly ? recent.length > 4 : tail && tail.height > 0 && !missing)}
       <button aria-expanded={limit > 4} onclick={() => (limit = limit > 4 ? 4 : 8)}>
         {limit > 4 ? 'Show less ↑' : 'View more ↓'}
       </button>
@@ -93,13 +97,14 @@
       <button class="block edgeRow" {title} onclick={() => openBlock(b)}>{@render row()}</button>
     {/if}
   {/each}
+  {#if observedOnly && recent.length < 12}<p>Showing blocks observed this session.</p>{/if}
   {#if missing}
     {#if failed === missing}
       <button class="retry" onclick={() => (failed = '')}>Older block unavailable · Retry</button>
     {:else}
       <p role="status">Loading earlier blocks…</p>
     {/if}
-  {:else if limit > 4 && tail && tail.height > 0 && rows.length < 12}
+  {:else if limit > 4 && tail && tail.height > 0 && rows.length < (observedOnly ? recent.length : 12)}
     <button onclick={() => (limit = Math.min(12, rows.length + 4))}>Load older blocks ↓</button>
   {/if}
 </div>

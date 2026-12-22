@@ -2,7 +2,12 @@ import { writable, derived } from 'svelte/store'
 import { sharePath } from './sharing.mjs'
 
 const key = 'txstreet.explorer'
-const hosts = { eth: 'etherscan.io', btc: 'mempool.space', ltc: 'litecoinspace.org' }
+const hosts = {
+  xmr: 'xmrchain.net',
+  eth: 'etherscan.io',
+  btc: 'mempool.space',
+  ltc: 'litecoinspace.org',
+}
 const read = () => {
   try {
     return localStorage.getItem(key) !== 'external'

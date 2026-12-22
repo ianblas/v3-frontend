@@ -68,7 +68,7 @@
   const shops = $derived.by(() => {
     if (!opened || !text) return []
     const builtins = networks
-      .filter((c) => c !== 'eth')
+      .filter((c) => c !== 'eth' && String(c) !== 'xmr')
       .map((symbol) => ({
         symbol,
         name: names[symbol],
@@ -92,7 +92,10 @@
     ),
   ])
   const targets = $derived(
-    networks.map((chain) => ({ chain, id: hashFor(chain, text) })).filter((x) => x.id),
+    networks
+      .filter((c) => String(c) !== 'xmr')
+      .map((chain) => ({ chain, id: hashFor(chain, text) }))
+      .filter((x) => x.id),
   )
   const resolve = $derived(targets.length > 0 && !rows.length)
   function clear() {

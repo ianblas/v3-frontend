@@ -1,6 +1,6 @@
 import { passengerBorder } from './outlines'
 import { Rectangle, Texture } from 'pixi.js'
-import { paintPassenger, traits } from './passengerV3.mjs'
+import { paintPassenger, traits, isabella } from './passengerV3.mjs'
 
 // Allocate only for visible walkers. One turn uploads at most one 4 × 4
 // page, and neither foot movement nor breathing touches these textures.
@@ -27,11 +27,15 @@ function page() {
   return { ctx, sheet, slots }
 }
 
-export function walkingSheet() {
+export function walkingSheet(privacy = false) {
   const borders = new Map<HTMLCanvasElement, Texture>()
   const visibleBorders = new Set<HTMLCanvasElement>()
   function border(id: string, frame: number, seated = false) {
-    const canvas = passengerBorder(id, frame - (frame % 3), seated)
+    const canvas = passengerBorder(
+      privacy ? isabella : id,
+      privacy ? frame : frame - (frame % 3),
+      seated,
+    )
     visibleBorders.add(canvas)
     let texture = borders.get(canvas)
     if (!texture) {
@@ -55,7 +59,8 @@ export function walkingSheet() {
     const index = Math.floor(i / capacity)
     const { ctx, sheet, slots } = pages[index] ?? (pages[index] = page())
     const s = slots[i % capacity]
-    const frame = pose - (pose % 3)
+    if (privacy) id = isabella
+    const frame = privacy ? pose : pose - (pose % 3)
     if (s.id !== id || s.frame !== frame || s.matrix !== matrix || s.feet !== feet) {
       const { x, y } = s.texture.frame
       ctx.setTransform(tile / 64, 0, 0, tile / 64, x, y)

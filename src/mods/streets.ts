@@ -54,6 +54,25 @@ function transactions(input: StreetRow[], network: Network): Transaction[] {
       activity: r.activity || groups[0],
       amount: label(r.amount) ?? '',
       paid: label(r.paid),
+      ...(network.symbol === 'xmr'
+        ? {
+            payment: label((r as StreetRow & { payment?: string }).payment),
+            streetScale:
+              r.size < 1000
+                ? 0.55
+                : r.size < 1200
+                  ? 0.62
+                  : r.size < 1500
+                    ? 0.7
+                    : r.size < 2500
+                      ? 0.85
+                      : r.size < 7500
+                        ? 0.98
+                        : r.size < 50000
+                          ? 1.13
+                          : 1.32,
+          }
+        : {}),
     }
   })
 }
@@ -197,7 +216,14 @@ export function snapshot(
   return feed
 }
 
-export function observeStreet(mod: Running, publish: (state: StreetFeed) => void, seat = seating) {
+export function observeStreet(
+  mod: Running,
+  publish: (state: StreetFeed) => void,
+  seat = seating,
+  stream?: (signal: AbortSignal) => () => Promise<StreetSnapshot | undefined>,
+) {
+  const lifetime = new AbortController()
+  const receive = stream?.(lifetime.signal)
   const network = mod.manifest.network!
   let archive: Block[] = []
   let samples: NonNullable<StreetFeed['samples']> = []
@@ -205,6 +231,7 @@ export function observeStreet(mod: Running, publish: (state: StreetFeed) => void
   let timer: ReturnType<typeof setTimeout>
   let controller: AbortController
   async function read() {
+    let streamed = false
     controller = new AbortController()
     const signal = controller.signal
     const timeout = setTimeout(() => controller.abort(), 20000)
@@ -212,16 +239,25 @@ export function observeStreet(mod: Running, publish: (state: StreetFeed) => void
       const aborted = new Promise<never>((_, reject) =>
         signal.addEventListener('abort', () => reject(signal.reason), { once: true }),
       )
-      const data = await Promise.race([aborted, mod.hooks.fetchStreet!(network, signal, mod.prefs)])
+      const push = receive ? await Promise.race([aborted, receive()]) : undefined
+      if (stopped) return
+      signal.throwIfAborted()
+      const data =
+        push ?? (await Promise.race([aborted, mod.hooks.fetchStreet!(network, signal, mod.prefs)]))
       if (stopped) return
       signal.throwIfAborted()
       const feed = snapshot(network, data, archive, Date.now(), seat)
       archive = feed.archive
+      streamed = !!push && !!feed.live
+      if (feed.live && streamed) feed.live.pool.stream = true
       const elapsed = archive[0].timestamp - archive[archive.length - 1].timestamp
+      const seed = network.symbol === 'xmr' ? feed.stats?.['Confirmed TPS'] : undefined
       const tps =
-        elapsed > 0
-          ? archive.slice(0, -1).reduce((n, b) => n + b.rows.length, 0) / elapsed
-          : undefined
+        typeof seed === 'number'
+          ? seed
+          : elapsed > 0
+            ? archive.slice(0, -1).reduce((n, b) => n + b.rows.length, 0) / elapsed
+            : undefined
       const at = Date.now()
       samples = [
         ...samples.filter((s) => at - s.at < 900000).slice(-179),
@@ -240,13 +276,14 @@ export function observeStreet(mod: Running, publish: (state: StreetFeed) => void
         })
     } finally {
       clearTimeout(timeout)
-      if (!stopped) timer = setTimeout(read, network.pollMs ?? 5000)
+      if (!stopped) timer = setTimeout(read, streamed ? 100 : (network.pollMs ?? 5000))
     }
   }
   void read()
   return () => {
     stopped = true
     clearTimeout(timer)
+    lifetime.abort()
     controller.abort()
   }
 }

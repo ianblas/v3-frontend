@@ -26,6 +26,12 @@ The homepage montage is a silent recording of the visualizer and its mods. It ha
 
 Use the search bar at the top to find transactions, blocks, addresses and Ethereum projects. Each street has its own coin selector beside its live metrics. Open **Data** for recent blocks and chain activity. Click the pending count for the mempool or another pinned reading for its own live window. To browse project categories, select ETH in global search while the Ethereum street is open.
 
+### Monero
+
+Open `/v/xmr` or `/v/ltc-xmr` with an XMR-enabled processor. Identical characters represent private transactions. Select one to inspect its public fee, size and transaction ID or follow it. Search covers observed XMR transactions while the street is active. Recent blocks accumulate during the session.
+
+The relay streams provisional Monero arrivals over WebSocket using public ZeroMQ notifications. RPC snapshots reconcile the pool every few seconds and serve as the fallback during stream outages. Projected occupancy uses transaction bytes as an estimate against the block weight limit. Confirmed blocks use reported weight. The street shows blocks only when the relay cannot verify a complete pool snapshot.
+
 ## Check frame timing
 
 Open [the instrumented street](http://127.0.0.1:5180/v/eth-btc?perf=1) to see browser animation callbacks per second, the longest gap in the last second and a running count of gaps of at least 50 ms. These measure browser responsiveness even when the renderer has a lower FPS cap. In browsers supporting Long Animation Frames, enable verbose console messages and filter for `[street frame]` to see the longest attributed callback. Remove `?perf=1` and reload to turn it off.

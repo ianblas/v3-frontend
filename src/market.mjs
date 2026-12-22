@@ -130,6 +130,7 @@ export function projects(registry, pool, head, watch, previous = []) {
   })
 }
 export function marketIndex(chain, shops) {
+  if (chain === 'xmr') return () => -1
   if (!venues[chain]) {
     const ids = new Map(shops.map((s, i) => [s.id, i]))
     return (row) => ids.get(row.activity) ?? 0

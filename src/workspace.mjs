@@ -13,6 +13,8 @@ function rect(r) {
 export function windowTarget(key) {
   if (typeof key !== 'string' || key.length > 260) return
   const [chain, kind, id, tab = '', source, ...extra] = key.split(':')
+  if (chain === 'xmr' && /^xmr:data:[A-Za-z0-9_~]{1,40}$/.test(key))
+    return { chain, initial: '', tab: '', house: '', blockId: '', data: id }
   if (!['eth', 'btc', 'ltc'].includes(chain) || !id || extra.length) return
   const target = { chain, initial: '', tab: '', house: '', blockId: '' }
   const address = /^0x[a-f0-9]{40}$/
@@ -53,10 +55,17 @@ export function loadWorkspace(read = () => localStorage.getItem(workspaceKey)) {
     if (Array.isArray(saved?.windows))
       for (const w of saved.windows) {
         // Older workspaces opened the chain list as a tab on a block.
-        const key =
+        const originalKey =
           typeof w?.key === 'string'
             ? w.key.replace(/^((?:eth|btc|ltc):block:[^:]+):Blocks$/, '$1:Transactions')
             : w?.key
+        const key =
+          typeof originalKey === 'string'
+            ? originalKey.replace(
+                /^network:xmr~data\/(Stats|Blocks|Transactions|Pending|TPS)$/,
+                (_, section) => 'xmr:data:' + (section === 'TPS' ? 'Confirmed_TPS' : section),
+              )
+            : originalKey
         if (seen.has(key)) continue
         const target = windowTarget(key)
         if (

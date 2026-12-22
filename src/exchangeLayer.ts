@@ -1,7 +1,7 @@
 import { Container, Sprite, Texture } from 'pixi.js'
 import { exchangePose } from './blockExchange.mjs'
 import { walkingSheet } from './boulevardPeople'
-import { drawPassenger } from './passengerV3.mjs'
+import { drawPassenger, isabella } from './passengerV3.mjs'
 import { footsteps } from './crowd.mjs'
 import { POOL } from './motion.mjs'
 import type { morphSheet } from './morphSheet'
@@ -16,6 +16,7 @@ export function exchangeLayer(
   parent: Container,
   pick: (id: string) => void,
   morphs: ReturnType<typeof morphSheet>,
+  privacy = false,
 ) {
   const layer = new Container()
   parent.addChild(layer)
@@ -93,7 +94,7 @@ export function exchangeLayer(
         s.position.set(x, y - (mix ? 0 : gait.lift * 0.6))
         s.texture =
           mix && 'color' in p
-            ? morphs.get(m.id, matrix, p)
+            ? morphs.get(privacy ? isabella : m.id, matrix, p)
             : sheet.get(m.slot, m.id, gait.frame, matrix, true).texture
         s.scale.set((w / s.texture.width) * (gait.flip && !mix ? -1 : 1), h / s.texture.height)
         s.rotation = mix ? 0 : gait.lean
@@ -116,7 +117,7 @@ export function exchangeLayer(
         const d = Math.max(2, Math.min(16, Math.round(Math.min(w, h))))
         drawPassenger(
           image!.data,
-          m.id,
+          privacy ? isabella : m.id,
           0,
           matrix,
           width,

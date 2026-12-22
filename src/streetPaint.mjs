@@ -4,6 +4,7 @@ export const coinColor = {
   eth: '#508de6',
   btc: '#f7931a',
   ltc: '#337fee',
+  xmr: '#ff7626',
   arb: '#238bd7',
   base: '#174aff',
 }

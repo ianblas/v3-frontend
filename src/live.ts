@@ -2,6 +2,7 @@ import { relayBase } from './relayBase.mjs'
 import { isRequestedBlock } from './search.mjs'
 import type { Rider, Chain } from './features'
 export type Transaction = Rider & {
+  payment?: string
   transfers?: number
   operations?: number
   blobs?: number
@@ -43,6 +44,7 @@ export type Block = {
   rows: Transaction[]
 }
 export function unit(c: Chain) {
+  if (String(c) === 'xmr') return 'nXMR/B'
   return c === 'eth' ? 'gwei' : c === 'ltc' ? 'lit/vB' : 'sat/vB'
 }
 export function rate(value: number) {

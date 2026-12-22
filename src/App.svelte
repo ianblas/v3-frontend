@@ -12,7 +12,10 @@
   import PoolComparison from './PoolComparison.svelte'
   import RollupPrototype from './RollupStreet.svelte'
   import ModLibrary from './mods/ModLibrary.svelte'
+  import MoneroRecord from './MoneroRecord.svelte'
   import NativeData from './mods/NativeData.svelte'
+  import { monero, moneroStream } from './monero'
+  import Isabella from './Isabella.svelte'
   import { observeStreet, type StreetFeed } from './mods/streets'
   import type { Network as Coin } from './mods/types'
   import NetworkBoard from './mods/NetworkBoard.svelte'
@@ -133,11 +136,15 @@
   })
   let status = $state({ eth: 'Connecting…', btc: 'Connecting…', ltc: 'Connecting…' })
   let watch = $state<string[]>([])
+  const xmr = 'xmr' as Chain
+  const trackedChains = [...chains, xmr]
+  let xmrWatch = $state<string[]>([])
   let liteWatch = $state<string[]>([])
   const followed = $derived({
     eth: watch.filter((x) => x.startsWith('0x')),
     btc: watch.filter((x) => !x.startsWith('0x')),
     ltc: liteWatch,
+    xmr: xmrWatch,
   })
   const tracing: Record<string, string> = {}
   const highlights: Record<string, Set<string> | undefined> = {}
@@ -305,11 +312,12 @@
     ]),
   )
   const tasks = $derived([...windows].filter((key) => !pinKeys.has(key)))
-  const pinKey = (c: Chain, id: string) => followKey(c, id, windows)
+  const pinKey = (c: Chain, id: string) =>
+    c === xmr ? 'network:xmr~tx/' + id : followKey(c, id, windows)
   let barWidth = $state(innerWidth - 20)
   let recovered = $state.raw<Record<string, { height: number; hash: string }>>({})
   const pinEntries = $derived(
-    chains.flatMap((chain) =>
+    trackedChains.flatMap((chain) =>
       [...new Set(followed[chain])].map((id) => ({ chain, id, key: pinKey(chain, id) })),
     ),
   )
@@ -328,7 +336,7 @@
         key,
         group: minimized.includes(key) ? 'Minimized' : 'Open',
         name: title(key),
-        chain: v?.chain,
+        chain: key.startsWith('network:xmr~') ? xmr : v?.chain,
         id: key.includes(':bus:') ? String(v?.height ?? '') : v?.initial,
         search: [title(key), v?.height, v?.initial, v?.address, v?.chain, v && names[v.chain]].join(
           ' ',
@@ -344,6 +352,7 @@
     else lookup(pin.chain, pin.id)
   }
   function lookup(c: Chain, id: string) {
+    if (c === xmr) return inspectCoin(c, 'tx/' + id)
     const block = historyByChain[c].find((b) => b.rows.some((r) => r.id === id))
     inspectPin(c, id, block, '')
   }
@@ -398,7 +407,12 @@
       )
     }
     const v = views[key]
-    if (v.data) return names[v.chain] + ' · ' + v.data.replaceAll('_', ' ').replaceAll('~', '/')
+    if (v.data)
+      return (
+        (v.chain === xmr ? 'Monero' : names[v.chain]) +
+        ' · ' +
+        v.data.replaceAll('_', ' ').replaceAll('~', '/')
+      )
     if (v.address)
       return v.chain.toUpperCase() + ' · ' + ($registry[v.address]?.name || short(v.address))
     if (v.house === 'directory') return 'Ethereum projects'
@@ -640,7 +654,12 @@
   let earlyCity = $state(false)
   let comparisonSupported = $state(false)
   let discovered = $state.raw<Source[]>([])
-  const adapters = $derived($running.filter((m) => m.manifest.network && m.hooks.fetchStreet))
+  const adapters = $derived([
+    monero,
+    ...$running.filter(
+      (m) => m.manifest.network && m.manifest.network.symbol !== 'xmr' && m.hooks.fetchStreet,
+    ),
+  ])
   const coins = $derived<Record<string, Coin>>(
     Object.fromEntries(adapters.map((m) => [m.manifest.network!.symbol, m.manifest.network!])),
   )
@@ -808,7 +827,8 @@
     }
     if (!followed[chain].includes(id) && id.length !== 42) locator = { chain, id }
     else if (locator?.chain === chain && locator.id === id) locator = null
-    if (chain === 'ltc') liteWatch = toggleFollow(chain, liteWatch, id)
+    if (chain === xmr) xmrWatch = toggleFollow('xmr', xmrWatch, id)
+    else if (chain === 'ltc') liteWatch = toggleFollow(chain, liteWatch, id)
     else watch = toggleFollow(chain, watch, id)
   }
 
@@ -832,6 +852,7 @@
         clearTimeout(deadline)
       })
     const refresh = setInterval(refreshContracts, 3600000)
+    xmrWatch = loadFollows('xmr')
     liteWatch = loadFollows('ltc')
     watch = loadFollows('eth')
     // Consume a shared page's selection once. Subsequent reloads use the workspace.
@@ -922,6 +943,7 @@
   const subscriptions = new Map<string, { stop: () => void; read: unknown; prefs: string }>()
   $effect(() => {
     const wanted = new Set<string>(visible)
+    if (xmrWatch.length || stack.some((k) => k.startsWith('xmr:data:'))) wanted.add(xmr)
     for (const key of stack) if (key.startsWith('network:')) wanted.add(key.slice(8).split('~')[0])
     for (const [id, sub] of subscriptions) {
       const mod = adapters.find((m) => m.manifest.network!.symbol === id)
@@ -950,6 +972,7 @@
               feeds = { ...feeds, [id]: state }
             },
             $services.get('txstreet.seating@1'),
+            id === xmr ? moneroStream : undefined,
           ),
         )
         subscriptions.set(id, {
@@ -1163,7 +1186,11 @@
                   tracing[
                     stack
                       .filter(
-                        (k) => k.startsWith(c + ':bus:') && !minimized.includes(k) && tracing[k],
+                        (k) =>
+                          (k.startsWith(c + ':bus:') ||
+                            (c === xmr && k.startsWith('network:xmr~height/'))) &&
+                          !minimized.includes(k) &&
+                          tracing[k],
                       )
                       .at(-1) ?? ''
                   ] || '',
@@ -1221,6 +1248,7 @@
   onpopstate={navigate}
   onstorage={(e) => {
     if (e.key === 'lab-follow') watch = loadFollows('eth')
+    if (e.key === 'lab-follow-xmr') xmrWatch = loadFollows('xmr')
     if (e.key === 'lab-follow-ltc') liteWatch = loadFollows('ltc')
   }}
   onresize={() => (narrow = innerWidth < 760)}
@@ -1231,7 +1259,30 @@
   }}
 />
 {#snippet network(c: Chain)}
-  {#if current[c]}<Network
+  {#if c === xmr && feeds.xmr?.archive[0]}
+    <Network
+      chain={c}
+      name="Monero"
+      monero={feeds.xmr}
+      recent={feeds.xmr.archive}
+      block={feeds.xmr.archive[0]}
+      pool={feeds.xmr.live?.pool ?? null}
+      feed="Monero relay"
+      unavailable={feeds.xmr.error ?? 'Blocks only'}
+      processorHistory={false}
+      {marketSupported}
+      onFee={() => {}}
+      register={(panel) => {
+        panels[c] = panel
+        return () => {
+          if (panels[c] === panel) delete panels[c]
+        }
+      }}
+      detach={(section) => openData(c, section)}
+      explore={(b) => inspectCoin(c, 'height/' + b.height)}
+      inspect={(id) => inspectCoin(c, 'tx/' + id)}
+    />
+  {:else if current[c]}<Network
       chain={c}
       name={names[c]}
       onFee={(value, estimate, price) => {
@@ -1274,12 +1325,14 @@
     <PlayInvite mod={$game.invitation} />
   {/if}
   {#if $modWarning}
-    <div class="gameError" role="alert">{$modWarning}
+    <div class="gameError" role="alert">
+      {$modWarning}
       <a href="/mods">Manage mods</a>
       <button onclick={() => modWarning.set('')}>Dismiss</button>
     </div>
   {:else if $game.error}
-    <div class="gameError" role="status">{$game.error}
+    <div class="gameError" role="status">
+      {$game.error}
       <button onclick={exitGame}>Dismiss</button>
     </div>
   {/if}
@@ -1289,8 +1342,8 @@
       name={world.manifest.name}
       close={() => (launched = '')}
     />{/if}
-  {#each chains as c}
-    {#if lookingBack[c] && visible.includes(c)}
+  {#each trackedChains as c}
+    {#if c !== xmr && lookingBack[c] && visible.includes(c)}
       <div hidden>
         <RecentBlocks chain={c} recent={historyByChain[c]} chart openBlock={() => {}} />
       </div>
@@ -1304,9 +1357,9 @@
       <img src={$logo} alt="TxStreet" class="logo" />
     </a>
     <GlobalSearch
-      {chains}
-      {names}
-      blocks={historyByChain}
+      chains={feeds.xmr ? trackedChains : chains}
+      names={{ ...names, [xmr]: 'Monero' }}
+      blocks={{ ...historyByChain, [xmr]: feeds.xmr?.archive ?? [] }}
       inspectShop={(symbol, id) => {
         if (Object.hasOwn(coins, symbol)) return inspectCoin(symbol, 'shop/' + id)
         const chain = symbol as Chain
@@ -1316,11 +1369,17 @@
       browseProjects={() => open('eth', 'house:directory')}
       inspectProject={(address) =>
         display({ chain: 'eth', block: current.eth ?? null, house: address, initial: '', tab: '' })}
-      {pools}
+      pools={{ ...pools, [xmr]: feeds.xmr?.live?.pool ?? null }}
       {followed}
       source={source?.relay ? undefined : source?.id}
-      inspectTx={(chain, id, b) => (b ? open(chain, id, 'Transactions', b) : lookup(chain, id))}
-      inspectBlock={(chain, b) => open(chain, '', 'Overview', b)}
+      inspectTx={(chain, id, b) =>
+        chain === xmr
+          ? lookup(chain, id)
+          : b
+            ? open(chain, id, 'Transactions', b)
+            : lookup(chain, id)}
+      inspectBlock={(chain, b) =>
+        chain === xmr ? inspectCoin(chain, 'height/' + b.height) : open(chain, '', 'Overview', b)}
       {inspectAddress}
     />
     <div class="toolsMenu">
@@ -1421,11 +1480,14 @@
                 feeds[c]?.error ??
                   (feeds[c]?.live ? 'No estimate' : feeds[c] ? 'Blocks only' : 'Connecting…'),
               )}
-              {#key c}<NativeData
-                  network={coins[c]}
-                  feed={feeds[c]}
-                  open={(target) => inspectCoin(c, target)}
-                />{/key}
+              {#if c === xmr}
+                {@render network(c)}
+              {:else}
+                {#key c}<NativeData
+                    network={coins[c]}
+                    feed={feeds[c]}
+                    open={(target) => inspectCoin(c, target)}
+                  />{/key}{/if}
             {:else}
               {@render picker(current[c], status[c])}
               {#key c}{@render network(c)}{/key}
@@ -1435,6 +1497,10 @@
             <div class="canvas"><Lane chain={c} mirrored={i === 1} host={modHost} /></div>
           {:else}
             <div class="canvas" {@attach (host) => mountStreet(host, i)}>
+              {#if coins[c]?.symbol === 'xmr' && !lookingBack[c]}<Isabella
+                  mirrored={i === 1}
+                  motion={options.motion}
+                />{/if}
               {#if displayOptions.theme === 'Holiday'}
                 <div class={{ snow: true, still: !options.motion }} aria-hidden="true">
                   <div></div>
@@ -1483,8 +1549,8 @@
   {#if minimized.length || pinKeys.size || stack.length > 1}
     <footer>
       <div bind:clientWidth={barWidth} class="tasks" role="group" aria-label="Taskbar">
-        {#if watch.length || liteWatch.length}
-          {#each chains as c (c)}
+        {#if watch.length || liteWatch.length || xmrWatch.length}
+          {#each trackedChains as c (c)}
             <Following
               chain={c}
               ids={[...new Set(followed[c])]}
@@ -1493,12 +1559,13 @@
               {aliases}
               shown={layout.shown}
               {recovered}
-              pool={pools[c]}
-              buses={streets[c]?.projections ?? []}
-              blocks={historyByChain[c]}
+              pool={c === xmr ? (feeds.xmr?.live?.pool ?? null) : pools[c]}
+              buses={feeds[c]?.live?.projections ?? streets[c]?.projections ?? []}
+              blocks={feeds[c]?.archive ?? historyByChain[c] ?? []}
               {front}
               {minimized}
-              inspect={(id, b, observation) => inspectPin(c, id, b, observation)}
+              inspect={(id, b, observation) =>
+                c === xmr ? lookup(c, id) : inspectPin(c, id, b, observation)}
               remove={(id) => toggle(c, id)}
               locate={(id) => locate(c, id)}
             />
@@ -1517,7 +1584,10 @@
             aria-pressed={front === key}
             onclick={() => (front === key ? minimize(key) : raise(key))}
           >
-            {#if views[key]}<img src={'/art/' + views[key].chain + '.png'} alt="" />{/if}
+            {#if key.startsWith('network:xmr~')}<img
+                src="/art/xmr.png"
+                alt=""
+              />{:else if views[key]}<img src={'/art/' + views[key].chain + '.png'} alt="" />{/if}
             <span>{title(key)}</span>
           </button>
         {/each}
@@ -1724,7 +1794,18 @@
       {const n = $derived(modNetworks.find((n) => n.symbol === key.slice(8)))}
       {const adapter = $derived($running.find((m) => n && m.manifest.network?.symbol === n.symbol))}
       {const symbol = $derived(key.slice(8).split('~')[0])}
-      {#if key.startsWith('network:') && coins[symbol]}
+      {#if key.startsWith('network:xmr~tx/') || key.startsWith('network:xmr~height/')}
+        <MoneroRecord
+          network={coins.xmr}
+          feed={feeds.xmr}
+          target={key.split('~')[1]}
+          trace={(id) => (tracing[key] = id)}
+          watch={xmrWatch}
+          visible={!minimized.includes(key)}
+          toggle={(id) => toggle(xmr, id)}
+          open={(target) => inspectCoin(xmr, target)}
+        />
+      {:else if key.startsWith('network:') && coins[symbol]}
         <NativeData
           network={coins[symbol]}
           feed={feeds[symbol]}
@@ -1872,7 +1953,8 @@
           <p>
             Explorer and share links open {$useTxStreet
               ? 'TxStreet pages'
-              : 'Etherscan, mempool.space or Litecoin Space'}. Street windows stay in place.
+              : 'Etherscan, mempool.space or Litecoin Space'}. Monero links open XMRChain. Street
+            windows stay in place.
           </p>
         </div>
         <div class="surfaceSheet">
@@ -1933,6 +2015,28 @@
               </div>
             </div>
           {/each}
+          <div class="feed">
+            <img src="/art/xmr.png" alt="" />
+            <div>
+              <b>Monero</b> · TxStreet relay
+              <p>
+                {feeds.xmr?.error ??
+                  (feeds.xmr?.live
+                    ? feeds.xmr.live.pool.stream &&
+                      feeds.xmr.stats?.['Pending source'] === 'ZeroMQ + RPC'
+                      ? 'Streaming · ZeroMQ + RPC'
+                      : 'RPC snapshot'
+                    : feeds.xmr
+                      ? 'Blocks only'
+                      : visible.includes(xmr)
+                        ? 'Connecting…'
+                        : 'Inactive')}
+              </p>
+              {#if feeds.xmr?.live}<small>
+                  {feeds.xmr.live.pool.ids.length.toLocaleString()} pending
+                </small>{/if}
+            </div>
+          </div>
           <p>
             Pending counts reflect each provider’s view. Queued transactions are excluded from block
             projections. If the inventory is unavailable, the street shows blocks only.

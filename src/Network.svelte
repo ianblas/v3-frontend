@@ -1,5 +1,6 @@
 <script lang="ts">
   import { clock } from './clock.mjs'
+  import Readings from './Readings.svelte'
   import DataToggle from './DataToggle.svelte'
   import { relayBase } from './relayBase.mjs'
   import { modStats } from './mods/stats.mjs'
@@ -38,6 +39,7 @@
     streetCount,
     marketSupported,
     processorHistory = true,
+    monero,
     estimated,
     register = () => () => {},
     inlinePage,
@@ -56,6 +58,7 @@
     backlog?: number
     streetCount?: number
     processorHistory?: boolean
+    monero?: import('./mods/streets').StreetFeed
     marketSupported: boolean
     estimated?: boolean
     register?: (panel: import('svelte').Snippet<[string, boolean]>) => () => void
@@ -74,6 +77,7 @@
     vsize?: number
   } | null>(null)
   onMount(() => {
+    if (monero) return
     const stop = new AbortController()
     async function refresh() {
       try {
@@ -159,8 +163,7 @@
   })
   let tab = $state('Stats')
   let preferences = $state(pins(''))
-  let page = $state(0),
-    width = $state(0)
+  let page = $state(0)
   const key = () => 'txstreet.stats.v1.' + chain
   onMount(() => {
     try {
@@ -172,9 +175,12 @@
   const rates = $derived(block.rows.map((t) => t.fee).filter(Number.isFinite))
   const now = $derived($clock)
   let seed = $state.raw<Awaited<ReturnType<typeof historySeries>>>()
-  const history = $derived(observedStats(recent, cache[chain]))
+  const history = $derived(observedStats(recent, cache[chain] ?? new Map()))
   const confirmedTPS = $derived(
-    block.confirmedTPS ?? history.tps ?? seedThroughput(seed, block, now),
+    monero?.samples?.at(-1)?.tps ??
+      block.confirmedTPS ??
+      history.tps ??
+      seedThroughput(seed, block, now),
   )
   const number = (v: number | null | undefined, suffix = '') =>
     v == null ? '—' : v.toLocaleString(undefined, { maximumFractionDigits: 2 }) + suffix
@@ -195,6 +201,7 @@
     return quotes.subscribe((data) => (quote = data[chain]))
   })
   $effect(() => {
+    if (monero) return
     const value = stats && now - stats.at < 90000 ? stats.rate : undefined
     onFee(
       value == null ? undefined : formatFee(value),
@@ -203,6 +210,8 @@
     )
   })
   const paid = $derived.by(() => {
+    if (monero)
+      return median(block.rows.map((t) => parseFloat(t.paid ?? '')).filter(Number.isFinite))
     const rows = eth ? block.rows : block.rows.slice(1)
     if (!rows.length || rows.some((t) => t.paid == null)) return null
     return median(rows.map((t) => Number(t.paid) / (eth ? 1e18 : 1e8)))
@@ -222,31 +231,56 @@
     const fee = (id: string, label: string, n?: number | null) =>
       add(id, label, n == null ? '—' : formatFee(n), n)
     num('pending', pool?.coverageLimit ? 'Limited' : 'Pending', pool?.ids.length)
-    num('arrivals', 'New pending/s', pendingRate(pool?.observations, now))
-    add('outside', 'Backlog', (estimated && backlog != null ? '≈' : '') + number(backlog), backlog)
-    fee('fee', eth ? 'Gas price' : 'Fast fee', stats?.rate)
-    if (eth) {
-      fee('base', 'Base fee', block.baseFee)
-      fee(
-        'next',
-        'Next base fee',
-        block.baseFee != null && block.limit
-          ? nextBase(block.baseFee, block.used, block.limit)
-          : null,
-      )
-      num('queued', 'RPC queued', stats?.queued)
-    } else {
-      num('vsize', 'Pool vsize', stats?.vsize != null ? stats.vsize / 1e6 : null, ' MvB')
+    if (monero) {
+      const x = monero.stats ?? {}
+      const value = (key: string) => (typeof x[key] === 'number' ? Number(x[key]) : undefined)
+      num('arrivals', 'New pending/s', value('New pending/s'))
+      num('incomingBytes', 'New bytes/s', value('New pending bytes/s'))
+      num('poolBytes', 'Pool size', value('Pool bytes'), ' B')
+      const cash = (key: string) => (typeof x[key] === 'string' ? parseFloat(String(x[key])) : null)
+      add('poolFees', 'Pool fees', String(x['Pool fees'] ?? '—'), cash('Pool fees'))
+      add('poolMedian', 'Median pool fee', String(x['Median fee'] ?? '—'), cash('Median fee'))
+      fee('poolRate', 'Median pool rate', cash('Median fee rate'))
       add(
-        'difficulty',
-        'Difficulty',
-        block.difficulty ? compact.format(block.difficulty) : '—',
-        block.difficulty,
+        'fee',
+        'Next block median',
+        monero.rate ?? '—',
+        monero.rate ? parseFloat(monero.rate) : null,
       )
-      fee('half', '30 min fee', stats?.halfHour || null)
-      fee('hour', '1 hour fee', stats?.hour || null)
-      const period = chain === 'btc' ? 210000 : 840000
-      num('halving', 'Halving in', period - (block.height % period), ' blocks')
+      num('difficulty', 'Difficulty', value('Difficulty'))
+      add('hashrate', 'Hashrate', String(x['Network hashrate'] ?? '—'), cash('Network hashrate'))
+    } else {
+      num('arrivals', 'New pending/s', pendingRate(pool?.observations, now))
+      add(
+        'outside',
+        'Backlog',
+        (estimated && backlog != null ? '≈' : '') + number(backlog),
+        backlog,
+      )
+      fee('fee', eth ? 'Gas price' : 'Fast fee', stats?.rate)
+      if (eth) {
+        fee('base', 'Base fee', block.baseFee)
+        fee(
+          'next',
+          'Next base fee',
+          block.baseFee != null && block.limit
+            ? nextBase(block.baseFee, block.used, block.limit)
+            : null,
+        )
+        num('queued', 'RPC queued', stats?.queued)
+      } else {
+        num('vsize', 'Pool vsize', stats?.vsize != null ? stats.vsize / 1e6 : null, ' MvB')
+        add(
+          'difficulty',
+          'Difficulty',
+          block.difficulty ? compact.format(block.difficulty) : '—',
+          block.difficulty,
+        )
+        fee('half', '30 min fee', stats?.halfHour || null)
+        fee('hour', '1 hour fee', stats?.hour || null)
+        const period = chain === 'btc' ? 210000 : 840000
+        num('halving', 'Halving in', period - (block.height % period), ' blocks')
+      }
     }
     group = 'Latest block'
     add(
@@ -255,7 +289,7 @@
       blockAge(block.timestamp, now),
       Math.max(0, Math.floor(now / 1000) - block.timestamp),
     )
-    num('bytes', 'Block size', block.bytes ? block.bytes / 1000 : null, ' kB')
+    if (!monero) num('bytes', 'Block size', block.bytes ? block.bytes / 1000 : null, ' kB')
     add('height', 'Height', '#' + block.height.toLocaleString(), block.height)
     num(
       'load',
@@ -292,11 +326,23 @@
         num(field, fields[field], partial && !total ? null : total, partial ? '+' : '')
       }
     }
-    group = 'Recent · ' + history.count + ' linked block' + (history.count === 1 ? '' : 's')
-    num('tps', 'Confirmed TPS', confirmedTPS)
-    num('interval', 'Median interval', history.interval, ' s')
-    num('typical', 'Median tx/block', history.tx)
-    num('usage', eth ? 'Median gas' : 'Median weight', history.used)
+    if (monero) {
+      group = 'Recent blocks'
+      num('tps', 'Confirmed TPS', confirmedTPS)
+      const x = monero.stats ?? {}
+      const reading = (key: string, fallback: number | null = null) =>
+        x[key] != null ? parseFloat(String(x[key])) : fallback
+      num('interval', 'Median interval', reading('Median block interval', history.interval), ' s')
+      num('typical', 'Median tx/block', reading('Median transactions per block', history.tx))
+      num('typicalSize', 'Median block size', reading('Median block size'), ' B')
+      num('usage', 'Median weight', reading('Median block weight'))
+    } else {
+      group = 'Recent · ' + history.count + ' linked block' + (history.count === 1 ? '' : 's')
+      num('tps', 'Confirmed TPS', confirmedTPS)
+      num('interval', 'Median interval', history.interval, ' s')
+      num('typical', 'Median tx/block', history.tx)
+      num('usage', eth ? 'Median gas' : 'Median weight', history.used)
+    }
     if (marketSupported) {
       group = 'Market · USD'
       const cost = fresh && paid != null ? paid * fresh.current_price : null
@@ -329,12 +375,6 @@
     return ids.flatMap((id) => metrics.filter((m) => m.id === id))
   }
   const bar = $derived(selected(preferences.bar.filter((id) => id !== 'fee')))
-  const capacity = $derived(
-    Math.max(1, Math.min(2, Math.floor((width - 26) / (width < 265 ? 86 : 100)))),
-  )
-  const pages = $derived(Math.ceil(bar.length / capacity))
-  const index = $derived(page % Math.max(1, pages))
-  const first = $derived(Math.max(0, Math.min(index * capacity, bar.length - capacity)))
   function save(next: typeof preferences) {
     preferences = next
     try {
@@ -345,7 +385,7 @@
     const list = preferences.bar
     const removing = list.includes(id)
     save({ sign: [], bar: removing ? list.filter((v: string) => v !== id) : [...list, id] })
-    page = removing ? 0 : Math.max(0, pages - 1)
+    page = removing ? 0 : -1
   }
   const metricKey = (label: string) =>
     label === 'Limited'
@@ -405,58 +445,55 @@
 {#if inlinePage}
   {#if inlinePage === 'Stats' || inlinePage === 'Charts'}{@render content(inlinePage, true)}{/if}
 {:else}
-  <div class="readings" bind:clientWidth={width}>
-    {#each bar.slice(first, first + capacity) as item (item.id)}
-      <button
-        class={{ reading: true, inventory: item.id === 'pending', meter: item.id === 'load' }}
-        title={item.id === 'pending'
-          ? pool
-            ? (streetCount == null
-                ? ''
-                : streetCount.toLocaleString() + ' on street · ' +
-                  pool.ids.length.toLocaleString() + ' in pool · ') +
-              feed +
-              ' · ' +
-              (pool.reconnecting ? 'Reconnecting' : pool.stream ? 'Live' : 'Snapshot') +
-              ' · ' +
-              new Date(pool.at).toLocaleTimeString()
-            : unavailable
-          : item.label + ' · ' + item.value}
-        onclick={() => detach(metricKey(item.label))}
-      >
-        {#if item.n != null}<StatChart
-            mini
-            label={item.label}
-            value={item.value}
-            points={series[item.id] ?? []}
-          />{/if}
-        <small>
-          {item.id === 'pending' && pool?.reconnecting
-            ? 'Reconnecting'
-            : item.id === 'pending' && !pool
-              ? 'Blocks only'
-              : item.id === 'tps'
-                ? 'TPS'
-                : item.label}{item.id === 'load'
-            ? ' · ' + (block.limit ? Math.round((100 * block.used) / block.limit) + '%' : '—')
-            : ''}
-        </small>
-        <b>{item.id === 'load' ? number(block.rows.length, ' tx') : item.value}</b>
-        {#if item.id === 'load' && block.limit > 0}<progress
-            aria-label={item.label}
-            max={block.limit}
-            value={block.used}
-          ></progress>{/if}
-      </button>
-    {/each}
-    {#if pages > 1}<button
-        class="more"
-        aria-label={'Next pinned stats, page ' + (index + 1) + ' of ' + pages}
-        onclick={() => (page = (index + 1) % pages)}
-      >
-        ›
-      </button>{/if}
-  </div>
+  <Readings count={bar.length} bind:page>
+    {#snippet children(first, capacity)}
+      {#each bar.slice(first, first + capacity) as item (item.id)}
+        <button
+          class={{ reading: true, inventory: item.id === 'pending', meter: item.id === 'load' }}
+          title={item.id === 'pending'
+            ? pool
+              ? (streetCount == null
+                  ? ''
+                  : streetCount.toLocaleString() +
+                    ' on street · ' +
+                    pool.ids.length.toLocaleString() +
+                    ' in pool · ') +
+                feed +
+                ' · ' +
+                (pool.reconnecting ? 'Reconnecting' : pool.stream ? 'Live' : 'Snapshot') +
+                ' · ' +
+                new Date(pool.at).toLocaleTimeString()
+              : unavailable
+            : item.label + ' · ' + item.value}
+          onclick={() => detach(metricKey(item.label))}
+        >
+          {#if item.n != null}<StatChart
+              mini
+              label={item.label}
+              value={item.value}
+              points={series[item.id] ?? []}
+            />{/if}
+          <small>
+            {item.id === 'pending' && pool?.reconnecting
+              ? 'Reconnecting'
+              : item.id === 'pending' && !pool
+                ? 'Blocks only'
+                : item.id === 'tps'
+                  ? 'TPS'
+                  : item.label}{item.id === 'load'
+              ? ' · ' + (block.limit ? Math.round((100 * block.used) / block.limit) + '%' : '—')
+              : ''}
+          </small>
+          <b>{item.id === 'load' ? number(block.rows.length, ' tx') : item.value}</b>
+          {#if item.id === 'load' && block.limit > 0}<progress
+              aria-label={item.label}
+              max={block.limit}
+              value={block.used}
+            ></progress>{/if}
+        </button>
+      {/each}
+    {/snippet}
+  </Readings>
   <div class="tools" bind:this={root}>
     <DataToggle bind:trigger {name} {expanded} {toggle} />
     {#if expanded}
@@ -478,13 +515,18 @@
         <img src={'/art/' + chain + '.png'} alt="" />
         <strong>{name} data</strong>
         <span
-          class={{ surfaceBadge: true, live: !!pool?.stream, warning: !pool }}
+          class={{
+            surfaceBadge: true,
+            live:
+              !!pool?.stream && (!monero || monero.stats?.['Pending source'] === 'ZeroMQ + RPC'),
+            warning: !pool,
+          }}
           title={pool ? feed + ' · ' + new Date(pool.at).toLocaleTimeString() : unavailable}
         >
           {pool
             ? pool.reconnecting
               ? 'Reconnecting'
-              : pool.stream
+              : pool.stream && (!monero || monero.stats?.['Pending source'] === 'ZeroMQ + RPC')
                 ? 'Live'
                 : 'Snapshot'
             : 'Blocks only'}
@@ -617,14 +659,24 @@
             ? new Date(fresh.last_updated).toLocaleTimeString()
             : 'Quotes unavailable'} · Median fee uses the latest block and current price.
         </p>{/if}
-      <p>
-        New pending/s counts new IDs seen on this feed over up to 60 seconds. Confirmed TPS uses
-        linked blocks.
-      </p>
-      {#if history.count < 2}<p>
-          Waiting for linked blocks to measure {confirmedTPS == null ? 'throughput and ' : ''}block
-          intervals.
-        </p>{/if}
+      {#if monero}<p>
+          {monero.error ??
+            (pool
+              ? pool.stream
+                ? (monero.stats?.['Pending source'] ?? 'RPC')
+                : 'RPC snapshot'
+              : 'Blocks only')} · New pending/s uses up to five minutes of observed arrivals. Pending
+          capacity uses transaction bytes to estimate weight. Confirmed blocks report actual weight.
+        </p>
+      {:else}<p>
+          New pending/s counts new IDs seen on this feed over up to 60 seconds. Confirmed TPS uses
+          linked blocks.
+        </p>
+        {#if history.count < 2}<p>
+            Waiting for linked blocks to measure {confirmedTPS == null
+              ? 'throughput and '
+              : ''}block intervals.
+          </p>{/if}{/if}
     {/if}
   </div>
 {/snippet}
@@ -671,54 +723,7 @@
     background: var(--selected);
     border-color: var(--link);
   }
-  .reading {
-    position: relative;
-    isolation: isolate;
-  }
   .panel a {
-    color: var(--link);
-  }
-  .readings {
-    display: flex;
-    justify-content: flex-end;
-    align-items: stretch;
-    flex: 1;
-    min-width: 0;
-  }
-  :global(.reverse) .readings {
-    flex-direction: row-reverse;
-  }
-  .readings button {
-    border-radius: 0;
-    background: transparent;
-    font-size: 13px;
-    font-weight: 450;
-    min-width: 0;
-    padding: 4px clamp(6px, 1.6cqw, 18px);
-  }
-  .reading {
-    display: grid;
-    align-content: center;
-    gap: 2px;
-    text-align: left;
-    white-space: nowrap;
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .reading b {
-    font-weight: 600;
-  }
-  .reading :is(b, small) {
-    text-overflow: ellipsis;
-    overflow: hidden;
-  }
-  .readings button:hover {
-    background: var(--selected);
-  }
-  .readings .more {
-    padding: 0;
-    width: 26px;
-    flex: none;
-    font-size: 23px;
     color: var(--link);
   }
   .tools {
@@ -785,16 +790,5 @@
     font-weight: 550;
     border-radius: 6px;
     border: 1px solid var(--rule);
-  }
-  @container (max-width:670px) {
-    .readings button {
-      font-size: 13px;
-    }
-  }
-  @container (max-width:535px) {
-    .readings .reading {
-      font-size: 12px;
-      padding-inline: 5px;
-    }
   }
 </style>

@@ -16,7 +16,7 @@ import { pavement } from './streetPaint.mjs'
 import { depot } from './depot'
 import { entryDistance, bayPitch, depotLimit, handoff, historyProgress } from './depotLayout.mjs'
 import { applyWalkPose } from './walkPose.mjs'
-import { gaits } from './passengerV3.mjs'
+import { gaits, isabella } from './passengerV3.mjs'
 import { focusColor, filterColor, followColor, isFollowed } from './highlights.mjs'
 import { borderScale } from './outlines'
 import { lightOffset, marketExitX, threshold, curbX } from './streetLayout.mjs'
@@ -199,14 +199,17 @@ function streetLayer(
   scene.addChild(fleetLayer)
   let matrix = false
   let shops: ReturnType<typeof district>
-  let stores: Shop[] = network
-    ? (network.shops ?? [{ id: 'network', name: network.name }]).map((shop) => ({
-        id: shop.id,
-        name: shop.name,
-        icon: shop.icon ?? network.glyph ?? shop.name[0],
-        color: parseInt((shop.color ?? network.color).slice(1), 16),
-      }))
-    : venues[chain]
+  const privacy = network?.symbol === 'xmr'
+  let stores: Shop[] = privacy
+    ? []
+    : network
+      ? (network.shops ?? [{ id: 'network', name: network.name }]).map((shop) => ({
+          id: shop.id,
+          name: shop.name,
+          icon: shop.icon ?? network.glyph ?? shop.name[0],
+          color: parseInt((shop.color ?? network.color).slice(1), 16),
+        }))
+      : venues[chain]
   let marketDirty = true
   let pointer: { x: number; y: number } | undefined
   let cursor: { x: number; y: number } | undefined
@@ -337,7 +340,7 @@ function streetLayer(
   peek.className = 'passengerPeek'
   peek.hidden = true
   host.appendChild(peek)
-  const sheet = walkingSheet()
+  const sheet = walkingSheet(privacy)
   const morphs = morphSheet()
   function makePerson(slot: number) {
     const body = new Container()
@@ -350,6 +353,13 @@ function streetLayer(
     shade.tint = 0x352017
     shade.alpha = 0.23
     body.addChild(shade)
+    const ring = privacy
+      ? draw(body)
+          .ellipse(0, -24, 12, 3.4)
+          .stroke({ color: 0xffb531, width: 2.8 })
+          .ellipse(0, -25, 12, 3.4)
+          .stroke({ color: 0xfffbcb, width: 1.6 })
+      : undefined
     const halo = draw(body)
     const tile = new Sprite(Texture.WHITE)
     tile.anchor.set(0.5)
@@ -389,6 +399,7 @@ function streetLayer(
     return {
       body,
       halo,
+      ring,
       border,
       tile,
       shade,
@@ -405,7 +416,7 @@ function streetLayer(
     }
   }
   const people: ReturnType<typeof makePerson>[] = []
-  const exchange = exchangeLayer(scene, pick, morphs)
+  const exchange = exchangeLayer(scene, pick, morphs, privacy)
   const marker = streetMarker(scene, sheet, 0)
   let fade = 1
   let lastPreview: Spotlight | undefined
@@ -574,6 +585,11 @@ function streetLayer(
         : -Infinity
     if (previousOffset !== offset || w !== oldW || H !== oldH) {
       signs.move(scene.x, scene.y, scale, offset, H)
+      if (String(chain) === 'xmr') {
+        host.style.setProperty('--guide-inset', Math.round((view.right - 205) * scale) + 'px')
+        host.style.setProperty('--guide-y', Math.round((120 - camera) * scale) + 'px')
+        host.style.setProperty('--guide-size', Math.round(Math.max(32, 58 * scale)) + 'px')
+      }
       signal.move(scene.x + scene.scale.x * (curbX + 4), (3 - camera) * scale, scale)
       previousOffset = offset
     }
@@ -645,6 +661,11 @@ function streetLayer(
     const houseFilter = chain !== 'ltc' && house >= 0
     const confirmedGroup = shops.confirmedFilter(houseFilter ? house : -1)
     const doorFor = (r: Rider) => {
+      if (privacy) {
+        const key = identity(r.id)
+        const y = 145 + (key % Math.max(80, Math.floor(H * 0.8)))
+        return { x: view.left + 16 + (key % 56), y, aisleY: y + 14 }
+      }
       const i = shops.slot(r)
       return i < 0 ? undefined : shops.layout.door(i)
     }
@@ -1145,6 +1166,15 @@ function streetLayer(
       p.body.visible = true
       p.body.alpha = position.alpha * (spotlighted ? 1 : fade)
       p.body.zIndex = y
+      if (p.ring) {
+        // Reveal the whole walking pose beneath the translucent bank.
+        const clarity = smooth(clamp((x - 3) / 125))
+        p.body.alpha *= clarity
+        p.body.eventMode = clarity < 0.14 ? 'none' : 'static'
+        p.ring.alpha = 0.78 * clamp((220 - x) / 86)
+        p.ring.visible = p.ring.alpha > 0
+        p.ring.y = options.motion ? Math.sin(time * 3 + (entry.seed % 17)) * 1.5 : 0
+      }
       p.shade.visible = x < curbX + 12 && !matrix
       const style = live && chain !== 'eth' && !('vsize' in r) ? plainStyle : features.decorate(r)
       const matches = houseFilter && shops.slot(r) === districtState.hover
@@ -1197,7 +1227,7 @@ function streetLayer(
       p.person.visible = !blend
       if (blend) p.border.visible = false
       if (flight && blend > 0) {
-        p.tile.texture = morphs.get(r.id, matrix, flight)
+        p.tile.texture = morphs.get(privacy ? isabella : r.id, matrix, flight)
         const gap = Math.min(0.66, 0.13 * Math.min(flight.w, flight.h))
         p.tile.width = diameter * (1 - blend) + ((flight.w - gap) * blend) / p.body.scale.x
         p.tile.height = diameter * (1 - blend) + ((flight.h - gap) * blend) / p.body.scale.y
@@ -1211,7 +1241,7 @@ function streetLayer(
       // Change the stride, never the transaction's fee-driven speed or route.
       applyWalkPose(position, gaits[glyph.gait], diameter, p.person, p.feet)
       for (const { foot } of p.feet) {
-        foot.visible = !blend
+        foot.visible = !privacy && !blend
         foot.tint = glyph.shoe
         if (p.border.visible && !blend)
           p.halo

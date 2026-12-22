@@ -5,13 +5,13 @@ const preview = import.meta.env?.VITE_BETA_ORIGIN ?? globalThis.process?.env?.VI
 export const origin = preview || 'https://txstreet.com'
 if (preview && (new URL(origin).origin !== origin || !origin.startsWith('https://')))
   throw new Error('Expected an HTTPS origin for the beta site')
-export const networks = { btc: 'Bitcoin', eth: 'Ethereum', ltc: 'Litecoin' }
+export const networks = { btc: 'Bitcoin', eth: 'Ethereum', ltc: 'Litecoin', xmr: 'Monero' }
 export const defaultStreet = '/v/eth-btc'
 export const pages = {
   '/': {
     title: 'Live Bitcoin & Ethereum Transaction Visualizer | TxStreet',
     description:
-      'Watch Bitcoin and Ethereum transactions live, side by side. Compare mempools, check fees and follow a transaction into a block. Litecoin is available too.',
+      'Watch Bitcoin and Ethereum transactions live, side by side. Compare mempools, check fees and follow a transaction into a block. Litecoin and Monero are available too.',
   },
   '/mods': {
     title: 'TxStreet Mods | Customize the Blockchain Visualizer',
