@@ -397,13 +397,15 @@
       return (
         symbol.toUpperCase() +
         ' · ' +
-        (kind === 'height'
-          ? 'Block #' + id
-          : kind === 'tx'
-            ? 'Tx ' + short(decodeURIComponent(id))
-            : kind === 'shop'
-              ? 'Activity · ' + id
-              : id)
+        (kind === 'block'
+          ? 'Block ' + short(id)
+          : kind === 'height'
+            ? 'Block #' + id
+            : kind === 'tx'
+              ? 'Tx ' + short(decodeURIComponent(id))
+              : kind === 'shop'
+                ? 'Activity · ' + id
+                : id)
       )
     }
     const v = views[key]
@@ -864,7 +866,8 @@
       history.replaceState(history.state, '', url)
     }
     if (item) {
-      if (item.kind === 'block') {
+      if (item.chain === xmr && item.kind === 'block') inspectCoin(xmr, 'block/' + item.id)
+      else if (item.kind === 'block') {
         void fetchBlock(item.chain, item.id)
           .then((b) => open(item.chain, '', 'Overview', b))
           .catch(() => {
@@ -1188,7 +1191,7 @@
                       .filter(
                         (k) =>
                           (k.startsWith(c + ':bus:') ||
-                            (c === xmr && k.startsWith('network:xmr~height/'))) &&
+                            (c === xmr && /^network:xmr~(height|block)\//.test(k))) &&
                           !minimized.includes(k) &&
                           tracing[k],
                       )
@@ -1379,7 +1382,7 @@
             ? open(chain, id, 'Transactions', b)
             : lookup(chain, id)}
       inspectBlock={(chain, b) =>
-        chain === xmr ? inspectCoin(chain, 'height/' + b.height) : open(chain, '', 'Overview', b)}
+        chain === xmr ? inspectCoin(chain, 'block/' + b.id) : open(chain, '', 'Overview', b)}
       {inspectAddress}
     />
     <div class="toolsMenu">
@@ -1794,7 +1797,7 @@
       {const n = $derived(modNetworks.find((n) => n.symbol === key.slice(8)))}
       {const adapter = $derived($running.find((m) => n && m.manifest.network?.symbol === n.symbol))}
       {const symbol = $derived(key.slice(8).split('~')[0])}
-      {#if key.startsWith('network:xmr~tx/') || key.startsWith('network:xmr~height/')}
+      {#if /^network:xmr~(tx|height|block)\//.test(key)}
         <MoneroRecord
           network={coins.xmr}
           feed={feeds.xmr}
@@ -1953,8 +1956,8 @@
           <p>
             Explorer and share links open {$useTxStreet
               ? 'TxStreet pages'
-              : 'Etherscan, mempool.space or Litecoin Space'}. Monero links open XMRChain. Street
-            windows stay in place.
+              : 'Etherscan, mempool.space, Litecoin Space or XMRChain'}. Street windows stay in
+            place.
           </p>
         </div>
         <div class="surfaceSheet">

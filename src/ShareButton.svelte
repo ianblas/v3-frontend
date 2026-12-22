@@ -14,10 +14,7 @@
     kind?: 'tx' | 'address' | 'block'
     compact?: boolean
   } = $props()
-  const linkable = $derived(
-    !!sharePath(chain, kind, id) ||
-      (String(chain) === 'xmr' && kind !== 'address' && /^[0-9a-f]{64}$/.test(id)),
-  )
+  const linkable = $derived(!!sharePath(chain, kind, id))
   const target = $derived($explorer(chain, kind, id))
   const url = $derived(new URL(target, location.origin).href)
   const label = $derived(kind === 'tx' ? 'transaction' : kind)

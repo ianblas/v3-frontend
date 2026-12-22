@@ -1,4 +1,6 @@
 <script lang="ts">
+  import RiderSprite from './RiderSprite.svelte'
+  import { isabella } from './passengerV3.mjs'
   import { onMount } from 'svelte'
   let { mirrored, motion }: { mirrored: boolean; motion: boolean } = $props()
   const lines = [
@@ -21,8 +23,8 @@
 </script>
 
 <button class={{ mirrored, guide: true }} onclick={advance} aria-label="Isabella · Next Monero tip">
-  <img width="48" height="48" src="/art/xmr/isabella-0.png" alt="Isabella" />
-  {#if lines[index]}<span>{lines[index]}</span>{/if}
+  <span class="portrait"><RiderSprite id={isabella} /></span>
+  {#if lines[index]}<span class="tip">{lines[index]}</span>{/if}
 </button>
 
 <style>
@@ -48,13 +50,14 @@
     left: var(--guide-inset, 48%);
     flex-direction: row;
   }
-  img {
+  .portrait {
+    position: relative;
+    height: var(--guide-size, 44px);
     width: var(--guide-size, 44px);
     flex: none;
-    height: auto;
     filter: drop-shadow(0 2px 0 #77482530);
   }
-  span {
+  .tip {
     overflow-wrap: anywhere;
     font: 600 12px/1.35 system-ui;
     color: #4e3928;
@@ -63,10 +66,10 @@
     border-radius: 12px 12px 2px 12px;
     box-shadow: 0 2px #87542d30;
   }
-  .mirrored span {
+  .mirrored .tip {
     border-radius: 12px 12px 12px 2px;
   }
-  .guide:hover span {
+  .guide:hover .tip {
     background: white;
   }
 </style>

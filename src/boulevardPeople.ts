@@ -31,11 +31,7 @@ export function walkingSheet(privacy = false) {
   const borders = new Map<HTMLCanvasElement, Texture>()
   const visibleBorders = new Set<HTMLCanvasElement>()
   function border(id: string, frame: number, seated = false) {
-    const canvas = passengerBorder(
-      privacy ? isabella : id,
-      privacy ? frame : frame - (frame % 3),
-      seated,
-    )
+    const canvas = passengerBorder(privacy ? isabella : id, frame - (frame % 3), seated)
     visibleBorders.add(canvas)
     let texture = borders.get(canvas)
     if (!texture) {
@@ -56,11 +52,13 @@ export function walkingSheet(privacy = false) {
   ctx.fill()
   const shoe = Texture.from(canvas)
   function get(i: number, id: string, pose: number, matrix: boolean, feet = false) {
+    // Every XMR walker shares the same costume. Cache by direction, or by step when shoes are baked in.
+    if (privacy) i = feet ? 3 + pose : Math.floor(pose / 3)
     const index = Math.floor(i / capacity)
     const { ctx, sheet, slots } = pages[index] ?? (pages[index] = page())
     const s = slots[i % capacity]
     if (privacy) id = isabella
-    const frame = privacy ? pose : pose - (pose % 3)
+    const frame = privacy && feet ? pose : pose - (pose % 3)
     if (s.id !== id || s.frame !== frame || s.matrix !== matrix || s.feet !== feet) {
       const { x, y } = s.texture.frame
       ctx.setTransform(tile / 64, 0, 0, tile / 64, x, y)

@@ -28,7 +28,9 @@ Use the search bar at the top to find transactions, blocks, addresses and Ethere
 
 ### Monero
 
-Open `/v/xmr` or `/v/ltc-xmr` with an XMR-enabled processor. Identical characters represent private transactions. Select one to inspect its public fee, size and transaction ID or follow it. Search covers observed XMR transactions while the street is active. Recent blocks accumulate during the session.
+Open `/v/xmr` or `/v/ltc-xmr` with an XMR-enabled processor. Identical characters represent private transactions. Select one to inspect its public fee, size and transaction ID or follow it. The XMR search filter also accepts a full transaction or block hash. Recent blocks accumulate during the session.
+
+The explorer preference applies to all four networks. Use `/explorer#xmr`, `/xmr/tx/{hash}` and `/xmr/block/{hash}` for native pages or select external explorers for XMRChain links. The relay may query a public node by hash for older records. Miner transactions and pre-RingCT history are outside this view. Monero has no public address activity page.
 
 The relay streams provisional Monero arrivals over WebSocket using public ZeroMQ notifications. RPC snapshots reconcile the pool every few seconds and serve as the fallback during stream outages. Projected occupancy uses transaction bytes as an estimate against the block weight limit. Confirmed blocks use reported weight. The street shows blocks only when the relay cannot verify a complete pool snapshot.
 

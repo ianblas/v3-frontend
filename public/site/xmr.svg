@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- The launcher tints the silhouette. Leave the M transparent. -->
+  <path fill="white" d="M.8 21a16 16 0 1 1 30.4 0H26V7L16 17 6 7v14zM2.14 24H9V14.3l7 7 7-7V24h6.86a16 16 0 0 1-27.72 0Z"/>
+</svg>

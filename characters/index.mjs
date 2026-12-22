@@ -327,6 +327,7 @@ export function createRenderer(
   pigments = undefined,
   drawStyle = originalStyle,
   headwear = originalHeadwear,
+  resolveTraits = traits,
 ) {
   const N = 128
   let frontBase
@@ -911,6 +912,7 @@ export function createRenderer(
     }
     colors[15] = 0x309557
     if (t.shape >= 36 && pigments) pigments(t.shape - 32, colors)
+    if (t.inks) Object.assign(colors, t.inks)
     if (matrix) for (let j = 1; j < colors.length; j++) colors[j] = tint(colors[j])
     const back = frame >= 3 && frame < 6
     if (detail || back)
@@ -925,7 +927,7 @@ export function createRenderer(
       }
     return colors
   }
-  function paintPassenger(g, id, frame = 0, matrix = false, feet = true, t = traits(id)) {
+  function paintPassenger(g, id, frame = 0, matrix = false, feet = true, t = resolveTraits(id)) {
     const colors = palette(t, frame, matrix)
     const css = colors.map((color) => '#' + color.toString(16).padStart(6, '0'))
     const brush = {
@@ -1029,7 +1031,7 @@ export function createRenderer(
   function seatStyle(id, matrix) {
     const hit = tinySeats.get(id)
     if (hit && hit.matrix === matrix) return hit
-    const t = traits(id)
+    const t = resolveTraits(id)
     const colors = palette(t, 0, matrix, false).map((rgb) =>
       littleEndian
         ? 0xff000000 | ((rgb & 255) << 16) | (rgb & 0xff00) | (rgb >>> 16)
@@ -1070,7 +1072,7 @@ export function createRenderer(
       }
       return drawSeat(words, stride, left, top, d, seatStyle(id, matrix), alpha)
     }
-    const t = traits(id)
+    const t = resolveTraits(id)
     const grid = mask(t, frame)
     const face = faceMask(t, frame)
     const colors = palette(t, frame, matrix)
@@ -1115,7 +1117,7 @@ export function createRenderer(
   }
   function passengerPixel(id, frame, x, y) {
     if (x < 0 || y < 0 || x >= 1 || y >= 1) return false
-    const t = traits(id),
+    const t = resolveTraits(id),
       i = Math.floor(y * N) * N + Math.floor(x * N)
     return !!(mask(t, frame)[i] || faceMask(t, frame)?.[i])
   }

@@ -4,7 +4,7 @@ import { addressFor, hashFor } from './search.mjs'
 
 /** @returns {SharedItem | null} */
 export function sharedItem(chain, kind, value) {
-  if (!['eth', 'btc', 'ltc'].includes(chain) || typeof value !== 'string') return null
+  if (!['eth', 'btc', 'ltc', 'xmr'].includes(chain) || typeof value !== 'string') return null
   const id =
     kind === 'tx' || kind === 'block'
       ? hashFor(chain, value)
@@ -34,7 +34,7 @@ export function visualizerPath(item) {
 
 /** @param {URL} url */
 export function readFocus(url) {
-  const match = /^\/v\/(eth|btc|ltc)\/?$/.exec(url.pathname)
+  const match = /^\/v\/(eth|btc|ltc|xmr)\/?$/.exec(url.pathname)
   if (!match) return null
   const params = url.searchParams
   const keys = ['tx', 'address', 'block'].filter((k) => params.has(k))

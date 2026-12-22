@@ -3,7 +3,6 @@ import { poolSocket } from './processor'
 import { applyMonero } from './moneroWire.mjs'
 import type { Running } from './mods/sdk'
 import { relayBase } from './relayBase.mjs'
-import { prepareIsabella } from './passengerV3.mjs'
 
 // Built in to the picker, using the same native network interface as extensions.
 export const monero: Running = {
@@ -28,10 +27,7 @@ export const monero: Running = {
   },
   hooks: {
     async fetchStreet(network, signal) {
-      const [response] = await Promise.all([
-        fetch(network.relay, { signal, credentials: 'omit' }),
-        prepareIsabella(),
-      ])
+      const response = await fetch(network.relay, { signal, credentials: 'omit' })
       if (!response.ok) throw Error('Monero unavailable')
       return response.json()
     },
@@ -58,7 +54,6 @@ export function moneroStream(signal: AbortSignal) {
     try {
       const packet: Packet | Delta = await response.json()
       const next: Packet = applyMonero(last, packet)
-      await prepareIsabella()
       last = next
       return next
     } catch {

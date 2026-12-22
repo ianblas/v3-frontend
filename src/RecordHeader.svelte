@@ -23,10 +23,7 @@
     actions?: Snippet
     decoration?: Snippet
   } = $props()
-  const linkable = $derived(
-    !!sharePath(chain, kind, id) ||
-      (String(chain) === 'xmr' && kind !== 'address' && /^[0-9a-f]{64}$/.test(id)),
-  )
+  const linkable = $derived(!!sharePath(chain, kind, id))
 </script>
 
 <div class="recordHeading">

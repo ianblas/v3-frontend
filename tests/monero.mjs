@@ -62,6 +62,7 @@ test('Monero workspaces restore charts and keep transaction and block windows di
     'network:xmr~data/TPS',
     'network:xmr~tx/' + a.id,
     'network:xmr~height/123',
+    'network:xmr~block/' + a.id,
     'xmr:data:New_pending~s',
   ]
   const saved = loadWorkspace(() => JSON.stringify({ windows: keys.map((key) => ({ key })) }))
@@ -70,4 +71,21 @@ test('Monero workspaces restore charts and keep transaction and block windows di
     ['xmr:data:Confirmed_TPS', ...keys.slice(1)],
   )
   assert.equal(saved.windows[0].target.data, 'Confirmed_TPS')
+})
+
+test('Isabella uses native poses, themed seats and alpha hit masks without loading image files', async () => {
+  const { traits, gaits, isabella, drawPassenger, passengerPixel } =
+    await import('../src/passengerV3.mjs')
+  assert.deepEqual(gaits[traits(isabella).gait], [1, 1, 1])
+  function draw(frame, matrix = false, size = 64) {
+    const data = new Uint8ClampedArray(size * size * 4)
+    drawPassenger(data, isabella, frame, matrix, size, 0, 0, size)
+    assert.ok(data.some((v) => v))
+    assert.ok(passengerPixel(isabella, frame, 0.5, 0.5))
+    assert.equal(passengerPixel(isabella, frame, 0, 0), false)
+    return data
+  }
+  assert.notDeepEqual(draw(0), draw(3))
+  assert.notDeepEqual(draw(6), draw(7))
+  assert.notDeepEqual(draw(0, false, 12), draw(0, true, 12))
 })

@@ -23,7 +23,7 @@ const passengers = (ids) =>
   '</span>'
 const coin = (id) =>
   id
-    ? `<img width="31" height="31" src="/art/${id}.png" alt="">${networks[id]}`
+    ? `<img width="31" height="31" src="${id === 'xmr' ? '/site/xmr.svg' : '/art/' + id + '.png'}" alt="">${networks[id]}`
     : icon('M4 4h16v16H4z') + 'Single street'
 
 function selector(side, selected) {
@@ -58,7 +58,7 @@ const intro = `<section class="hero" aria-labelledby="headline">
 </section>
 <section class="wrap guide">
   <h2>How the street works</h2>
-  <p>Watch <a href="/v/btc">Bitcoin</a>, <a href="/v/eth">Ethereum</a> and <a href="/v/ltc">Litecoin</a> transactions in real time.</p>
+  <p>Watch <a href="/v/btc">Bitcoin</a>, <a href="/v/eth">Ethereum</a>, <a href="/v/ltc">Litecoin</a> and <a href="/v/xmr">Monero</a> transactions in real time.</p>
   <div class="stops">
     <div><div class="drawing">${passengers([2])}</div><h3>Transactions</h3><p>A transaction’s ID gives it its look. Select a character to see the fee and value, then follow it to confirmation.</p></div>
     <div><div class="drawing">${passengers([1, 7, 5])}</div><h3>The mempool</h3><p>The crowd is waiting for space in a block. A higher fee can move a transaction closer to the front.</p></div>

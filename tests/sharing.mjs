@@ -49,3 +49,15 @@ test('malformed shares never start a lookup or request an unsupported network', 
   assert.equal(sharePath('btc', 'address', mixed + '?foo=1#rule=bad'), '')
   assert.equal(sharePath('eth', 'block', 'invalid'), '')
 })
+
+test('Monero shares and street focus accept only public transaction and block hashes', () => {
+  for (const kind of ['tx', 'block']) {
+    const path = sharePath('xmr', kind, tx.toUpperCase())
+    assert.equal(path, '/xmr/' + kind + '/' + tx)
+    const item = readShare(path)
+    assert.deepEqual(readFocus(new URL(visualizerPath(item), 'https://host.test')), item)
+    assert.equal(sharePath('xmr', kind, '0x' + tx), '')
+    assert.equal(sharePath('xmr', kind, '234'), '')
+  }
+  assert.equal(sharePath('xmr', 'address', tx), '')
+})

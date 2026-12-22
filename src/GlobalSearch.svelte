@@ -83,7 +83,20 @@
     return shopMatches(text, [...builtins, ...extra])
   })
   type ShopHit = { kind: 'shop'; name: string; id: string; chain: string; note: string }
+  // Disambiguate a public hash before sending it to a Monero node.
+  const moneroLookups = $derived.by<Result[]>(() => {
+    if (String(scope) !== 'xmr' || local.length) return []
+    const id = hashFor('xmr', text)
+    if (!id) return []
+    return (['tx', 'block'] as const).map((kind) => ({
+      chain: 'xmr' as Chain,
+      kind,
+      id,
+      note: 'Look up hash',
+    }))
+  })
   const rows = $derived<(Result | ShopHit)[]>([
+    ...moneroLookups,
     ...shops.filter((s) => s.rank === 3),
     ...local,
     ...shops.filter((s) => s.rank !== 3),
@@ -194,6 +207,11 @@
     }
     const { chain, id, kind } = item
     let b = item.block
+    if (kind === 'block' && !b && String(chain) === 'xmr') {
+      close()
+      location.assign($explorer(chain, kind, id))
+      return
+    }
     if (kind === 'block' && !b) {
       const signal = run()
       const current = request

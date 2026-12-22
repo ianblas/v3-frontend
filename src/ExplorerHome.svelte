@@ -19,15 +19,25 @@
   import House from './House.svelte'
   import { projectInfo } from './venues.mjs'
   import Directory from './Directory.svelte'
+  import { monero, moneroStream } from './monero'
+  import { observeStreet, type StreetFeed } from './mods/streets'
+  import DataTransactions from './DataTransactions.svelte'
   import PoolDrawer from './PoolDrawer.svelte'
 
   const chains: Chain[] = ['eth', 'btc', 'ltc']
-  const names = { eth: 'Ethereum', btc: 'Bitcoin', ltc: 'Litecoin' }
-  let recent = $state.raw<Record<Chain, Block[]>>({ eth: [], btc: [], ltc: [] })
-  const status = $state({ eth: 'Connecting…', btc: 'Connecting…', ltc: 'Connecting…' })
+  const xmr = 'xmr' as Chain
+  const names = { eth: 'Ethereum', btc: 'Bitcoin', ltc: 'Litecoin', xmr: 'Monero' }
+  let xmrFeed = $state.raw<StreetFeed>()
+  let recent = $state.raw<Record<Chain, Block[]>>({ eth: [], btc: [], ltc: [], [xmr]: [] })
+  const status = $state({
+    eth: 'Connecting…',
+    btc: 'Connecting…',
+    ltc: 'Connecting…',
+    xmr: 'Select to load',
+  })
   let route = $state(explorerRoute(location.hash))
   const project = $derived(route.project && $registry[route.project] && projectInfo(route.project))
-  const chain = $derived<Chain>(route.chain)
+  const chain = $derived(route.chain as Chain)
   const head = $derived(recent[chain][0])
   const base = $derived('#' + chain)
   let pendingSource = $state.raw<Source>()
@@ -38,9 +48,16 @@
   let inventory = $state.raw<{ chain: Chain; pool: Pool } | null>(null)
   const raw = $derived(inventory?.chain === chain ? inventory.pool : null)
   let pendingStatus = $state('Connecting to mempool…')
-  const poolStatus = $derived(chain === 'eth' && !pendingSource ? sourceStatus : pendingStatus)
+  const poolStatus = $derived(
+    chain === xmr
+      ? (xmrFeed?.error ?? 'Blocks only')
+      : chain === 'eth' && !pendingSource
+        ? sourceStatus
+        : pendingStatus,
+  )
   const estimateGas = gasForecaster()
   const pool = $derived.by(() => {
+    if (chain === xmr) return xmrFeed?.live?.pool ?? null
     if (!raw || !head) return null
     const data = $services.get('txstreet.reconcile@1')(raw, recent[chain], undefined).result
     return (
@@ -50,9 +67,12 @@
     ) as Pool
   })
   const blockLimit = $derived(chain === 'eth' ? 25 : 5)
-  const forecasts = $derived(
-    pool && head ? $services.get('txstreet.forecast@1')(chain, pool, head, blockLimit) : [],
+  const standardForecasts = $derived(
+    chain !== xmr && pool && head
+      ? $services.get('txstreet.forecast@1')(chain, pool, head, blockLimit)
+      : [],
   )
+  const forecasts = $derived(chain === xmr ? (xmrFeed?.live?.buses ?? []) : standardForecasts)
   const backlog = $derived(
     pool
       ? Math.max(0, pool.ids.length - forecasts.reduce((total, b) => total + b.count, 0))
@@ -69,11 +89,12 @@
     eth: loadFollows('eth'),
     btc: loadFollows('btc'),
     ltc: loadFollows('ltc'),
+    xmr: loadFollows('xmr'),
   })
   let favorites = $state.raw(readWatch())
   setContext('street-style', { theme: 'Default' })
 
-  // All three summaries follow block heads. Only the active network needs a pending inventory.
+  // Only subscribe to the combined Monero block and pool feed on its own tab.
   onMount(() => {
     const stop = new AbortController()
     const subscriptions = chains.map((c) =>
@@ -120,6 +141,25 @@
       source = c === 'eth' ? pendingSource : undefined
     inventory = null
     pendingStatus = 'Connecting to mempool…'
+    if (c === xmr) {
+      status.xmr = 'Connecting…'
+      const stop = observeStreet(
+        monero,
+        (next) => {
+          xmrFeed = next
+          recent = { ...recent, [xmr]: next.archive }
+          status.xmr = next.error ?? ''
+        },
+        undefined,
+        moneroStream,
+      )
+      return () => {
+        stop()
+        xmrFeed = undefined
+        recent = { ...recent, [xmr]: [] }
+        status.xmr = 'Select to load'
+      }
+    }
     if (c === 'eth' && !source) return
     return $services.get('txstreet.pool@1')(
       c,
@@ -189,7 +229,7 @@
     <div class="content">
       <div class="heading"><h1>Block explorer</h1></div>
       <div class="networks" role="group" aria-label="Explorer network">
-        {#each chains as c}
+        {#each [...chains, xmr] as c}
           {const block = $derived(recent[c][0])}
           <a
             class="network"
@@ -269,6 +309,8 @@
           <Network
             {chain}
             name={names[chain]}
+            monero={chain === xmr ? xmrFeed : undefined}
+            processorHistory={chain !== xmr}
             block={head}
             {pool}
             recent={recent[chain]}
@@ -298,6 +340,13 @@
               {:else}<p>Opening confirmed block…</p>{/if}
             {:else if !pool}
               <p role="status">{poolStatus}</p>
+            {:else if chain === xmr}
+              <DataTransactions
+                {chain}
+                {pool}
+                block={head}
+                inspect={(id) => location.assign(sharePath(xmr, 'tx', id))}
+              />
             {:else if route.height > head.height + blockLimit}
               <p>
                 This height is outside the current forecast. <a
@@ -317,7 +366,7 @@
                   pool={opening}
                   block={atBlock}
                   initial={route.height ? 'bus:' + (route.height - atBlock.height - 1) : ''}
-                  projections={forecasts}
+                  projections={standardForecasts}
                   latest={pool}
                   history={recent[chain]}
                   watch={favorites[chain]}
@@ -341,9 +390,11 @@
               <strong>{usage}</strong><small>{number(head.used)} / {number(head.limit)}</small>
             </a>
             <a href={base + '/stats'}>
-              <span>{chain === 'eth' ? 'Gas price' : 'Fast fee'}</span>
-              <strong>{feeReading ?? '—'}</strong><small>
-                {estimate || 'Transfer estimate unavailable'}
+              <span>
+                {chain === 'eth' ? 'Gas price' : chain === xmr ? 'Next block median' : 'Fast fee'}
+              </span>
+              <strong>{chain === xmr ? (xmrFeed?.rate ?? '—') : (feeReading ?? '—')}</strong><small>
+                {chain === xmr ? 'Estimated fee rate' : estimate || 'Transfer estimate unavailable'}
               </small>
             </a>
             <a href={base + '/mempool'}>
@@ -379,7 +430,12 @@
                   <small>Estimated</small>
                 </div>
                 {#each forecasts.slice(0, 4) as next, i}
-                  <a class="future edgeRow" href={base + '/next/' + (head.height + i + 1)}>
+                  <a
+                    class="future edgeRow"
+                    href={chain === xmr
+                      ? base + '/mempool'
+                      : base + '/next/' + (head.height + i + 1)}
+                  >
                     <b>#{number(head.height + i + 1)}</b><span>{number(next.count)} tx</span>
                     <progress value={next.load} max="1" aria-label="Estimated capacity"></progress>
                   </a>
@@ -438,19 +494,19 @@
                                 {$registry[tx.to]?.name || short(tx.to)}
                               </a>
                             {:else if chain === 'eth'}{describe(tx, $registry)}
-                            {:else}{!waiting && i === 0
+                            {:else if chain === xmr}Private transfer{:else}{!waiting && i === 0
                                 ? 'Coinbase'
                                 : tx.activity || 'Transfer'}{/if}
                           </td>
                           <td>
-                            {!waiting && chain !== 'eth' && i === 0
+                            {!waiting && chain !== 'eth' && chain !== xmr && i === 0
                               ? '—'
                               : Number.isFinite(tx.fee)
                                 ? rate(tx.fee) + ' ' + unit(chain)
                                 : '—'}
                           </td>
                           <td title={tx.amount ? amount(tx.amount, chain) : ''}>
-                            {tx.amount ? amount(tx.amount, chain) : '—'}
+                            {chain === xmr ? 'Private' : tx.amount ? amount(tx.amount, chain) : '—'}
                           </td>
                         </tr>
                       {/each}
@@ -575,7 +631,7 @@
     gap: 14px;
   }
   .networks {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     margin-top: 18px;
   }
   .network,
@@ -805,6 +861,7 @@
       color: var(--ink);
     }
     .networks {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 7px;
     }
     .network {

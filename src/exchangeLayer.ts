@@ -20,7 +20,7 @@ export function exchangeLayer(
 ) {
   const layer = new Container()
   parent.addChild(layer)
-  const sheet = walkingSheet()
+  const sheet = walkingSheet(privacy)
   type Hit = { id: string; to?: number; rider: Transaction; x: number; y: number; size: number }
   const sprites: Sprite[] = []
   const hits: Hit[] = []

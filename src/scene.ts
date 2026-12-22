@@ -1241,7 +1241,7 @@ function streetLayer(
       // Change the stride, never the transaction's fee-driven speed or route.
       applyWalkPose(position, gaits[glyph.gait], diameter, p.person, p.feet)
       for (const { foot } of p.feet) {
-        foot.visible = !privacy && !blend
+        foot.visible = !blend
         foot.tint = glyph.shoe
         if (p.border.visible && !blend)
           p.halo

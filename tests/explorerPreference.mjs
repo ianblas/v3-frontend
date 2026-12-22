@@ -12,6 +12,7 @@ test('TxStreet is the default and switching preserves chain and hash', () => {
     ['eth', 'etherscan.io'],
     ['btc', 'mempool.space'],
     ['ltc', 'litecoinspace.org'],
+    ['xmr', 'xmrchain.net'],
   ]) {
     const hash = chain === 'eth' ? '0x' + id : id
     for (const kind of ['tx', 'block']) {
@@ -39,7 +40,7 @@ test('only an explicit external preference opts out after reload', async (t) => 
   for (const value of [null, 'txstreet', 'external', 'invalid']) {
     Object.defineProperty(globalThis, 'localStorage', {
       configurable: true,
-      value: { getItem: (key) => key === 'txstreet.explorer' ? value : null },
+      value: { getItem: (key) => (key === 'txstreet.explorer' ? value : null) },
     })
     const { useTxStreet } = await import('../src/explorerPreference.mjs?case=' + value)
     assert.equal(get(useTxStreet), value !== 'external')

@@ -3,6 +3,12 @@ import { venues } from '../venues.mjs'
 // The network and page survive a reload without creating any saved street windows.
 export function explorerRoute(hash) {
   const [id, view = '', height, ...rest] = hash.slice(1).split('/')
+  if (id === 'xmr')
+    return {
+      chain: id,
+      page: !height && ['stats', 'charts', 'mempool'].includes(view) ? view : 'overview',
+      height: 0,
+    }
   if (id !== 'btc' && id !== 'ltc' && id !== 'eth')
     return { chain: 'eth', page: 'overview', height: 0 }
   const chain = id

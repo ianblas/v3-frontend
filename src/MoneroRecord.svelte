@@ -1,5 +1,7 @@
 <script lang="ts">
-  import type { StreetFeed } from './mods/streets'
+  import { untrack } from 'svelte'
+  import { refreshWhileVisible } from './refresh'
+  import { snapshot, type StreetFeed } from './mods/streets'
   import type { Network } from './mods/types'
   import type { Chain } from './features'
   import { rate, type Transaction } from './live'
@@ -14,6 +16,7 @@
     network,
     feed,
     target,
+    standalone = false,
     watch,
     visible,
     trace,
@@ -22,6 +25,7 @@
   }: {
     network: Network
     feed?: StreetFeed
+    standalone?: boolean
     target: string
     watch: string[]
     visible: boolean
@@ -32,12 +36,70 @@
   const chain = 'xmr' as Chain
   const isTx = $derived(target.startsWith('tx/'))
   const id = $derived(target.split('/')[1])
-  const head = $derived(feed?.archive[0])
-  const block = $derived(
-    feed?.archive.find((b) => (isTx ? b.rows.some((r) => r.id === id) : b.height === Number(id))),
+  const byHash = $derived(target.startsWith('block/'))
+  const observed = $derived(
+    feed?.archive.find((b) =>
+      isTx ? b.rows.some((r) => r.id === id) : byHash ? b.id === id : b.height === Number(id),
+    ),
   )
-  const live = $derived(feed?.live)
-  const bus = $derived(!isTx && live ? live.buses[Number(id) - live.block.height - 1] : undefined)
+  const inPool = $derived(isTx && !!feed?.live?.seats.rows.has(id))
+  let record = $state.raw<{ feed: StreetFeed; tip: number }>()
+  let failed = $state(false)
+  $effect(() => {
+    record = undefined
+    failed = false
+    if (!visible || observed || inPool || (!isTx && !byHash) || !/^[a-f0-9]{64}$/.test(id)) return
+    const key = target
+    const node = network
+    return refreshWhileVisible(async (signal) => {
+      try {
+        const r = await fetch(node.relay + '/' + key, {
+          signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]),
+          credentials: 'omit',
+        })
+        if (!r.ok) throw Error()
+        const data = await r.json()
+        const result = snapshot(node, data)
+        if (signal.aborted) return
+        const b = result.archive[0]
+        if (
+          !Number.isSafeInteger(data.tipHeight) ||
+          data.tipHeight < b.height ||
+          (key.startsWith('block/')
+            ? b.id !== id
+            : !b.rows.some((r) => r.id === id) && !result.live?.seats.rows.has(id))
+        )
+          throw Error()
+        record = { feed: result, tip: data.tipHeight }
+        failed = false
+        return result.live ? 8000 : 60000
+      } catch {
+        if (!signal.aborted) {
+          failed = true
+          record = undefined
+        }
+        return 30000
+      }
+    }, 30000)
+  })
+  const head = $derived(feed?.archive[0] ?? record?.feed.archive[0])
+  const tip = $derived(Math.max(head?.height ?? 0, record?.tip ?? 0))
+  const block = $derived(
+    observed ?? (record && !record.feed.live ? record.feed.archive[0] : undefined),
+  )
+  const height = $derived(block?.height ?? (byHash ? undefined : Number(id)))
+  const live = $derived(record?.feed.live ?? feed?.live)
+  const bus = $derived(
+    !isTx && !byHash && live ? live.buses[Number(id) - live.block.height - 1] : undefined,
+  )
+  const unavailable = $derived(
+    failed
+      ? 'Record unavailable. Retrying…'
+      : isTx || byHash
+        ? 'Loading record…'
+        : (feed?.error ??
+          (head ? 'Outside the observed blocks and current forecast.' : 'Connecting…')),
+  )
   const tx = $derived(
     isTx ? (block?.rows.find((r) => r.id === id) ?? live?.seats.rows.get(id)) : undefined,
   )
@@ -49,7 +111,15 @@
   const used = $derived(block?.used ?? rows.reduce((n, t) => n + t.size, 0))
   const capacity = $derived(block?.limit ?? head?.limit ?? 0)
   const inspect = (hash: string) => open('tx/' + hash)
-  let tab = $state('Overview')
+  let tab = $state(
+    untrack(() =>
+      standalone && location.hash === '#transactions'
+        ? 'Transactions'
+        : standalone && location.hash === '#stats'
+          ? 'Stats'
+          : 'Overview',
+    ),
+  )
   let view = $state({ x: 0, y: 0, z: 1 })
   const active = $derived(
     tab === 'Following' && !ids.some((i) => watch.includes(i)) ? 'Overview' : tab,
@@ -66,7 +136,7 @@
     kind={isTx ? 'tx' : 'block'}
     id={isTx ? id : (block?.id ?? id)}
     heading={isTx ? 'Transaction Details' : 'Block'}
-    subtitle={isTx ? undefined : '#' + Number(id).toLocaleString()}
+    subtitle={isTx || height == null ? undefined : '#' + height.toLocaleString()}
   >
     {#snippet actions()}
       {#if isTx}<button onclick={() => toggle(id)} aria-pressed={watch.includes(id)}>
@@ -91,9 +161,13 @@
             {const n = $derived(block?.height ?? head.height + 1 + slot!)}
             <dt>{block ? 'Block' : 'Estimated Block'}</dt>
             <dd>
-              <button class="textLink" onclick={() => open('height/' + n)}>
-                #{n.toLocaleString()}
-              </button>
+              {#if standalone && !block}#{n.toLocaleString()}
+              {:else}<button
+                  class="textLink"
+                  onclick={() => open(block ? 'block/' + block.id : 'height/' + n)}
+                >
+                  #{n.toLocaleString()}
+                </button>{/if}
             </dd>
           {/if}
           {#if block}<dt>Timestamp</dt>
@@ -116,13 +190,13 @@
     </div>
   {:else if !head || (!block && !bus)}
     <div class="sheet">
-      {feed?.error ?? (head ? 'Outside the observed blocks and current forecast.' : 'Connecting…')}
+      {unavailable}
     </div>
   {:else if active === 'Overview'}
     <div class="sheet dataSheet">
       <dl class="dataRows">
         <dt>Block Height</dt>
-        <dd>{Number(id).toLocaleString()}</dd>
+        <dd>{height?.toLocaleString()}</dd>
         {@render status(true)}
         {#if block}<dt>Timestamp</dt>
           <dd><RecordTime seconds={block.timestamp} /></dd>{/if}
@@ -136,9 +210,9 @@
       <dl class="dataRows">
         <dt>{block ? 'Weight' : 'Estimated Weight'}</dt>
         <dd>
-          {used.toLocaleString()} / {capacity.toLocaleString()} ({((100 * used) / capacity).toFixed(
-            1,
-          )}%)
+          {used.toLocaleString()}{#if !block || block.height === tip}
+            / {capacity.toLocaleString()} ({((100 * used) / capacity).toFixed(1)}%)
+          {/if}
         </dd>
         <dt>Median Rate</dt>
         <dd>{fees.length ? rate(median(fees)!) + unit : '—'}</dd>
@@ -169,7 +243,7 @@
           price={(r: Transaction) => r.fee}
           {watch}
           confirmed={!!block}
-          load={used / capacity}
+          load={block && block.height !== tip ? 1 : used / capacity}
         />
       {:else}Waiting for transactions…{/if}
     </div>
@@ -195,7 +269,7 @@
           pool={null}
           block={{
             ...(block ?? head),
-            height: Number(id),
+            height: height!,
             rows: active === 'Following' ? rows.filter((t) => watch.includes(t.id)) : rows,
           }}
           {inspect}
@@ -211,8 +285,8 @@
     {#if found}<span class={{ pill: true, ok: !!block, warn: !block }}>
         {block ? '✓ Confirmed' : 'Pending'}
       </span>
-      {#if head && block}{const count = $derived(head.height - block.height + 1)}
+      {#if head && block}{const count = $derived(tip - block.height + 1)}
         <span class="pill">{count} {count === 1 ? 'Confirmation' : 'Confirmations'}</span>{/if}
-    {:else}{feed?.error ?? (head ? 'Outside the live pool and recent blocks.' : 'Connecting…')}{/if}
+    {:else}{unavailable}{/if}
   </dd>
 {/snippet}

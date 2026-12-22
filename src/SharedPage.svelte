@@ -4,6 +4,10 @@
   import { onMount, setContext } from 'svelte'
   import { sharePath, visualizerPath, type SharedItem } from './sharing.mjs'
   import { loadFollows, toggleFollow } from './follows'
+  import { monero } from './monero'
+  import MoneroRecord from './MoneroRecord.svelte'
+  import { explorer } from './explorerPreference.mjs'
+  import type { Chain } from './features'
   import Explorer from './Explorer.svelte'
   import { short, fetchBlock, type Block } from './live'
   import { refreshWhileVisible } from './refresh'
@@ -12,7 +16,8 @@
   import { refreshContracts, observeProjects } from './contracts'
 
   let { item }: { item: SharedItem | null } = $props()
-  const names = { eth: 'Ethereum', btc: 'Bitcoin', ltc: 'Litecoin' }
+  const names = { eth: 'Ethereum', btc: 'Bitcoin', ltc: 'Litecoin', xmr: 'Monero' }
+  const xmr = 'xmr' as Chain
   const street = $derived(item ? visualizerPath(item) : '/v/eth-btc')
   const title = $derived(
     item
@@ -42,7 +47,7 @@
     retry = $state(0)
   $effect(() => {
     const target = item
-    if (target?.kind !== 'block') return
+    if (target?.kind !== 'block' || target.chain === xmr) return
     const stop = new AbortController()
     void retry
     failed = false
@@ -62,7 +67,7 @@
     headHash = $state<string>()
   $effect(() => {
     const target = item
-    if (!target || target.kind === 'address') return
+    if (!target || target.chain === xmr || target.kind === 'address') return
     return refreshWhileVisible(
       async (signal) => {
         try {
@@ -83,6 +88,7 @@
     )
   })
   const favorites = $derived({
+    xmr: item?.chain === xmr ? watch : loadFollows('xmr'),
     eth: item?.chain === 'eth' ? watch : loadFollows('eth'),
     btc: item?.chain === 'btc' ? watch : loadFollows('btc'),
     ltc: item?.chain === 'ltc' ? watch : loadFollows('ltc'),
@@ -105,6 +111,20 @@
         <h1>Invalid explorer link</h1>
         <p>Check the chain and the full block hash, transaction ID or address in the link.</p>
       </div>
+    {:else if item.chain === xmr}
+      <MoneroRecord
+        network={monero.manifest.network!}
+        target={item.kind + '/' + item.id}
+        {watch}
+        {toggle}
+        visible
+        standalone
+        trace={() => {}}
+        open={(key) => {
+          const [kind, id] = key.split('/')
+          location.assign($explorer(xmr, kind, id))
+        }}
+      />
     {:else if item.kind === 'block'}
       {#if block}
         <Explorer

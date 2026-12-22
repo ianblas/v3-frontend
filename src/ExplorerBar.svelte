@@ -32,9 +32,9 @@
   <div class="find">
     <GlobalSearch
       {names}
-      chains={['eth', 'btc', 'ltc']}
-      {blocks}
-      {pools}
+      chains={['eth', 'btc', 'ltc', 'xmr' as Chain]}
+      blocks={{ ['xmr' as Chain]: [], ...blocks }}
+      pools={{ ['xmr' as Chain]: null, ...pools }}
       {source}
       followed={favorites}
       inspectTx={(c, id) => location.assign(sharePath(c, 'tx', id))}
