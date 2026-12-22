@@ -38,3 +38,30 @@ test('ETH failure or an initial BTC outage has no stale fallback', () => {
     assert.equal(seen.at(-1), null)
   }
 })
+
+test('ETH reconnect holds only a recent, head-matched snapshot and drops it on confirmation', () => {
+  const seen = []
+  let timer
+  const display = poolContinuity('eth', (pool) => seen.push(pool), {
+    setTimeout(fn, ms) {
+      assert.ok(ms > 0 && ms <= 12000)
+      return (timer = fn)
+    },
+    clearTimeout() { timer = undefined },
+  })
+  const pool = { headId: 'A', at: Date.now(), stream: true }
+  display.head('A')
+  display.accept(pool)
+  display.lost()
+  assert.equal(seen.at(-1).reconnecting, true)
+  assert.equal(seen.at(-1).stream, false)
+  display.head('B')
+  assert.equal(timer, undefined)
+  assert.equal(seen.at(-1), null)
+  display.accept(pool)
+  display.lost()
+  assert.equal(seen.at(-1), null)
+  display.accept({ ...pool, headId: 'B', at: Date.now() - 13000 })
+  display.lost()
+  assert.equal(seen.at(-1), null)
+})

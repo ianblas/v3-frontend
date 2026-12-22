@@ -61,6 +61,11 @@ export function amount(raw: string, chain: Chain, showUnit = true) {
 }
 // An ETH delta may retire confirmed rows before the regular head poll.
 // Let the block reader deliver that head while the old manifest still exists.
+const headListeners = new Set<(hash: string) => void>()
+export function onEthereumHead(listener: (hash: string) => void) {
+  headListeners.add(listener)
+  return () => headListeners.delete(listener)
+}
 const ethReaders = new Set<(hash: string) => Promise<void>>()
 export async function syncPoolHead(hash: string) {
   if (!/^0x[0-9a-f]{64}$/.test(hash)) return
@@ -110,6 +115,7 @@ export function observe(chain: Chain, onBlock: (b: Block) => void, status: (msg:
         if (!closed && b.id !== id) {
           id = b.id
           onBlock(b)
+          if (chain === 'eth') headListeners.forEach((notify) => notify(id))
         }
       }
       if (!closed) status('')

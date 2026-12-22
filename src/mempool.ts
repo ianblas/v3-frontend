@@ -5,7 +5,7 @@ import { poolSocket } from './processor'
 import { poolRequest } from './mods/feeds.mjs'
 import { remoteOptions, readBounded } from './mods/repository.mjs'
 import type { Chain } from './features'
-import { syncPoolHead, type Transaction, type Block } from './live'
+import { onEthereumHead, syncPoolHead, type Transaction, type Block } from './live'
 import { reducePacket, unpackPool } from './poolSync.mjs'
 import { bitcoinForecast, type bitcoinPlan } from './bitcoinPacking.mjs'
 import { gasBuses, bitcoinBuses } from './projections.mjs'
@@ -100,6 +100,7 @@ export function observePool(
   let seed = snapshotPath(location.origin, relayBase, chain, source)
   let fetching = false
   const display = poolContinuity(chain, send)
+  const unsubscribe = chain === 'eth' ? onEthereumHead(display.head) : undefined
   function resume() {
     clearTimeout(timer)
     if (!document.hidden && !fetching) void poll()
@@ -170,6 +171,7 @@ export function observePool(
   poll()
   return () => {
     document.removeEventListener('visibilitychange', resume)
+    unsubscribe?.()
     display.clear()
     stop.abort()
     worker?.terminate()
