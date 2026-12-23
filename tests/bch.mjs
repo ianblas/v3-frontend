@@ -90,6 +90,14 @@ test('BCH activity is searchable and each output category has one door', () => {
   )
 })
 
+test('a Kepler swap lights only the game doorway', () => {
+  const rows = [{ id: 'a', activity: 'kepler' }]
+  const counts = storefronts('bch', { rows, ids: ['a'] })
+  const lit = venues.bch.filter((_, i) => counts[i].count)
+  assert.deepEqual(lit.map((shop) => shop.id), ['kepler'])
+  assert.equal(lit[0].site, 'https://www.kepler22b.xyz/')
+})
+
 import { blockTooltip } from '../src/blockHover.mjs'
 import { groups } from '../src/blockTools.mjs'
 import { rearExit } from '../src/seating.mjs'
@@ -134,6 +142,8 @@ test('BCH filters and aliases map to the same project as the doorway', () => {
   for (const [query, id] of [
     ['BCH Bull', 'anyhedge'],
     ['Guanaco DEX', 'guanaco'],
+    ['Kepler22b', 'kepler'],
+    ['Kepler 22b', 'kepler'],
     ['MUSD', 'moria'],
     ['Cauldron', 'cauldron'],
   ]) {

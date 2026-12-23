@@ -22,6 +22,7 @@ const fronts: Record<string, number> = {
   weth: 4,
   cauldron: 4,
   guanaco: 1,
+  kepler: 4,
   anyhedge: 2,
   moria: 5,
   paryon: 0,
@@ -156,6 +157,15 @@ export function paintShop(shop: Shop, theme: Theme, mirrored: boolean, shift: nu
       }
     }
   }
+  if (shop.id === 'kepler') {
+    const x = 52 + shift / 2
+    oval(x, 21, 17, 5, ink)
+    oval(x, 17, 14, 12, frame)
+    oval(x, 17, 12, 10, pane)
+    oval(x - 4, 12, 4, 2, paper)
+    box(x - 15, 18, 30, 4, brand, 2)
+    box(x - 1, 6, 2, 14, brand)
+  }
   // Map all front details onto a foreshortened wall. The door threshold
   // sits at the same world position as before.
   g.translate(0, frontY(0))
@@ -269,6 +279,12 @@ export function paintShop(shop: Shop, theme: Theme, mirrored: boolean, shift: nu
     box(8, 24, 16, 2, paper, 1)
     oval(16, 24, 6, 1.5, pane)
     for (const x of [12, 16, 20]) oval(x, x === 16 ? 19 : 21, 1.3, 1.3, gold)
+  } else if (shop.id === 'kepler') {
+    // Ringed planet on the observatory sign.
+    oval(markX, 27, 7, 7, pane)
+    oval(14, 25, 3, 2, paper)
+    poly(gold, 5, 32, 8, 28, 7, 30, 25, 23, 24, 22, 27, 22, 25, 25, 9, 32)
+    oval(7, 21, 1, 1, paper)
   } else if (shop.id === 'guanaco') {
     poly(
       paper,

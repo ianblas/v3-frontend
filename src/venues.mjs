@@ -58,6 +58,15 @@ export const venues = {
       note: 'CashToken exchange with variable pool fee tiers. Matches recognized Guanaco v1 pool spends.',
     },
     {
+      id: 'kepler',
+      name: 'Kepler-22b',
+      color: 0x244b83,
+      icon: '🪐',
+      aliases: ['Kepler', 'Kepler22b', 'Kepler 22b'],
+      site: 'https://www.kepler22b.xyz/',
+      note: 'Space colony game on Bitcoin Cash. Matches recognized game funds and maintenance payments paired with chat, Cash Accounts or Guanaco swaps. A swap through Kepler counts here once.',
+    },
+    {
       id: 'anyhedge',
       name: 'AnyHedge',
       color: 0x176957,
